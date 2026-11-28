@@ -214,6 +214,22 @@ namespace Raccooninja
             }
             if (L.Exit == null) return null;
 
+            // --- shop floors: reserve one 1×1 dead end first (shops only go in 1×1 rooms)
+            if (s.IncludeShop)
+            {
+                var one = new List<Vector2Int> { Vector2Int.one };
+                var options = new List<(GenRoom parent, CellRect rect, Side side, int row)>();
+                if (insideShapes.Contains(Vector2Int.one)) options.AddRange(BranchOptions(L, one, InsideCols));
+                if (s.UseZones && outsideShapes.Contains(Vector2Int.one)) options.AddRange(BranchOptions(L, one, OutsideCols));
+                if (options.Count > 0)
+                {
+                    var (parent, rect, side, row) = options[rng.Next(options.Count)];
+                    GenRoom b = L.Add(rect);
+                    b.Zone = s.UseZones && OutsideCols(rect) ? RoomZone.Outside : RoomZone.Inside;
+                    ConnectSide(parent, b, side, row);
+                }
+            }
+
             // --- side branches (dead ends), zone rolled first like v1
             for (int guard = 0; L.Rooms.Count < s.TargetRooms && guard < 60; guard++)
             {
@@ -351,13 +367,23 @@ namespace Raccooninja
             var deadEnds = L.Rooms.Where(r => !r.OnCriticalPath && r.Connections.Count == 1)
                 .OrderByDescending(r => r.Zone == RoomZone.Outside).ThenByDescending(r => r.Depth).ThenBy(_ => rng.Next())
                 .ToList();
+            // Shop first, so it gets a 1×1 room (shops are always 1×1, a calm nook): a 1×1 dead end, else a 1×1 combat
+            // room off the main path, else one on it (a shop you walk through). The generator reserves a 1×1 dead end
+            // on shop floors, so the fallbacks are rare.
+            if (s.IncludeShop)
+            {
+                bool Small(GenRoom r) => r.Rect.w == 1 && r.Rect.h == 1;
+                GenRoom shop = deadEnds.FirstOrDefault(Small) ??
+                               L.Rooms.Where(r => r.Type == RoomType.Combat && Small(r))
+                                      .OrderBy(r => r.OnCriticalPath).ThenBy(_ => rng.Next()).FirstOrDefault();
+                if (shop != null) { shop.Type = RoomType.Shop; deadEnds.Remove(shop); }
+            }
             if (deadEnds.Count > 0) { deadEnds[0].Type = RoomType.Treasure; deadEnds.RemoveAt(0); }
             else
             {
                 var mid = L.Rooms.Where(r => r.Type == RoomType.Combat).ToList();
                 if (mid.Count > 0) mid[rng.Next(mid.Count)].Type = RoomType.Treasure;
             }
-            if (s.IncludeShop && deadEnds.Count > 0) deadEnds[0].Type = RoomType.Shop;
         }
 
         // ------------------------------------------------------------------ templates & door slots

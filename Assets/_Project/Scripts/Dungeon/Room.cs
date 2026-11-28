@@ -40,6 +40,8 @@ namespace Raccooninja
         public bool Visited { get; private set; }
         public Transform PlayerSpawn { get; private set; }
         public Transform RewardSpawn { get; private set; }
+        /// <summary>This floor's reward combat room: a free upgrade appears when it's cleared.</summary>
+        public bool GivesRewardOnClear { get; set; }
 
         /// <summary>v1 only (null for v2 rooms).</summary>
         public RoomNode Node { get; private set; }

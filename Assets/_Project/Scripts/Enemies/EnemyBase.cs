@@ -120,7 +120,8 @@ namespace Raccooninja
         protected bool IsCrouching => navMove == NavMove.Crouch;
 
         /// <summary>Projectile enemies and boss-room enemies ignore the melee attacker limit.</summary>
-        public bool IgnoresAttackLimit => ignoresAttackLimit || (room != null && room.Type == RoomType.Boss);
+        public bool IgnoresAttackLimit => ignoresAttackLimit || InBossRoom;
+        public bool InBossRoom => room != null && room.Type == RoomType.Boss;
 
         protected float Dt => Time.fixedDeltaTime;
         protected Vector2 ToPlayer => player ? (Vector2)(player.position - transform.position) : Vector2.zero;
@@ -155,6 +156,29 @@ namespace Raccooninja
             }
         }
 
+        /// <summary>Body contact damage is on while this is true. Default: off while immobilized.</summary>
+        protected virtual bool ContactDamageActive => !IsImmobilized;
+
+        // ---------------------------------------------------------------- animation (Aseprite tags)
+
+        private Animator anim;
+        private int animState;
+
+        /// <summary>
+        /// Play an Aseprite tag on the art (the importer makes one Animator state per tag). No-op if the art has no
+        /// such tag, so enemies without that animation keep their idle. speed 0 holds the tag's first frame.
+        /// </summary>
+        protected void PlayAnim(string tag, float speed = 1f)
+        {
+            if (anim == null) anim = GetComponentInChildren<Animator>();
+            if (anim == null || anim.runtimeAnimatorController == null) return;
+            anim.speed = speed;
+            int hash = Animator.StringToHash(tag);
+            if (hash == animState || !anim.HasState(0, hash)) return;
+            animState = hash;
+            anim.Play(hash, 0, 0f);
+        }
+
         /// <summary>Hitboxes the subclass turns on/off itself (attacks). Everything else is contact damage.</summary>
         protected virtual bool IsAttackHitbox(EnemyHitbox hitbox) => false;
 
@@ -183,7 +207,7 @@ namespace Raccooninja
         protected virtual void FixedUpdate()
         {
             if (IsDead) return;
-            SetContactDamage(!IsImmobilized);
+            SetContactDamage(ContactDamageActive);
             UpdateGrounded();
             UpdatePerception();
             float now = Time.time;
@@ -329,6 +353,8 @@ namespace Raccooninja
         }
 
         protected bool TryTakeAttackToken() => AttackTokens.TryAcquire(this);
+        /// <summary>Melee slot even for enemies that ignore the limit with their projectiles.</summary>
+        protected bool TryTakeMeleeToken() => AttackTokens.TryAcquire(this, melee: true);
         protected void ReleaseAttackToken() => AttackTokens.Release(this);
 
         protected Vector2 Feet => bodyCollider

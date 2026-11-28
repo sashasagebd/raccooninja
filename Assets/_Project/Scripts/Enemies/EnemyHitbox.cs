@@ -17,6 +17,7 @@ namespace Raccooninja
 
         public bool Parryable { get => parryable; set => parryable = value; }
         public int Damage { get => damage; set => damage = value; }
+        public float Knockback { get => knockback; set => knockback = value; }
 
         private IParryable owner;
         private Collider2D col;

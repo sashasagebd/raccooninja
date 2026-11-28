@@ -58,6 +58,7 @@ Rough solo timeline (part-time, ~10–15 h/week):
 Run start (floor 1)
   └─ Floor: Start room → explore/fight rooms → find Exit hole → drop down (no going back)
        ├─ Combat rooms lock until cleared → drop "shinies" (currency) + Ki
+       ├─ One combat room per floor also drops an upgrade when cleared
        ├─ Treasure room → pick an upgrade
        └─ Shop room (some floors) → spend shinies
   └─ Every 3rd floor: boss floor → boss → next biome
@@ -123,6 +124,30 @@ Tuning numbers live in the Inspector on `PlayerController` / `PlayerCombat`.
   Hollow Knight-style pass-through. Phantom Step, §6, is the item that lets you dash through enemies.)*
 - Down-slashing an enemy or a spike **pogos** you up and refreshes dash and air jumps.
 
+### Movement feel (decided, tuned)
+History: the first pass felt "slidy, like a web game". The fixes were snappier turning, calmer camera look-ahead,
+squash and stretch, and a 100 Hz physics step. Then the jump was made **floatier**, and a short **stopping slide** was added.
+
+| Setting (`PlayerController` on the Player prefab) | Value | Why |
+|---|---|---|
+| Max speed | 8.5 | |
+| Ground accel / decel | 150 / **45** | Decel 45 = ~0.8-unit slide when you let go (requested) |
+| Turn accel | 400 | Reversing is near-instant (no mushy turnarounds) |
+| Air accel / decel | 120 / 160 | Air drift stops quickly when you let go |
+| Jump height / time to apex | 3.8 / **0.46 s** | Floatier: ~0.86 s total airtime (was 0.63 s) |
+| Fall gravity multiplier / max fall | **1.35 / 16** | Gentler falls |
+| Apex hang | speed 2.5, gravity ×0.45 while jump is held | Celeste-style hang at the top |
+| Coyote / jump buffer | 0.1 / 0.12 s | |
+| Dash | speed 22, 0.16 s, cooldown 0.45; ends sharply unless you hold the direction | |
+| Pogo velocity | 12.5 (~2.2 bounce height) | |
+| Slash | base damage 10, cooldown 0.38, enemy knockback 16 | |
+| Parry window | **0.20 s** | |
+
+- **Camera (`RoomCamera`):** tight X follow (0.06), looser Y (0.18, 0.05 when falling fast), look-ahead 1.5 that eases
+  in over 0.5 s based on *movement*, not facing (no whip when turning). Clamped to the current room.
+- **Physics:** Project Settings ▸ Time ▸ **Fixed Timestep 0.01** (100 Hz) for lower input latency.
+- **Squash & stretch (`PlayerFeel`):** stretch on jump/pogo/dash, squash on landing. Note: it distorts pixel art, so keep it subtle.
+
 ### Parry (important, not central)
 The parry is a strong optional tool. You can finish a run without it, and some builds
 are built around it. The base version is deliberately solid but modest; upgrades make it shine.
@@ -177,6 +202,11 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
 - **Perception and memory:** line of sight, and a last-seen position. When it loses you, it investigates that spot instead of forgetting.
 - **Attack tokens:** at most **2 enemies run a melee attack** at once; others hold at mid range (fair, readable crowds).
   **Exempt (decided):** projectile attackers (Crow bombs, Spore Puff spores, Termite bolts) and **everything in boss rooms**.
+  A melee move from an otherwise exempt enemy (the **Termite charge**) still takes a slot (`TryTakeMeleeToken`).
+- **How often special moves happen (decided): rising chance** (pseudo-random distribution, as in Warcraft 3 and Dota 2).
+  Each failed roll adds a fixed step to the chance, and success resets it. Same average as a flat chance, but no long
+  droughts and almost no back-to-back repeats. Used first for the Termite charge. Alternatives considered for later:
+  a condition-driven "frustration meter", and weighted picks with max-repeat and max-miss caps (Hollow Knight style).
 - **Room leash:** never uses doors or holes and never leaves its room.
 - **Stuck recovery:** no progress for ~1 s → re-path or fall back to patrol.
 - **Depth scaling:** slightly shorter reaction delays deeper in the tree (not more HP).
@@ -208,7 +238,7 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
 | Enemy | Level / zone | Behavior | Teaches | Parry? | Status |
 |---|---|---|---|---|---|
 | **Ronin Rat** (maybe Ronin Squirrel) | Canopy; Trunk outcrops | Patrols, chases, telegraphs, then a lunging slash | Reading telegraphs, dodge or parry | Slash ✔ | ✅ `Enemy_RoninRat` |
-| **Termite Soldier** | Trunk (inside) | **Moving turret (redesigned):** keeps 4–8 units away, fires a **level** bolt (straight ahead, no tracking) every **1.5 s** after a short red blink, only with line of sight and when you're within ~2 units of its height. **Drops down to follow but never jumps**, so high ground is safe from its feet but not its shots. Bolts can be slashed apart. 60 HP, 60% knockback resist | Using cover and height; closing the gap | Bolt ✘ | ✅ `Enemy_TermiteSoldier` (`EnemyShooter`) |
+| **Termite Soldier** | Trunk (inside) | **Moving turret (redesigned):** keeps 4–8 units away, fires a **level** bolt (straight ahead, no tracking) every **1.5 s** after a short red blink, only with line of sight and when you're within ~2 units of its height. **Drops down to follow but never jumps**, so high ground is safe from its feet but not its shots. Bolts can be slashed apart. **Charge (added so it can't camp under a platform):** while you're at its height and 2.5–12 away, it rolls every 0.5 s with a **rising chance** (+6% per miss, resets on a charge; about 2.5 s of eligible time on average, never more than 8.5 s), with a 3 s cooldown. It lowers its head (yellow blink, 0.45 s), then rams **9 units** at speed 12 and stops at ledges. **Parryable** (1.2 s stagger, ×2 damage). Ramming a wall stuns it for 0.8 s. Uses a melee slot. 60 HP, 60% knockback resist | Using cover and height; closing the gap; parrying the charge | Bolt ✘, Charge ✔ | ✅ `Enemy_TermiteSoldier` (`EnemyShooter`) |
 | **Caterpillar Crawler** | Canopy; Trunk outcrops | Slow patrol (turns at ledges and walls), contact damage only. 20 HP, no knockback resist | Pogo | n/a | ✅ `Enemy_CaterpillarCrawler` |
 | **Crow Bomber** | Canopy; Trunk outcrops | Flies, hovers ~4.5 above you (under ceilings), red blink, then drops an acorn bomb every ~1.8 s. Bombs explode on ground/contact (radius 1.3). 20 HP, knocked back in any direction | Dash | Bomb ✘ | ✅ `Enemy_CrowBomber` |
 | **Bark Beetle** | Trunk (inside) | Sees you on its level → rears back (red blink) → straight charge at 13 speed that can't be knocked back. **Hitting a wall stuns it** (counts as staggered: ×2 damage, no contact damage). 50 HP, 70% knockback resist | Baiting into walls; jumping or pogoing over threats | Charge ✘ | ✅ `Enemy_BarkBeetle` |
@@ -343,11 +373,11 @@ Guidelines for hand-made rooms (step 4) and for improving the placeholder builde
 
 | Size (units) | Name | Role | Layout | Enemies | Avoid |
 |---|---|---|---|---|---|
-| **1×1** (24×16) | *Pocket* | Connector, short skirmish, treasure/shop nook | Mostly flat floor, 0–2 platforms, open center. Fits on one screen, so keep it calm | 1–2 | Clutter; platforms under ceiling openings |
+| **1×1** (24×16) | *Pocket* | Connector, short skirmish, treasure nook. **The only size shops use (decided)** | Mostly flat floor, 0–2 platforms, open center. Fits on one screen, so keep it calm | 1–2 | Clutter; platforms under ceiling openings |
 | **2×1** (48×16) | *Hall* | Running fights, horizontal flow | A "set piece" per half: a pit with thorns (pogo targets above it), a raised walkway, a pillar to slam beetles into. Mid-height platforms give vertical options | 2–4 (beetles shine here) | Featureless floors over ~20 units; tall stacks (only 16 high) |
 | **1×2** (24×32) | *Short shaft* | Drop-through with a mid-fight | **Central drop lane clear.** One wide *catch ledge* about halfway, offset to one side, where the fight happens. Side ledges staggered left/right for climbing to raised doors | 2–3 (crows, a puff on a ledge, crawlers on ledges) | Platforms stacked in the lane; enemies right under the entry |
 | **1×3** (24×48) | *Deep shaft* (Trunk signature) | The long fall | Lane clear top to bottom. Hazards (thorns, splinters) on the **side walls**, not the lane. Optional pogo targets *in* the lane for skilled bounces. 1–2 rest ledges off-lane. The fight is at the bottom (the room locks as you fall in, so the floor seals and you land in an arena) | 2–3, mostly flyers and wall-side | Solid platforms across the lane; long climbs as the critical path |
-| **2×2** (48×32) | *Arena* | Main combat, mini-boss space | Three tiers (floor, mid, high) with **open center**. Platforms ≥ 6 wide. Mostly symmetrical so it's easy to read. Doors at different heights land on tier ledges | 4–6, tiered | Mazes; tiny platforms; enemies spawning on top of entries |
+| **2×2** (48×32) | *Arena* | Main combat, mini-boss space | Three tiers (floor, mid, high). **At least one platform route all the way across** (decided), so fights spread off the floor and enemies can cross. Platforms ≥ 6 wide. Mostly symmetrical so it's easy to read. Doors at different heights land on tier ledges | 4–6, tiered | Mazes; tiny platforms; enemies spawning on top of entries |
 
 **Level flavor per size:** Canopy halls are branch walkways with leaf gaps; Canopy arenas are leafy clearings with
 nest platforms. Trunk shafts are bark tunnels with sap ledges and mushroom pads; Trunk arenas are carved heartwood
@@ -356,7 +386,15 @@ chambers. Outcrop halls are a long branch out into the open.
 **Applied (built):**
 1. **Placeholder builder** follows the guide per size: pockets (0–2 small platforms), halls (a thorn strip with pogo targets
    in one half, a walkway and pillar in the other), short shafts (a wide catch ledge plus an opposite ledge), deep shafts (rest
-   ledges, pogo targets *in* the lane, thorns on side walls), arenas (symmetric tiers, open center). **Shafts always
+   ledges, pogo targets *in* the lane, thorns on side walls), arenas (a **bridge across the room**: an arch of ≥ 6-wide
+   platforms at heights 4 → 7 → 9.5 → 7 → 4 with gaps ≤ 3, plus two high perches over its ends. Bridge pieces may cross
+   drop lanes because they count as catch ledges. Above the bridge's middle is a **symmetric brick-stacked pyramid**:
+   a platform over each inner gap (one jump above the higher neighbor), then one over each piece that has upper platforms
+   on both sides (12.5 and 15.5 in a full-width arena). It's orderly, never a stack straight up, and the middle is never
+   empty).
+   **Wall stairs (decided): one zigzag per wall** through a ledge under every raised door on that wall. Consecutive steps
+   always switch between the wall column and the inner column, so no step is stacked right above another and blocks the
+   jump. Before this fix, two raised doors on one wall made two overlapping zigzags. **Shafts always
    have a centered ceiling opening**, so the drop lane never collides with the wall stairs. Other rooms pick ceiling slots
    away from stairs. Enemy spawns skip door safe zones and drop lanes. (The generator stays 100% solvable with these
    constraints in the 10,000-floor test.)
@@ -860,8 +898,17 @@ Opportunist) stay **on hold** and separate from this plan.
 ### The loop: enough items to combine (decided direction)
 Combinations need volume. Aim for **~25–35 items per full run** (Risk of Rain-like density),
 not 6–8 (Hades-like).
-- **Per floor:** treasure room (pick 1 of 3) + a ~30% chance of a common item on combat-room clears
-  + shop (3 items) on shop floors. Bosses give a Legendary item plus the movement-ability choice.
+- **Per floor:** treasure room (pick 1 of 3) + **one reward combat room** (decided; replaces the earlier "~30% chance
+  on every combat clear" idea) + shop (3 items) on shop floors. Bosses give a Legendary item plus the movement-ability choice.
+- **Current state (built, Nov 2026):** each floor has **1 treasure room** (1 free item, in a dead end) and **1 random
+  reward combat room** (1 free item appears when it's cleared; `Room.GivesRewardOnClear`). Floors 2, 3, 5 and 6 also have
+  a **shop** (3 different items at a flat 15 shinies). **Shops are always 1×1 rooms:** shop floors reserve a 1×1 dead
+  end, and the shop is placed before the treasure room. Items are picked uniformly from the
+  whole pool: no rarity weighting and no 1-of-3 choice yet. Shinies only come from kills (Crawler 1, Crow 2, Rat 3,
+  Puff 3, Beetle 4, Termite 5). That's about 12 free items over 6 floors plus what you can afford, still short of the
+  25–35 target. The loot table and pick screen are on hold.
+- **Terms:** a **floor** is one whole generated map (Start → Exit hole). A **level** is a biome of 3 floors (floors
+  1–3 Canopy, 4–6 Trunk), ending in a boss.
 - **Rarity:** Common / Uncommon / Legendary (see "Rarity philosophy"). Deeper floors raise the odds of the higher tiers.
   Duo items, when added, are Legendary.
 - **Offer weighting:** items sharing a tag with what you own get more weight (they're more likely to
@@ -937,6 +984,8 @@ straight into Assets), a palette from Lospec (~16 colors), and **Tilemap + Rule 
   wide Game view looked zoomed out.)
 - **Starter art:** `Art/Characters/Raccoon.aseprite` is a generated starting point (layers: Outline, Tail, Legs, Body,
   Head, Scarf; tag `idle`, 4 frames) meant to be redrawn and expanded, not final art.
+- **Enemy animations:** more tags are played by name from code (`EnemyBase.PlayAnim("tag")`, no-op if the tag is missing;
+  speed 0 holds the first frame as a telegraph pose). The Termite has `charge` (head lowered, running legs).
 - **Enemy art:** `Art/Enemies/<Name>.aseprite` (32×32 canvas, layers Outline + Main, a looping `idle` tag), matched to
   `Prefabs/Enemy_<Name>.prefab` by name via *Raccooninja ▸ Setup Enemy Art*. All six enemies have generated placeholder
   sprites. Enemies show hits, telegraphs and staggers by **tinting** the sprite (red = unparryable windup,
@@ -1067,3 +1116,64 @@ Conventions:
 - Hub with NPCs, or straight menu → run for 1.0?
 - Platform target: PC only, or Steam Deck/controller-first? (The Steam Deck matters for UI scale.)
 - Which movement abilities make the cut, and which one should Boss 1 guarantee? (Wall cling is the default pick.)
+
+---
+
+## 11. Project setup & workflow (for future sessions)
+
+**Setup:** Unity **6000.6.10f1**, 2D URP, Input System. Git repo `github.com/sashasagebd/raccooninja` (branch `main`;
+`.gitignore` excludes Library/Temp/Logs/UserSettings/IDE files; `.gitattributes` marks art as binary). Aseprite is built
+from source at `~/src/aseprite/build/bin/aseprite` (personal use).
+
+**Menu items (Raccooninja ▸ …) and what they touch:**
+| Menu | Does | Overwrites |
+|---|---|---|
+| Build Greybox Content | Everything from scratch: layers, Player, enemies, Canopy rooms (v1), items, floors, Tower scene, then re-applies art/AI | **Player + enemy prefabs and the Tower scene** (Inspector tweaks are lost). Rarely needed now |
+| Build Trunk (Level 2) Content | Trunk rooms (v1), Termite, Floors 4–6, adds them to the run | Those assets |
+| Build Enemies | Crawler, Crow, Beetle, Spore Puff prefabs and floor spawn pools | Those prefabs |
+| Build Upgrade Items | All item assets + Tower upgrade pool | Item assets |
+| Build Dev Sandbox Scene | DevSandbox scene: a pen per `Enemy_*` prefab (flyers get roofed pens), nav platforms | DevSandbox scene |
+| Build Canopy Art | Canopy v1 room templates with the pixel tiles | Those room prefabs |
+| Build Generation V2 Content | V2 placeholder rooms (Canopy/Trunk/outcrop, 5 sizes), switches all floors to V2, runs the validator | RoomsV2 prefabs, floor settings |
+| Use Generation V1 | Switches floors back to V1 | Floor settings |
+| Validate V2 Rooms | Checks every V2 room against the room design guide | Nothing (reports) |
+| Setup Pixel Art Pipeline | PlayerAnimator + raccoon art on the Player, Pixel Perfect Camera (384×216, Stretch Fill) in both scenes | Uses safe prefab editing |
+| Setup Enemy Art | Puts `Art/Enemies/<Name>.aseprite` into `Enemy_<Name>` (1.25× scale, flash material) | Safe prefab editing |
+| Apply Enemy AI Profiles | Movement abilities per enemy | Safe prefab editing |
+| Rebuild Termite as Shooter | Converts the Termite to `EnemyShooter`, sets 1.5 s level shots | Safe prefab editing |
+
+**Rules of thumb:**
+- Click into Unity and **wait for compiling to finish** before running a menu (otherwise the old version runs).
+- **Close a prefab in prefab mode** before a menu edits it. Unity can re-save the open copy over file changes
+  (this happened twice with the Player prefab).
+- Value changes to prefabs go through menus that use `PrefabUtility.LoadPrefabContents`, or are made by hand in the Inspector,
+  never by editing prefab files directly.
+- "Scene has been modified" prompts are usually the Pixel Perfect Camera recalculating. **Save** is safe.
+- **Rooms only exist in Play mode** (generated per floor). To inspect a room, open its prefab.
+
+**Dev tools:** **F1** = infinite health in any scene (hits still land). The **Dev Sandbox** panel (Tab) has items +/−,
+god mode, infinite Ki, slash hitbox overlay, enemy AI toggle, respawn, time scale, enemy path drawing,
+build/effect status. RunManager **Start Floor** jumps to a floor (3 = first Trunk floor).
+
+**Testing approach:** C# compiles are checked outside Unity against the editor's DLLs. Pure logic (layout generators,
+NavGraph, stacking math) is fuzz-tested with small .NET harnesses before going into Unity.
+
+## 12. Where we left off (status, Nov 27 2026)
+
+**Next / queued:**
+- **Generation v2 step 4:** hand-painted Tilemap rooms ("New V2 Room" menu, door markers, validator) using the Canopy tiles.
+- **Next 10 items plan** (§6): rarity field → proc system (luck, proc coefficients) → 3 Common, 4 Uncommon, 3 Legendary items.
+- Build the remaining enemy prefabs in projects that don't have them yet (*Build Enemies*), then rebuild the sandbox.
+
+**On hold (wait for the user's go-ahead):**
+- Loot table + 1-of-3 pick screen.
+- Item proposals: Rebound, Lingering Smoke, Swift Shadow, Hang Time, Ki Blade, Ki Burst, Smoke Screen, Opportunist.
+- Parked builds: Shuriken, Trash Goblin.
+
+**Known gaps / ideas offered but not done:**
+- Boss floors still use V1 generation; no bosses exist yet.
+- Trunk has no pixel-art skin yet (flat colors); layered parallax backgrounds are a future goal (§7).
+- The flash shader is unlit (enemies ignore 2D light tint).
+- Enemies can land on the player and recover; a "pick a landing spot away from the player" option was offered.
+- The player and enemies have only `idle` animations; more tags (run, jump, attack…) plug into `PlayerAnimator` by name.
+

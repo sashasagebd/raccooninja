@@ -7,11 +7,17 @@ namespace Raccooninja
     /// (backs off if you're close, closes in if you're far, follows you DOWN but can't climb), and fires a straight,
     /// unparryable bolt every <see cref="fireInterval"/> seconds after a short red telegraph. Bolts fly LEVEL in the
     /// direction it faces (no tracking), so it only shoots when you're roughly at its height.
-    /// Bolts can be slashed out of the air. Not limited by the melee attacker slots.
+    /// Bolts can be slashed out of the air. Shots aren't limited by the melee attacker slots.
+    ///
+    /// Charge: so it can't just camp under a platform plinking you, it sometimes lowers its head and rams a long way
+    /// toward you. How often uses a rising chance (pseudo-random distribution): every roll that fails makes the next
+    /// one likelier, a charge resets it. Same average as a flat chance, without long droughts or back-to-back charges.
+    /// The charge is parryable (yellow tell, like the Ronin Rat) and takes a melee attack slot. Ramming a wall stuns it.
     /// </summary>
-    public class EnemyShooter : EnemyBase
+    public class EnemyShooter : EnemyBase, IParryable
     {
         private enum State { Patrol, Notice, Engage }
+        private enum Charge { None, Windup, Charging, Recover }
 
         [Header("Movement")]
         [SerializeField] private float patrolSpeed = 1.5f;
@@ -34,21 +40,74 @@ namespace Raccooninja
         [SerializeField] private Vector2 muzzleOffset = new(0.7f, 0.25f);
         [SerializeField] private ProjectileSettings shot = ProjectileSettings.Bolt;
 
+        [Header("Charge")]
+        [SerializeField] private bool canCharge = true;
+        [Tooltip("Seconds between charge rolls while it can see you at its height.")]
+        [SerializeField] private float chargeRollInterval = 0.5f;
+        [Tooltip("Chance added each roll (rising chance; resets after a charge). 0.06 ≈ one charge per ~2.5 s of eligible time on average (never more than 8.5 s), on top of the cooldown.")]
+        [SerializeField, Range(0.01f, 1f)] private float chargeChanceStep = 0.06f;
+        [Tooltip("No rolls for this long after a charge ends.")]
+        [SerializeField] private float chargeCooldown = 3f;
+        [SerializeField] private float chargeMinRange = 2.5f;
+        [SerializeField] private float chargeMaxRange = 12f;
+        [Tooltip("Only charges when you're within this height of it (it runs along the ground).")]
+        [SerializeField] private float chargeHeight = 1.4f;
+        [Tooltip("Head-down telegraph before the charge.")]
+        [SerializeField] private float chargeWindup = 0.45f;
+        [SerializeField] private float chargeSpeed = 12f;
+        [SerializeField] private float chargeDistance = 9f;
+        [SerializeField] private float chargeRecover = 0.5f;
+        [SerializeField] private int chargeDamage = 1;
+        [SerializeField] private float chargeKnockback = 12f;
+        [Tooltip("Stun after ramming a wall.")]
+        [SerializeField] private float wallBonkStun = 0.8f;
+        [SerializeField] private float parryStagger = 1.2f;
+        [SerializeField] private float parryStaggerDamageMultiplier = 2f;
+
         [Header("Colors")]
         [SerializeField] private Color shotTell = new(1f, 0.15f, 0.15f);
+        [SerializeField] private Color chargeTell = new(1f, 0.95f, 0.6f);
 
         private State state = State.Patrol;
         private float stateUntil;
         private float windupUntil;      // > 0 while telegraphing a shot
         private float nextWindupAt;
 
+        private Charge charge;
+        private float chargeUntil, chargeStartX, chargeChance, nextChargeRollAt;
+        private EnemyHitbox chargeHitbox;
+
         protected override float DetectRange => detectRange;
         protected override bool IsHunting => state != State.Patrol;
+        protected override bool IsAttackHitbox(EnemyHitbox hitbox) => hitbox == chargeHitbox;
+        // While ramming, the (parryable) charge hitbox replaces the unparryable body contact.
+        protected override bool ContactDamageActive => base.ContactDamageActive && charge != Charge.Charging;
 
         protected override void Awake()
         {
             base.Awake();
-            ignoresAttackLimit = true; // projectile attacker: not limited by the melee attack slots
+            ignoresAttackLimit = true; // shots aren't limited by the melee attack slots (the charge is: TryTakeMeleeToken)
+            BuildChargeHitbox();
+        }
+
+        /// <summary>Made at runtime so the prefab needs no changes: the body box, a bit taller and reaching forward.</summary>
+        private void BuildChargeHitbox()
+        {
+            var go = new GameObject("ChargeHitbox");
+            int layer = LayerMask.NameToLayer("EnemyAttack");
+            if (layer >= 0) go.layer = layer;
+            go.transform.SetParent(transform, false);
+            var box = go.AddComponent<BoxCollider2D>();
+            var bodyCol = GetComponent<BoxCollider2D>();
+            Vector2 size = bodyCol ? bodyCol.size : Vector2.one;
+            Vector2 offset = bodyCol ? bodyCol.offset : Vector2.zero;
+            box.size = size + new Vector2(0.5f, 0.3f);
+            box.offset = offset + new Vector2(0.35f, 0f); // flips with the root's scale
+            chargeHitbox = go.AddComponent<EnemyHitbox>();
+            chargeHitbox.Parryable = true;
+            chargeHitbox.Damage = chargeDamage;
+            chargeHitbox.Knockback = chargeKnockback;
+            chargeHitbox.SetActive(false);
         }
 
         protected override Vector2 Think(Vector2 v, float now)
@@ -85,6 +144,7 @@ namespace Raccooninja
 
         private Vector2 Engage(Vector2 v, float now)
         {
+            if (charge != Charge.None) return UpdateCharge(v, now);
             if (!Sees && !RemembersPlayer) { state = State.Patrol; ResetNav(); windupUntil = 0f; return v; }
 
             // ---- telegraphing a shot: plant feet, then fire
@@ -111,6 +171,12 @@ namespace Raccooninja
                 else v.x = Mathf.MoveTowards(v.x, 0f, 40f * Dt);
                 if (!IsNavBusy) FacePlayer();
 
+                if (grounded && RollForCharge(dist, now))
+                {
+                    StartChargeWindup(now);
+                    return v;
+                }
+
                 bool inLine = aimAtPlayer || Mathf.Abs(player.position.y - transform.position.y) < levelShotHeight;
                 if (grounded && inLine && now >= nextWindupAt)
                 {
@@ -127,6 +193,97 @@ namespace Raccooninja
             return v;
         }
 
+        // ---------------------------------------------------------------- charge
+
+        /// <summary>Rising-chance roll. True = charge now (and it got a melee slot).</summary>
+        private bool RollForCharge(float dist, float now)
+        {
+            if (!canCharge || now < nextChargeRollAt) return false;
+            if (dist < chargeMinRange || dist > chargeMaxRange) return false;
+            if (Mathf.Abs(player.position.y - transform.position.y) > chargeHeight) return false;
+            nextChargeRollAt = now + chargeRollInterval;
+            chargeChance = Mathf.Min(1f, chargeChance + chargeChanceStep);
+            if (Random.value >= chargeChance) return false;
+            return TryTakeMeleeToken(); // slots full: keep the built-up chance and try again next roll
+        }
+
+        private void StartChargeWindup(float now)
+        {
+            FacePlayer();
+            charge = Charge.Windup;
+            chargeUntil = now + chargeWindup * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f);
+            chargeChance = 0f;
+            PlayAnim("charge", 0f); // hold the head-down pose as the telegraph
+        }
+
+        private Vector2 UpdateCharge(Vector2 v, float now)
+        {
+            switch (charge)
+            {
+                case Charge.Windup:
+                    v.x = Mathf.MoveTowards(v.x, 0f, 60f * Dt);
+                    if (now >= chargeUntil)
+                    {
+                        charge = Charge.Charging;
+                        chargeStartX = transform.position.x;
+                        chargeUntil = now + chargeDistance / chargeSpeed + 0.25f; // safety cap if it's blocked
+                        chargeHitbox.SetActive(true);
+                        PlayAnim("charge");
+                    }
+                    break;
+
+                case Charge.Charging:
+                    if (WallAhead(0.7f))
+                    {
+                        // rammed a wall: bonk, short stun (a free opening)
+                        EndCharge(now);
+                        v = new Vector2(-facing * 3f, 4f);
+                        Stagger(wallBonkStun, 1f);
+                        CameraShake.Add(0.15f);
+                        break;
+                    }
+                    if (!GroundAhead() || now >= chargeUntil ||
+                        Mathf.Abs(transform.position.x - chargeStartX) >= chargeDistance)
+                    {
+                        EndCharge(now, recover: true);
+                        break;
+                    }
+                    v.x = facing * chargeSpeed;
+                    break;
+
+                case Charge.Recover:
+                    v.x = Mathf.MoveTowards(v.x, 0f, 50f * Dt);
+                    if (now >= chargeUntil) { charge = Charge.None; ReleaseAttackToken(); }
+                    break;
+            }
+            return v;
+        }
+
+        /// <summary>Stop the charge. recover: skid to a stop (keeps the melee slot until done); otherwise it's over.</summary>
+        private void EndCharge(float now, bool recover = false)
+        {
+            if (chargeHitbox) chargeHitbox.SetActive(false);
+            PlayAnim("idle");
+            nextChargeRollAt = now + chargeCooldown;
+            nextWindupAt = Mathf.Max(nextWindupAt, now + 0.4f);
+            if (recover) { charge = Charge.Recover; chargeUntil = now + chargeRecover; }
+            else { charge = Charge.None; ReleaseAttackToken(); }
+        }
+
+        public void OnParried(GameObject parrier)
+        {
+            if (IsDead) return;
+            Stagger(parryStagger, parryStaggerDamageMultiplier); // OnStaggered ends the charge
+            float away = Mathf.Sign(transform.position.x - parrier.transform.position.x);
+            rb.linearVelocity = new Vector2(away * 6f, 3f);
+        }
+
+        protected override void Face(int dir)
+        {
+            if (charge == Charge.Windup || charge == Charge.Charging) return; // committed
+            base.Face(dir);
+        }
+
         private void Fire()
         {
             if (!player) return;
@@ -135,8 +292,18 @@ namespace Raccooninja
             EnemyProjectile.Spawn(muzzle, dir, shot);
         }
 
-        protected override void OnStaggered() => windupUntil = 0f;   // stagger cancels the shot
-        protected override void OnAIDisabled() { windupUntil = 0f; ResetNav(); }
+        protected override void OnStaggered()   // stagger cancels the shot and the charge
+        {
+            windupUntil = 0f;
+            if (charge != Charge.None) EndCharge(Time.time);
+        }
+
+        protected override void OnAIDisabled()
+        {
+            windupUntil = 0f;
+            if (charge != Charge.None) EndCharge(Time.time);
+            ResetNav();
+        }
 
         protected override void OnHurt(DamageInfo info)
         {
@@ -144,7 +311,12 @@ namespace Raccooninja
             if (state == State.Patrol) { state = State.Engage; nextWindupAt = Time.time + 0.4f; }
         }
 
-        protected override Color TintColor(float now) => windupUntil > 0f ? Blink(now, shotTell) : baseColor;
+        protected override Color TintColor(float now) => charge switch
+        {
+            Charge.Windup => Blink(now, chargeTell),
+            Charge.Charging => chargeTell,
+            _ => windupUntil > 0f ? Blink(now, shotTell) : baseColor,
+        };
 
         private void OnDrawGizmosSelected()
         {

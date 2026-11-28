@@ -1657,23 +1657,35 @@ namespace Raccooninja.EditorTools
                 t.AddComponent<Pogoable>();
             }
 
-            // ================= stairs first (mandatory): ledge under each raised side door, zigzag down to the floor
+            // ================= stairs first (mandatory): ONE zigzag per wall, through a ledge under every raised door
+            // Column A hugs the wall (door ledges), column B sits just inside it. Consecutive steps always switch
+            // columns, so nothing is ever stacked right above another step (which would block the jump up).
             var stairSteps = new List<Rect>();
-            foreach (var d in doors.Where(d => (d.side == Side.Left || d.side == Side.Right) && Raised(d)).OrderByDescending(d => Open(d).yMin))
+            foreach (bool left in new[] { true, false })
             {
-                bool left = d.side == Side.Left;
+                Side wallSide = left ? Side.Left : Side.Right;
+                var tops = doors.Where(d => d.side == wallSide && Raised(d)).Select(d => Open(d).yMin)
+                                .Distinct().OrderByDescending(t => t).ToList();
+                if (tops.Count == 0) continue;
                 float aMin = left ? wl : W - wl - 3.5f, bMin = left ? wl + 4f : W - wl - 7.5f;
-                float top = Open(d).yMin, x = aMin;
-                bool inA = true;
-                while (true)
+                var steps = new List<(float top, bool colA)>();
+                for (int k = 0; k < tops.Count; k++)
                 {
-                    var r = new Rect(x, top - Thin, 3.5f, Thin);
-                    bool supported = platforms.Any(p => Mathf.Abs(p.yMax - top) < 1.5f && p.xMin < r.xMax && p.xMax > r.xMin);
-                    if (!supported) { Place(r); stairSteps.Add(r); }
-                    if (top - FloorTop <= MaxRise) break;
-                    top -= StepRise;
-                    inA = !inA;
-                    x = inA ? aMin : bMin;
+                    float hi = tops[k];
+                    bool toFloor = k == tops.Count - 1;
+                    float lo = toFloor ? FloorTop : tops[k + 1];
+                    steps.Add((hi, true)); // door ledge, against the wall
+                    int n = hi - lo <= MaxRise ? 1 : Mathf.CeilToInt((hi - lo) / StepRise - 0.001f);
+                    // Between two door ledges (both column A) the step count must be even, so the last step before
+                    // the next ledge is in column B, never stacked over it.
+                    if (!toFloor && n % 2 == 1) n++;
+                    for (int j = 1; j < n; j++) steps.Add((hi - (hi - lo) * j / n, j % 2 == 0));
+                }
+                foreach (var (top, colA) in steps)
+                {
+                    var r = new Rect(colA ? aMin : bMin, top - Thin, 3.5f, Thin);
+                    Place(r);
+                    stairSteps.Add(r);
                 }
             }
 
@@ -1771,14 +1783,53 @@ namespace Raccooninja.EditorTools
                 }
                 case RoomKind.Arena:
                 {
-                    // symmetric tiers, alternating outer/inner columns, open center
-                    float outerL = 5f, innerL = 13f, w = 7f;
-                    bool outer = true;
-                    for (float t = FloorTop + 3f; t <= H - 6f; t += StepRise, outer = !outer)
+                    // A bridge all the way across (so fights spread off the floor and enemies can cross), shaped as an
+                    // arch: ends one jump off the floor (4), then 7, then 9.5 in the middle. Gaps ≤ 3 so the Ronin can
+                    // jump them. Bridge platforms are ≥ 6 wide, so they're allowed in drop lanes as catch ledges.
+                    float xL = stairsLeft ? zoneL + 1f : wl + 3f, xR = stairsRight ? zoneR - 1f : W - wl - 3f;
+                    float span = xR - xL, w = 7f;
+                    int n = Mathf.Max(2, Mathf.CeilToInt((span + 3f) / (w + 3f)));
+                    float g = (span - n * w) / (n - 1);
+                    if (g < 0.5f) { g = 0.5f; w = (span - g * (n - 1)) / n; }
+                    float[] rise = { 3.1f, 6f, 8.5f }; // 3.1: ends stay clear of the 2.5 above floor holes
+                    var bridge = new List<Rect>();
+                    for (int i = 0; i < n; i++)
                     {
-                        float l = outer ? outerL : innerL;
-                        TryPlatform(new Rect(l, t - Thin, w, Thin), 1.0f);
-                        TryPlatform(new Rect(W - l - w, t - Thin, w, Thin), 1.0f);
+                        int fromEnd = Mathf.Min(i, n - 1 - i);
+                        var r = new Rect(xL + i * (w + g), FloorTop + rise[Mathf.Min(fromEnd, 2)] - Thin, w, Thin);
+                        if (r.yMax > H - wl - 2.5f || Clashes(r, 1f)) continue;
+                        Place(r);
+                        bridge.Add(r);
+                    }
+                    // High perches over the two ends (reachable from the 7-high bridge pieces): a third tier.
+                    if (bridge.Count >= 4)
+                        foreach (var end in new[] { bridge[0], bridge[bridge.Count - 1] })
+                            TryPlatform(new Rect(end.center.x - 3f, FloorTop + 9f - Thin, 6f, Thin), 1f);
+
+                    // Upper middle, stacked like bricks so it stays orderly: a platform over each inner gap of the
+                    // bridge (one jump up from the higher neighbor), then one over each bridge piece that has upper
+                    // platforms on both sides. Gives a symmetric pyramid in the middle, never a stack straight up.
+                    void UpperTier(Rect r)
+                    {
+                        // ≥ 6 wide, so allowed over drop lanes as a catch ledge (like the bridge)
+                        if (r.yMax <= H - wl - 2.5f && !Clashes(r, 1f)) Place(r);
+                    }
+                    if (bridge.Count == n)
+                    {
+                        var gapTops = new Dictionary<int, float>();
+                        for (int j = 1; j <= n - 3; j++)
+                        {
+                            float top = Mathf.Max(bridge[j].yMax, bridge[j + 1].yMax) + 3f;
+                            float cx = (bridge[j].xMax + bridge[j + 1].xMin) * 0.5f;
+                            UpperTier(new Rect(cx - 3f, top - Thin, 6f, Thin));
+                            gapTops[j] = top;
+                        }
+                        for (int i = 2; i <= n - 3; i++)
+                            if (gapTops.ContainsKey(i - 1) && gapTops.ContainsKey(i))
+                            {
+                                float top = Mathf.Max(gapTops[i - 1], gapTops[i]) + 3f;
+                                UpperTier(new Rect(bridge[i].center.x - 3f, top - Thin, 6f, Thin));
+                            }
                     }
                     break;
                 }

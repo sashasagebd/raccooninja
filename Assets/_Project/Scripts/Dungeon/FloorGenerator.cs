@@ -64,6 +64,16 @@ namespace Raccooninja
                 }
             }
 
+            // One random combat room per floor drops a free upgrade when cleared (on top of the treasure room).
+            var combatRooms = allRooms.Where(r => r.Type == RoomType.Combat).ToList();
+            if (combatRooms.Count > 0)
+            {
+                Room rewardRoom = combatRooms[rng.Next(combatRooms.Count)];
+                rewardRoom.GivesRewardOnClear = true;
+                var rewardRng = new Random(rng.Next()); // the floor's rng is done by the time the room is cleared
+                rewardRoom.Cleared += r => SpawnPickups(r, 1, 0, upgradePool, pickupPrefab, rewardRng);
+            }
+
             CurrentRoom = null;
             justBuilt = true;
             return start.PlayerSpawn ? (Vector2)start.PlayerSpawn.position : start.Bounds.center;

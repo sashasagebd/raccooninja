@@ -21,9 +21,10 @@ namespace Raccooninja
             get { holders.RemoveWhere(h => h == null || h.IsDead); return holders.Count; }
         }
 
-        public static bool TryAcquire(EnemyBase e)
+        /// <param name="melee">A melee move from an enemy that's otherwise exempt (Termite charge): only boss rooms exempt it.</param>
+        public static bool TryAcquire(EnemyBase e, bool melee = false)
         {
-            if (e.IgnoresAttackLimit) return true;
+            if (melee ? e.InBossRoom : e.IgnoresAttackLimit) return true;
             holders.RemoveWhere(h => h == null || h.IsDead || !h.isActiveAndEnabled);
             if (holders.Contains(e)) return true;
             if (holders.Count >= MaxConcurrent) return false;
