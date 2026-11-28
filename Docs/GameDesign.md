@@ -429,8 +429,10 @@ chambers. Outcrop halls are a long branch out into the open.
 | **Start** | First room on the main path, top row | Player spawns; no enemies | ✅ |
 | **Combat** | Most rooms | Locks when you're fully inside, spawns enemies, unlocks when they're all dead | ✅ |
 | **Shaft** | Trunk main-path rooms you fall into and out of (runs of up to 3) | Combat room built for fighting mid-descent; falls back to combat layouts | ✅ |
-| **Treasure** | Deepest dead end (prefers outside/outcrop rooms) | 1 upgrade pickup (later: pick 1 of 3) | ✅ |
-| **Shop** | Second dead end on shop floors (prefers outcrops) | 3 upgrades for 15 shinies each (later: rerolls) | ✅ |
+| **Treasure** | Deepest dead end (prefers outside/outcrop rooms) | An item totem: walk up, pick 1 of 3 cards | ✅ |
+| **Reward combat** | One random combat room per floor | A normal fight; an item totem rises when it's cleared | ✅ |
+| **Shop** | 1×1 dead end on shop floors (floors 2, 3, 5, 6) | 3 loot-table items priced by rarity (15 / 30 / 55) (later: rerolls) | ✅ |
+| **Bath** | **Exactly one per level, on a random floor that is never the level's first** (Canopy: floor 2 or 3; Trunk: 5 or 6). A 1×1 dead end, like the shop | A steaming hot spring. Stand in it and press **Up** to pay **10 shinies** and heal **half your missing masks, rounded up** (5 max with 2 left → heals 2). One soak per bath; it won't charge you at full health | ✅ |
 | **Exit** | Last room on the main path, bottom row | Hole in the floor drops you to the next floor | ✅ |
 | **Boss** | Boss floors: Start → Boss → Exit | Spawns the floor's boss | ✅ code, 📝 no boss yet |
 | Secret / Challenge | Behind breakable walls, or a no-hit challenge | Rewards | 📝 later |
@@ -706,6 +708,10 @@ dev sandbox and the Tower upgrade pool (menu: Raccooninja ▸ Build Upgrade Item
 - **Effect damage doesn't trigger on-hit effects.** For example, a Shockwave hit doesn't count as a slash hit.
   This prevents runaway chains. Effect kills still count as kills, and effect damage is boosted by
   damage multipliers (Exploit Weakness, the stagger's ×2).
+- **Shadow Dash:** invulnerable for the whole dash **plus 0.15 s after it** (`shadowDashGrace`). The dash itself is only
+  0.16 s and attack hitboxes outlast it, so without the grace you got hit right after dashing through an attack. The
+  raccoon turns a translucent shadow purple while Shadow Dashing. All other i-frames (after a hit, a parry, the dash
+  grace) make the sprite blink. Shadow Dash doesn't pass through enemy bodies; that's Phantom Step's job.
 - **Smoke Trail:** clouds drop every 0.05 s while dashing. An enemy takes smoke damage at most once
   per tick, however many clouds overlap it. Smoke has no knockback and doesn't interrupt enemy AI.
 - **Phantom Step:** collision is switched off only between you and the enemies in your dash path,
@@ -922,6 +928,10 @@ not 6–8 (Hades-like).
   reserve a 1×1 dead end, and the shop is placed before the treasure room. Shinies only come from kills (Crawler 1,
   Crow 2, Rat 3, Puff 3, Beetle 4, Termite 5). That's about 12 free items over 6 floors plus what you can afford, still
   short of the 25–35 target.
+- **Bath (decided Nov 28):** one per level, on a random floor except the level's first (option "exactly one per level"
+  from the frequency discussion, chosen over a flat 1/3 chance per floor, which leaves about 30% of levels with none).
+  The floors are picked once per run from the seed (`RunManager.PickBathFloors`). Baths reuse shop-capable 1×1 templates
+  (`RoomType.Bath` is allowed wherever Shop is), and shop/bath floors reserve one 1×1 dead end each.
 - **Terms:** a **floor** is one whole generated map (Start → Exit hole). A **level** is a biome of 3 floors (floors
   1–3 Canopy, 4–6 Trunk), ending in a boss.
 - **Rarity:** Common / Uncommon / Legendary (see "Rarity philosophy"). Deeper floors raise the odds of the higher tiers.

@@ -124,6 +124,7 @@ namespace Raccooninja
                     RoomType.Exit => new Color(0.3f, 1f, 0.5f),
                     RoomType.Treasure => new Color(1f, 0.85f, 0.2f),
                     RoomType.Shop => new Color(0.4f, 0.7f, 1f),
+                    RoomType.Bath => new Color(0.55f, 0.95f, 0.9f),
                     RoomType.Boss => new Color(0.8f, 0.2f, 0.8f),
                     RoomType.Shaft when room.State != Room.RoomState.Cleared => new Color(0.85f, 0.5f, 0.25f),
                     _ => room.State == Room.RoomState.Cleared ? new Color(0.35f, 0.35f, 0.4f) : new Color(0.8f, 0.3f, 0.3f),

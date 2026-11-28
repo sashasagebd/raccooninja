@@ -115,6 +115,9 @@ S['card_pick'] = (seq(voice('square', 0.05, 660, None, 0.3, duty=0.25), voice('s
                       voice('square', 0.2, 1320, None, 0.32, duty=0.25, decay=1.2)), 0.6)
 S['totem_open'] = (mix(voice('tri', 0.5, 220, 440, 0.35, attack=0.05, decay=0.9), voice('sine', 0.5, 660, 990, 0.2, attack=0.1, decay=0.8, vib=0.01, vibf=6)), 0.6)
 S['totem_rise'] = (mix(lowpass(voice('noise', 0.5, 300, 600, 0.9, attack=0.05, decay=0.8), 800), voice('square', 0.45, 70, 110, 0.25, decay=0.9)), 0.75)
+S['bath'] = (mix(lowpass(voice('noise', 0.5, 1500, 300, 0.7, attack=0.02, decay=1.0), 1800),
+                 seq(voice('sine', 0.15, 523, None, 0.3), voice('sine', 0.15, 659, None, 0.3), voice('sine', 0.4, 784, None, 0.35, decay=1.0)),
+                 offsets=[0, 0.15]), 0.65)
 # ---------------- UI
 S['ui_open'] = (seq(voice('tri', 0.05, 660, None, 0.4), voice('tri', 0.1, 990, None, 0.4)), 0.5)
 S['ui_close'] = (seq(voice('tri', 0.05, 990, None, 0.4), voice('tri', 0.1, 660, None, 0.4)), 0.5)

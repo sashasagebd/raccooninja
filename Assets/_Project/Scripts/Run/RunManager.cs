@@ -39,6 +39,11 @@ namespace Raccooninja
         /// <summary>Name of the current level (biome), from the floor config.</summary>
         public string LevelName => floors.Count > 0 && floors[FloorIndex].useTrunkZones ? "The Hollow Trunk" : "The Canopy";
 
+        /// <summary>Floors per level (biome); a boss will close each level.</summary>
+        public const int FloorsPerLevel = 3;
+        /// <summary>Floors (0-based) that get a bath: one per level, never on a level's first floor.</summary>
+        private readonly HashSet<int> bathFloors = new();
+
         /// <summary>Seed for the next run after a scene reload ("retry same seed"). 0 = normal.</summary>
         private static int pendingSeed;
         private float startTime, endTime;
@@ -109,6 +114,7 @@ namespace Raccooninja
             pendingSeed = 0;
             startTime = Time.time;
             Kills = ShiniesEarned = 0;
+            PickBathFloors();
             Won = false;
             FloorIndex = Mathf.Clamp(startFloor, 0, Mathf.Max(0, floors.Count - 1));
             Shinies = 0;
@@ -142,7 +148,8 @@ namespace Raccooninja
             FloorConfig config = floors[FloorIndex];
             AIDifficulty.Level = FloorIndex;
             int floorSeed = unchecked(Seed + FloorIndex * 7919);
-            Vector2 spawn = generator.Build(config, floorSeed, player.transform, upgradePool, pickupPrefab);
+            Vector2 spawn = generator.Build(config, floorSeed, player.transform, upgradePool, pickupPrefab,
+                                            includeBath: bathFloors.Contains(FloorIndex));
             player.Teleport(spawn);
             if (Camera.main) Camera.main.backgroundColor = config.backgroundTint;
             if (globalLight)
@@ -151,6 +158,18 @@ namespace Raccooninja
                 globalLight.intensity = config.overrideGlobalLight ? config.globalLightIntensity : defaultLightIntensity;
             }
             DebugHUD.Message($"Floor {FloorIndex + 1}");
+        }
+
+        /// <summary>Exactly one bath per level, on a random floor that isn't the level's first (seeded by the run).</summary>
+        private void PickBathFloors()
+        {
+            bathFloors.Clear();
+            var rng = new System.Random(unchecked(Seed * 31 + 7));
+            for (int first = 0; first + 1 < floors.Count; first += FloorsPerLevel)
+            {
+                int last = Mathf.Min(first + FloorsPerLevel, floors.Count) - 1;
+                bathFloors.Add(rng.Next(first + 1, last + 1)); // floors 2..3 of the level
+            }
         }
 
         public void AddShinies(int amount)

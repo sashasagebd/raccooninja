@@ -69,6 +69,9 @@ namespace Raccooninja
         public event Action<float> Landed;         // fall speed at impact
         public event Action<bool> Jumped;          // true = air (double) jump
 
+        [Tooltip("Shadow Dash: invulnerability that lingers after the dash ends.")]
+        [SerializeField] private float shadowDashGrace = 0.15f;
+
         [Header("Upgrade caps")]
         [Tooltip("Soft cap on the move-speed bonus from upgrades (0.5 = +50%).")]
         [SerializeField] private float maxMoveSpeedBonus = 0.5f;
@@ -285,8 +288,14 @@ namespace Raccooninja
             DashStarted?.Invoke(direction);
         }
 
+        /// <summary>Dashing with Shadow Dash's invulnerability.</summary>
+        public bool IsShadowDashing => IsDashing && stats && stats.Get(StatType.DashInvulnerable) > 0f;
+
         private void EndDash(ref Vector2 v)
         {
+            // Shadow Dash: keep i-frames a moment past the dash, so you don't get clipped by the attack you just
+            // dashed through (an attack hitbox usually outlasts the 0.16 s dash).
+            if (health && stats && stats.Get(StatType.DashInvulnerable) > 0f) health.GrantInvulnerability(shadowDashGrace);
             IsDashing = false;
             // Stop sharply at the end of a dash, keeping run speed only if you're still holding that way.
             bool holding = input.Move.x != 0f && (int)Mathf.Sign(input.Move.x) == dashDirection;

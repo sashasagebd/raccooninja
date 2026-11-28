@@ -38,14 +38,17 @@ namespace Raccooninja
         private FloorConfig config;
         private Transform player;
         private bool justBuilt;
+        private bool includeBath;
         private Vector2 cellSize;
 
         /// <summary>Destroys the previous floor and builds a new one. Returns the player spawn position.</summary>
+        /// <param name="includeBath">Put a bath (pay shinies to heal) on this floor. The run decides which floors.</param>
         public Vector2 Build(FloorConfig floorConfig, int seed, Transform playerTransform,
-                             IReadOnlyList<Upgrade> upgradePool, GameObject pickupPrefab)
+                             IReadOnlyList<Upgrade> upgradePool, GameObject pickupPrefab, bool includeBath = false)
         {
             Clear();
             config = floorConfig;
+            this.includeBath = includeBath;
             player = playerTransform;
             var rng = new Random(seed);
             floorRoot = new GameObject($"Floor ({config.name}, seed {seed})").transform;
@@ -65,6 +68,7 @@ namespace Raccooninja
                         ItemTotem.Spawn(RewardPoint(room), room.transform, upgradePool, rng.Next(), floorIndex, "Treasure");
                         break;
                     case RoomType.Shop: SpawnShop(room, owner, floorIndex, upgradePool, pickupPrefab, rng); break;
+                    case RoomType.Bath: BathSpring.Spawn(RewardPoint(room) + Vector2.right * 3.5f, room.transform); break;
                 }
             }
 
@@ -180,7 +184,9 @@ namespace Raccooninja
                 throw new InvalidOperationException($"FloorConfig '{config.name}' uses V2 but has no V2 templates. " +
                                                     "Run Raccooninja ▸ Build Generation V2 Content.");
 
-            LayoutV2 = FloorLayoutGeneratorV2.Generate(config.ToLayoutSettingsV2(), inside, outside, rng);
+            LayoutSettingsV2 settings = config.ToLayoutSettingsV2();
+            settings.IncludeBath = includeBath;
+            LayoutV2 = FloorLayoutGeneratorV2.Generate(settings, inside, outside, rng);
             if (LayoutV2 == null)
                 throw new InvalidOperationException($"V2 generation failed for '{config.name}': the templates can't " +
                                                     "satisfy this grid. Add templates (more sizes/door slots) or change the grid.");

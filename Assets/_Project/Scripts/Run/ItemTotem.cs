@@ -53,6 +53,8 @@ namespace Raccooninja
             t.sprite.sprite = Resources.Load<Sprite>("Props/ItemTotem");
             t.spentSprite = Resources.Load<Sprite>("Props/ItemTotem_Spent");
             t.sprite.sortingOrder = 3;
+            // Stand the sprite's bottom edge on the ground, whatever pivot it was imported with.
+            if (t.sprite.sprite) art.transform.localPosition = new Vector3(0f, -t.sprite.sprite.bounds.min.y, 0f);
             if (t.sprite.sprite == null) // fallback if the art is missing: a plain post
             {
                 t.sprite.sprite = ProceduralSprites.Square;

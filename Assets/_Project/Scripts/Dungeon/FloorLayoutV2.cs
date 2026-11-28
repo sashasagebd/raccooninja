@@ -46,7 +46,8 @@ namespace Raccooninja
         /// <summary>Whatever the caller wants back (the prefab).</summary>
         public object Source;
 
-        public bool Allows(RoomType t) => (Allowed & (RoomTypeMask)(1 << (int)t)) != 0;
+        /// <summary>Bath rooms use shop rooms (calm 1×1 nooks), so existing templates needn't list Bath.</summary>
+        public bool Allows(RoomType t) => (Allowed & (RoomTypeMask)(1 << (int)(t == RoomType.Bath ? RoomType.Shop : t))) != 0;
 
         public IEnumerable<int> Slots(Vector2Int localCell, Side side, bool reachableOnly) =>
             Doors.Where(d => d.Cell == localCell && d.Side == side && (!reachableOnly || d.Reachable)).Select(d => d.Slot).Distinct();
@@ -121,6 +122,8 @@ namespace Raccooninja
     {
         public int Width, Height, TargetRooms;
         public bool IncludeShop;
+        /// <summary>A bath (pay to heal) on this floor. Like the shop: always a 1×1 dead end.</summary>
+        public bool IncludeBath;
         public float DownChance;
         public int MaxSidewaysSteps;
         public bool UseZones;
@@ -214,8 +217,9 @@ namespace Raccooninja
             }
             if (L.Exit == null) return null;
 
-            // --- shop floors: reserve one 1×1 dead end first (shops only go in 1×1 rooms)
-            if (s.IncludeShop)
+            // --- shop / bath floors: reserve a 1×1 dead end for each first (they only go in 1×1 rooms)
+            int reserve = (s.IncludeShop ? 1 : 0) + (s.IncludeBath ? 1 : 0);
+            for (int k = 0; k < reserve; k++)
             {
                 var one = new List<Vector2Int> { Vector2Int.one };
                 var options = new List<(GenRoom parent, CellRect rect, Side side, int row)>();
@@ -370,14 +374,16 @@ namespace Raccooninja
             // Shop first, so it gets a 1×1 room (shops are always 1×1, a calm nook): a 1×1 dead end, else a 1×1 combat
             // room off the main path, else one on it (a shop you walk through). The generator reserves a 1×1 dead end
             // on shop floors, so the fallbacks are rare.
-            if (s.IncludeShop)
+            bool Small(GenRoom r) => r.Rect.w == 1 && r.Rect.h == 1;
+            void PlaceNook(RoomType type)
             {
-                bool Small(GenRoom r) => r.Rect.w == 1 && r.Rect.h == 1;
-                GenRoom shop = deadEnds.FirstOrDefault(Small) ??
+                GenRoom nook = deadEnds.FirstOrDefault(Small) ??
                                L.Rooms.Where(r => r.Type == RoomType.Combat && Small(r))
                                       .OrderBy(r => r.OnCriticalPath).ThenBy(_ => rng.Next()).FirstOrDefault();
-                if (shop != null) { shop.Type = RoomType.Shop; deadEnds.Remove(shop); }
+                if (nook != null) { nook.Type = type; deadEnds.Remove(nook); }
             }
+            if (s.IncludeShop) PlaceNook(RoomType.Shop);
+            if (s.IncludeBath) PlaceNook(RoomType.Bath); // the bath works the same way: a calm 1×1 dead end
             if (deadEnds.Count > 0) { deadEnds[0].Type = RoomType.Treasure; deadEnds.RemoveAt(0); }
             else
             {

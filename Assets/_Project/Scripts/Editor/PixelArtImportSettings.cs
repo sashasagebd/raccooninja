@@ -46,6 +46,7 @@ namespace Raccooninja.EditorTools
             if (!IsPixelArt || !assetImporter.importSettingsMissing) return;
             var tex = (TextureImporter)assetImporter;
             tex.textureType = TextureImporterType.Sprite;
+            tex.spriteImportMode = SpriteImportMode.Single; // Unity can default to Multiple, which ignores the pivot below
             tex.spritePixelsPerUnit = PixelsPerUnit;
             tex.filterMode = FilterMode.Point;
             tex.mipmapEnabled = false;

@@ -19,6 +19,8 @@ namespace Raccooninja
         public int Current { get; private set; }
         public bool IsDead => Current <= 0;
         public bool IsInvulnerable => Time.time < invulnerableUntil || externalInvulnerable || GodMode;
+        /// <summary>Real i-frames (after a hit, dash, parry), not dev god mode. For visuals.</summary>
+        public bool HasIFrames => Time.time < invulnerableUntil || externalInvulnerable;
 
         /// <summary>Dev/testing: ignore all damage (parries still trigger).</summary>
         public bool GodMode { get; set; }

@@ -30,7 +30,15 @@ namespace Raccooninja
         [Tooltip("How fast the shape springs back to normal.")]
         [SerializeField] private float returnSpeed = 14f;
 
+        [Header("Invulnerability look")]
+        [Tooltip("Tint while dashing with Shadow Dash (invulnerable).")]
+        [SerializeField] private Color shadowDashTint = new(0.55f, 0.45f, 0.95f, 0.55f);
+        [Tooltip("Other i-frames (after a hit, parry, dash grace) blink the sprite.")]
+        [SerializeField] private float iFrameBlinkRate = 14f;
+
         private PlayerController controller;
+        private Health health;
+        private SpriteRenderer[] art;
         private Transform pivot;
         private Vector2 shape = Vector2.one;
         private bool wasGrounded = true;
@@ -40,6 +48,7 @@ namespace Raccooninja
         private void Awake()
         {
             controller = GetComponent<PlayerController>();
+            health = GetComponent<Health>();
             if (visual == null) visual = transform.Find("Visual");
             if (visual == null)
             {
@@ -85,6 +94,36 @@ namespace Raccooninja
             wasGrounded = grounded;
             wasDashing = controller.IsDashing;
             lastVy = vy;
+            UpdateInvulnerabilityLook();
+        }
+
+        /// <summary>Shadow-colored while Shadow Dashing; blinking during any other i-frames.</summary>
+        private void UpdateInvulnerabilityLook()
+        {
+            if (art == null || art.Length == 0)
+            {
+                Transform artRoot = FindChild(visual, "Art");
+                art = artRoot ? artRoot.GetComponentsInChildren<SpriteRenderer>(true) : new SpriteRenderer[0];
+                if (art.Length == 0) return;
+            }
+            Color c = Color.white;
+            if (health && !health.IsDead)
+            {
+                if (controller.IsShadowDashing) c = shadowDashTint;
+                else if (health.HasIFrames && Mathf.Repeat(Time.time * iFrameBlinkRate, 1f) < 0.5f) c = new Color(1f, 1f, 1f, 0.35f);
+            }
+            foreach (var sr in art) if (sr) sr.color = c;
+        }
+
+        private static Transform FindChild(Transform root, string name)
+        {
+            foreach (Transform child in root)
+            {
+                if (child.name == name) return child;
+                Transform found = FindChild(child, name);
+                if (found) return found;
+            }
+            return null;
         }
     }
 }

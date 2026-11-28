@@ -6,7 +6,8 @@ using Random = System.Random;
 
 namespace Raccooninja
 {
-    public enum RoomType { Start, Combat, Treasure, Shop, Exit, Boss, Shaft }
+    /// <summary>(Append new types at the end: templates store their allowed types as bits.)</summary>
+    public enum RoomType { Start, Combat, Treasure, Shop, Exit, Boss, Shaft, Bath }
 
     [Flags]
     public enum RoomTypeMask
@@ -19,7 +20,8 @@ namespace Raccooninja
         Exit = 1 << (int)RoomType.Exit,
         Boss = 1 << (int)RoomType.Boss,
         Shaft = 1 << (int)RoomType.Shaft,
-        All = Start | Combat | Treasure | Shop | Exit | Boss | Shaft,
+        Bath = 1 << (int)RoomType.Bath,
+        All = Start | Combat | Treasure | Shop | Exit | Boss | Shaft | Bath,
     }
 
     /// <summary>Inside = within the trunk columns (or everywhere when zones are off). Outside = leafy exterior.</summary>
