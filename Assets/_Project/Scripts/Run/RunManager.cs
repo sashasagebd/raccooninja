@@ -1,0 +1,160 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+
+namespace Raccooninja
+{
+    /// <summary>
+    /// Owns a single run: seed, floor index, shinies, upgrade pool. Builds each floor via
+    /// FloorGenerator. The previous floor is destroyed on descent, so you can't go back up.
+    /// </summary>
+    public class RunManager : MonoBehaviour
+    {
+        public static RunManager Instance { get; private set; }
+
+        [SerializeField] private List<FloorConfig> floors = new();
+        [Tooltip("0 = random seed each run.")]
+        [SerializeField] private int seed;
+        [SerializeField] private FloorGenerator generator;
+        [SerializeField] private PlayerController player;
+        [SerializeField] private List<Upgrade> upgradePool = new();
+        [SerializeField] private GameObject pickupPrefab;
+        [SerializeField] private float restartDelay = 2f;
+        [Tooltip("Testing: floor index (0-based) the run starts on. 3 = first Trunk floor.")]
+        [SerializeField, Min(0)] private int startFloor;
+
+        public int Seed { get; private set; }
+        public int FloorIndex { get; private set; }
+        public int FloorCount => floors.Count;
+        public int Shinies { get; private set; }
+        public bool RunOver { get; private set; }
+        public FloorGenerator Generator => generator;
+        public PlayerController Player => player;
+
+        private Light2D globalLight;
+        private Color defaultLightColor = Color.white;
+        private float defaultLightIntensity = 1f;
+        private Health playerHealth;
+        private PlayerStats playerStats;
+
+        private void Awake()
+        {
+            Instance = this;
+            ConfigureLayerCollisions();
+            if (generator == null) generator = GetComponent<FloorGenerator>();
+            if (player == null) player = FindAnyObjectByType<PlayerController>();
+            playerHealth = player.GetComponent<Health>();
+            playerStats = player.GetComponent<PlayerStats>();
+
+            foreach (var light in FindObjectsByType<Light2D>())
+            {
+                if (light.lightType != Light2D.LightType.Global) continue;
+                globalLight = light;
+                defaultLightColor = light.color;
+                defaultLightIntensity = light.intensity;
+                break;
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        private void Start()
+        {
+            playerHealth.Died += OnPlayerDied;
+            StartRun();
+        }
+
+        /// <summary>
+        /// Player and enemy bodies are solid to each other (you can't walk through enemies, and can stand on them).
+        /// Enemies pass through each other. Attack triggers don't collide with anything physically.
+        /// </summary>
+        public static void ConfigureLayerCollisions()
+        {
+            int playerLayer = LayerMask.NameToLayer("Player");
+            int enemy = LayerMask.NameToLayer("Enemy");
+            int enemyAttack = LayerMask.NameToLayer("EnemyAttack");
+            int ground = LayerMask.NameToLayer("Ground");
+            if (playerLayer < 0 || enemy < 0 || enemyAttack < 0) return;
+            Physics2D.IgnoreLayerCollision(playerLayer, enemy, false);
+            Physics2D.IgnoreLayerCollision(enemy, enemy, true);
+            Physics2D.IgnoreLayerCollision(enemyAttack, enemy, true);
+            Physics2D.IgnoreLayerCollision(enemyAttack, enemyAttack, true);
+            if (ground >= 0) Physics2D.IgnoreLayerCollision(enemyAttack, ground, true);
+        }
+
+        public void StartRun()
+        {
+            Seed = seed != 0 ? seed : Random.Range(1, int.MaxValue);
+            FloorIndex = Mathf.Clamp(startFloor, 0, Mathf.Max(0, floors.Count - 1));
+            Shinies = 0;
+            RunOver = false;
+            BuildFloor();
+        }
+
+        public void GoToNextFloor()
+        {
+            if (RunOver) return;
+            FloorIndex++;
+            if (FloorIndex >= floors.Count)
+            {
+                RunOver = true;
+                DebugHUD.Message("You reached the bottom of the tower! (Victory screen goes here.)");
+                StartCoroutine(RestartAfter(restartDelay * 2f));
+                return;
+            }
+            BuildFloor();
+        }
+
+        private void BuildFloor()
+        {
+            if (floors.Count == 0)
+            {
+                Debug.LogError("RunManager has no FloorConfigs. Run Raccooninja ▸ Build Greybox Content.");
+                return;
+            }
+            FloorConfig config = floors[FloorIndex];
+            AIDifficulty.Level = FloorIndex;
+            int floorSeed = unchecked(Seed + FloorIndex * 7919);
+            Vector2 spawn = generator.Build(config, floorSeed, player.transform, upgradePool, pickupPrefab);
+            player.Teleport(spawn);
+            if (Camera.main) Camera.main.backgroundColor = config.backgroundTint;
+            if (globalLight)
+            {
+                globalLight.color = config.overrideGlobalLight ? config.globalLightColor : defaultLightColor;
+                globalLight.intensity = config.overrideGlobalLight ? config.globalLightIntensity : defaultLightIntensity;
+            }
+            DebugHUD.Message($"Floor {FloorIndex + 1}");
+        }
+
+        public void AddShinies(int amount) => Shinies += Mathf.Max(0, amount);
+
+        public bool TrySpendShinies(int amount)
+        {
+            if (Shinies < amount) return false;
+            Shinies -= amount;
+            return true;
+        }
+
+        private void OnPlayerDied(DamageInfo _)
+        {
+            if (RunOver) return;
+            RunOver = true;
+            DebugHUD.Message($"You died on floor {FloorIndex + 1}. Seed {Seed}");
+            player.GetComponent<PlayerInputReader>().enabled = false;
+            StartCoroutine(RestartAfter(restartDelay));
+        }
+
+        private IEnumerator RestartAfter(float seconds)
+        {
+            yield return new WaitForSecondsRealtime(seconds);
+            Time.timeScale = 1f;
+            // Simplest reliable reset for now. Later: return to hub scene and keep meta currency.
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        }
+    }
+}

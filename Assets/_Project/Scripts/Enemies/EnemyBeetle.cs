@@ -1,0 +1,198 @@
+using UnityEngine;
+
+namespace Raccooninja
+{
+    /// <summary>
+    /// BARK BEETLE (Trunk). Patrols; when it sees the player on roughly the same level it scoots back
+    /// (red telegraph) and CHARGES in a straight line. The charge is unparryable and can't be knocked back.
+    /// Charging into a wall STUNS it (counts as staggered: ×2 damage, no contact damage, Exploit Weakness
+    /// applies). Bait it into walls. Its shell is a fine pogo target.
+    /// </summary>
+    public class EnemyBeetle : EnemyBase
+    {
+        private enum State { Patrol, Windup, Charge, Stunned, Recover }
+
+        [Header("Patrol & detection")]
+        [SerializeField] private float patrolSpeed = 1.2f;
+        [SerializeField] private float detectRange = 10f;
+        [Tooltip("Only charges if the player is within this vertical distance.")]
+        [SerializeField] private float maxHeightDifference = 1.5f;
+
+        [Header("Charge")]
+        [SerializeField] private EnemyHitbox chargeHitbox;
+        [SerializeField] private float windupTime = 0.6f;
+        [SerializeField] private float windupScootSpeed = 1.2f;
+        [SerializeField] private float chargeSpeed = 13f;
+        [SerializeField] private float maxChargeTime = 1.4f;
+        [SerializeField] private float recoverTime = 0.8f;
+
+        [Tooltip("Charges carry it off ledges instead of stopping at them.")]
+        [SerializeField] private bool chargeOffLedges;
+
+        [Header("Wall stun")]
+        [SerializeField] private float wallStunTime = 1.3f;
+        [SerializeField] private float stunDamageMultiplier = 2f;
+
+        [Header("Colors")]
+        [SerializeField] private Color chargeTell = new(1f, 0.15f, 0.15f);
+        [SerializeField] private Color stunColor = new(0.5f, 0.6f, 1f);
+
+        private State state = State.Patrol;
+        private float stateUntil;
+
+        protected override float DetectRange => detectRange;
+        protected override bool IsHunting => state != State.Patrol || IsNavBusy;
+
+        public override bool IsImmobilized => state == State.Stunned || base.IsImmobilized;
+        public override bool IsStaggered => state == State.Stunned || base.IsStaggered;
+
+        /// <summary>Uses the beetle's own stun state (same as hitting a wall mid-charge).</summary>
+        public override void Stagger(float duration, float damageMultiplier = 2f)
+        {
+            if (IsDead || duration <= 0f) return;
+            StopCharge();
+            ReleaseAttackToken();
+            float until = Time.time + duration;
+            if (state != State.Stunned || until > stateUntil) Enter(State.Stunned, duration);
+            health.IncomingDamageMultiplier = Mathf.Max(health.IncomingDamageMultiplier, damageMultiplier);
+        }
+
+        protected override bool IsAttackHitbox(EnemyHitbox hitbox) => hitbox == chargeHitbox;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            if (chargeHitbox)
+            {
+                chargeHitbox.Parryable = false;
+                chargeHitbox.SetActive(false);
+            }
+        }
+
+        protected override Vector2 Think(Vector2 v, float now)
+        {
+            switch (state)
+            {
+                case State.Patrol:
+                    if (PlayerInChargeLane() && IsGrounded && !IsNavBusy)
+                    {
+                        if (TryTakeAttackToken())
+                        {
+                            FacePlayer();
+                            Enter(State.Windup, windupTime);
+                            break;
+                        }
+                    }
+                    // Player below and reachable by dropping: head down to their level.
+                    if (Sees && player && player.position.y < transform.position.y - 1.5f && navProfile.canDrop)
+                    {
+                        v = NavigateTo(v, player.position, patrolSpeed * 2f);
+                        break;
+                    }
+                    if (IsNavBusy) { v = NavigateTo(v, lastSeenPos, patrolSpeed * 2f); break; }
+                    if (!GroundAhead() || WallAhead()) Face(-facing);
+                    v.x = facing * patrolSpeed;
+                    break;
+
+                case State.Windup:
+                    v.x = -facing * windupScootSpeed; // rear back before the charge
+                    if (now >= stateUntil)
+                    {
+                        Enter(State.Charge, maxChargeTime);
+                        if (chargeHitbox) chargeHitbox.SetActive(true);
+                    }
+                    break;
+
+                case State.Charge:
+                    v.x = facing * chargeSpeed;
+                    if (WallAhead(0.9f))
+                    {
+                        StopCharge();
+                        Enter(State.Stunned, wallStunTime);
+                        health.IncomingDamageMultiplier = stunDamageMultiplier;
+                        CameraShake.Add(0.2f);
+                        v = new Vector2(-facing * 3f, 3f); // bounce off the wall
+                    }
+                    else if ((!chargeOffLedges && !GroundAhead(0.9f)) || now >= stateUntil)
+                    {
+                        StopCharge();
+                        Enter(State.Recover, recoverTime);
+                        v.x = 0f;
+                    }
+                    break;
+
+                case State.Stunned:
+                    v.x = Mathf.MoveTowards(v.x, 0f, 20f * Dt);
+                    if (now >= stateUntil)
+                    {
+                        health.IncomingDamageMultiplier = 1f;
+                        Enter(State.Recover, 0.3f);
+                    }
+                    break;
+
+                case State.Recover:
+                    v.x = Mathf.MoveTowards(v.x, 0f, 40f * Dt);
+                    if (now >= stateUntil)
+                    {
+                        ReleaseAttackToken();
+                        ResetNav();
+                        state = State.Patrol;
+                    }
+                    break;
+            }
+            return v;
+        }
+
+        private bool PlayerInChargeLane()
+        {
+            if (!player) return false;
+            Vector2 to = ToPlayer;
+            return Mathf.Abs(to.x) < detectRange && Mathf.Abs(to.y) < maxHeightDifference && CanSeePlayer();
+        }
+
+        private void StopCharge()
+        {
+            if (chargeHitbox) chargeHitbox.SetActive(false);
+        }
+
+        private void Enter(State s, float duration)
+        {
+            state = s;
+            stateUntil = Time.time + duration;
+        }
+
+        protected override void Face(int dir)
+        {
+            if (state == State.Windup || state == State.Charge) return;
+            base.Face(dir);
+        }
+
+        // The charge can't be knocked back (it's committed). Other states react normally.
+        protected override void ApplyKnockback(DamageInfo info, float kb)
+        {
+            if (state == State.Charge) return;
+            base.ApplyKnockback(info, kb);
+        }
+
+        protected override void OnAIDisabled()
+        {
+            StopCharge();
+            ReleaseAttackToken();
+            if (state != State.Stunned) state = State.Patrol;
+        }
+
+        protected override Color TintColor(float now) => state switch
+        {
+            State.Windup => Blink(now, chargeTell),
+            State.Charge => chargeTell,
+            State.Stunned => stunColor,
+            _ => baseColor,
+        };
+
+        private void OnDrawGizmosSelected()
+        {
+            Gizmos.color = Color.red;
+            Gizmos.DrawWireCube(transform.position, new Vector3(detectRange * 2f, maxHeightDifference * 2f, 0f));
+        }
+    }
+}

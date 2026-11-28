@@ -1,0 +1,1069 @@
+# Raccooninja — Design & Production Plan
+
+A 2D action roguelike. You play a ninja raccoon fighting **down** through a procedurally
+generated **giant tree**, from the canopy, through the hollow trunk, and into the roots. Combat should feel tight and readable like Hollow Knight (snappy jumps,
+short nail-style slashes, pogo, knockback, hit-stop). The heart of the game is the
+**roguelike upgrade system**: every run you assemble a different build from upgrades that
+change how you fight. A **parry** is part of the toolkit, and builds can make it central,
+but it isn't required.
+
+---
+
+## 1. Pillars (use these to settle scope arguments)
+
+1. **Builds are the hero mechanic.** Upgrades should change *how you play*, not just
+   your numbers. Two runs should feel different by floor 3. When choosing what to build
+   next, upgrades and synergies come first.
+2. **Tight, readable combat.** Every hit, dash and parry has to feel good. Strong
+   knockback and hit-stop make upgrades *feel* powerful. If a feature doesn't support
+   builds or combat feel, cut it.
+3. **Always going down.** Each floor is a fresh, one-way descent. There is no backtracking
+   between floors. Short runs of about 20–30 min.
+4. **Replayability through procedural dungeons.** Every run generates new floor layouts,
+   room picks, enemy placements and upgrade offers, like other roguelikes. Hand-made
+   content (room templates, enemies, bosses) is the building material, and the generator
+   arranges it differently each run.
+5. **Small but finished.** Aim for one polished biome before adding a second.
+
+---
+
+## 2. Scope: what "done" looks like
+
+| | MVP (vertical slice) | 1.0 target | Stretch / cut first |
+|---|---|---|---|
+| Biomes | 1 | 3 | 4+ |
+| Levels per run | 1 level: 3 floors + boss | 3 levels, each ending in a boss | endless mode |
+| Room templates | ~12 | ~40 (≈13 per biome) | multi-cell big rooms |
+| Enemy types | 3 | 8–10 | elite variants |
+| Bosses | 1 | 3 + final | — |
+| Upgrades | 8 | 30–40 | synergies/sets |
+| Meta progression | none | small unlock tree | cosmetic hats |
+| NPCs / shop | none | 1 shop + 1 rest NPC | quests, lore |
+
+**Explicitly out of scope:** wall jumping/climbing in the *base* kit (it can be an unlockable
+movement ability, see §5), map screen, save
+mid-run (add only if runs get long), online anything, story cutscenes.
+
+Rough solo timeline (part-time, ~10–15 h/week):
+- **Month 1:** movement + combat feel in a test room (greybox). *This is the most important month.*
+- **Month 2:** floor generator, 3 enemies, room lock-in, upgrades, HUD. A full greybox run is playable.
+- **Month 3:** art pass on player and biome 1, first boss, audio. **Vertical slice done.** Show it to people.
+- **Months 4–8:** biomes 2–3, bosses, upgrades, meta progression, polish, Steam page.
+
+---
+
+## 3. Core loop
+
+```
+Run start (floor 1)
+  └─ Floor: Start room → explore/fight rooms → find Exit hole → drop down (no going back)
+       ├─ Combat rooms lock until cleared → drop "shinies" (currency) + Ki
+       ├─ Treasure room → pick an upgrade
+       └─ Shop room (some floors) → spend shinies
+  └─ Every 3rd floor: boss floor → boss → next biome
+Death → back to hub, keep meta currency → buy permanent unlocks → new run
+```
+
+### World & theme: the Great Tree
+The "tower" is a **colossal ancient tree**. Raccoons are natural climbers and can even
+descend trees head-first, so a raccoon ninja working its way *down* a tree fits nicely.
+
+| Level | Biome | Look & mood | Traversal flavor | Boss idea |
+|---|---|---|---|---|
+| 1 | **The Canopy** | **Leafy and green:** leaves, branches, nests, wind; dappled sunlight, greens and gold | Open air, leaf platforms, falling between branches | **Great Horned Owl**, a real raccoon predator: swooping dives |
+| 2 | **The Hollow Trunk** | Inside: carved tunnels, sap, glowing fungus, insect colonies (amber and brown). **Still leafy:** branch outcrops break out of the bark into green, sunlit foliage, and leaves get rarer the deeper you go | Vertical shafts, bark walls (wall cling!), sap that slows you, stepping out onto branches | **Termite Queen** or a **Woodpecker** that drills through walls |
+| 3 | **The Roots** | Underground, tangled roots, buried human junk, bioluminescence; blue and violet | Tight tunnels, root swings (grapple!), dark rooms lit by your lantern | **Badger**, a rival martial artist, or **the Rot** at the tree's heart |
+
+- **Hub:** the raccoon's den in a high branch nest at the very top. Every run starts by
+  dropping off the edge.
+- **Opening idea (first run / intro):** the raccoon sneaks up to a giant bird's nest to
+  steal its eggs. The bird catches it in the act, snatches it, and carries it high above
+  the tree. The raccoon wriggles free (or gets dropped) and **falls into the canopy**, and the
+  first run begins. This gives a reason to start at the top and work down, sets up a
+  rival, and works as a no-dialogue cold open told through animation.
+  - **Payoff:** the bird could be the **Level 1 boss** (the Great Horned Owl, or whichever
+    bird fits), so the first boss fight is a rematch with the bird that started it all.
+  - **How it fits the hub:** play the full intro once. Later runs start from the hub with
+    a short drop-in, or with a skippable quick version of the snatch.
+  - **Solo-friendly:** a short in-engine sequence (Timeline is installed) using the
+    existing sprites and a few poses, with no cutscene art needed.
+- **Raccoon hoarder flavor stays:** **shinies** are human junk that critters have dragged
+  into the tree (bottle caps, rings, coins), which is why items like *Trash-Lid Armor* still fit.
+- **It helps the art plan (§7):** each level is one strong palette. Light through leaves,
+  glowing fungus and dark roots are all easy wins with URP 2D lights and silhouettes.
+- **It helps the gated arenas (§5):** bark walls suit wall cling, branches suit grapple
+  points, and canopy gaps suit double jump and air dash.
+- **The code doesn't need renaming:** "Tower" stays as the internal name for the generator and scene.
+
+---
+
+## 4. Player kit
+
+Tuning numbers live in the Inspector on `PlayerController` / `PlayerCombat`.
+
+| Action | Default input (KB / pad) | Notes |
+|---|---|---|
+| Move | WASD / arrows / left stick | High accel/decel, which is what makes it feel snappy |
+| Jump | Space, Z / A | Variable height (release = cut), coyote time, jump buffer |
+| Attack | J, X, LMB / X | Side, up, or **down (air only → pogo)**. Hits recoil you slightly |
+| Dash | Shift, C / RT | Short, fixed distance, 1 per airtime. I-frames are an *upgrade* |
+| Parry | K, V, RMB / RB | 0.20 s window. See below |
+| Focus (heal) | F, Q / Y | Hold ~0.9 s, costs 33 Ki, heals 1 mask. Rooted while channeling |
+
+### What makes it feel like Hollow Knight
+- Gravity is stronger when falling than rising, with a hard max fall speed.
+- Releasing jump early cuts upward velocity. That gives you precise short hops.
+- Movement has almost no slide: you hit full speed within a few frames.
+- Attacks are short and fast, with small knockback on both you and the enemy.
+- **Hit-stop**: freeze the game for 0.03–0.12 s on hits, parries and taking damage. This is cheap to do and has the biggest impact.
+- Damage taken gives you about 1 s of invulnerability, knockback, and a short loss of control.
+- **Enemy bodies are solid (decided).** You can't walk through enemies. Touching an active
+  enemy anywhere, **including landing on its head**, deals contact damage. You can only
+  stand on (and jump off) **immobilized** enemies safely. To hit enemies from above, use the down-slash pogo. *(Changed from the
+  Hollow Knight-style pass-through. Phantom Step, §6, is the item that lets you dash through enemies.)*
+- Down-slashing an enemy or a spike **pogos** you up and refreshes dash and air jumps.
+
+### Parry (important, not central)
+The parry is a strong optional tool. You can finish a run without it, and some builds
+are built around it. The base version is deliberately solid but modest; upgrades make it shine.
+- Press parry and you're in a **parry window** (**0.20 s**, about 12 frames at 60 fps; raised from
+  0.18 s). An attack that would hit you in that window is negated. Keen Eyes adds +0.06 s for
+  the first copy.
+- **On success:** big hit-stop, a spark, +Ki, and the attacker is **staggered** (stunned
+  about 1.2 s and takes **2× damage**). **Immobilized enemies (staggered, or a training dummy)
+  deal no contact damage**, so you can walk up and punish them. Your parry recovers instantly, so you can chain
+  parries against multi-hit combos (Sekiro-style).
+- **On whiff:** about 0.3 s of recovery where you can't attack or parry again. Spamming
+  gets punished.
+- **Unparryable attacks** flash red during windup (grabs, AoE slams, contact damage, spikes).
+  You have to dash or jump them. This keeps the game from becoming "parry everything".
+- Ki is gained from hits (+11) and parries (+20) and is spent on Focus heals.
+  This ties healing to aggression, the way Soul does in Hollow Knight.
+- Parry upgrades are one build archetype among several (see §6): wider window, parry
+  fires a shuriken back, parry restores a mask, staggered enemies explode on death.
+
+### Enemy design rules
+Each enemy should have:
+1. A **clear telegraph**: windup pose plus a color flash. White means parryable, red means not.
+2. A consistent windup time per attack, so players can learn the rhythm.
+3. At least one punish window. You can use it by dodging *or* parrying, so non-parry builds work too.
+4. Room to show off builds: groups to knock around, enemies worth burning or chaining
+   between, and bosses with enough HP that damage-over-time and on-hit effects matter.
+
+### Enemy AI v2 (built)
+**Goal:** enemies can **drop off platforms and jump onto platforms** (at least some of them), so fights use the whole room
+instead of each enemy being stuck on the platform it spawned on.
+
+**Core: a per-room platform graph.** It's built once per room when the floor generates, from the room's colliders.
+The validator already extracts these surfaces, so that code becomes shared.
+- **Nodes:** walkable surfaces (the floor and each platform top).
+- **Edges:** *walk* (same surface), *drop* (walk off an edge onto a lower surface within horizontal reach), *jump up*
+  (within the enemy's jump height/distance), *jump across* (gaps). Edges into hazards, floor holes or doors are excluded.
+
+**Movement profiles (per enemy):**
+| Enemy | Drops | Jumps up | Notes |
+|---|---|---|---|
+| Ronin Rat | ✔ | ✔ ≈3 units | Agile chaser, the showcase |
+| Termite Soldier | ✔ | ✘ | Ranged "moving turret": follows you down, never up |
+| Bark Beetle | ✔ (optional: a charge can carry it off a ledge) | ✘ | Stays a lane/charge enemy |
+| Caterpillar Crawler | ✘ | ✘ | Simple patroller (pogo practice) |
+| Crow / Spore Puff | n/a | n/a | Flying / stationary, unchanged |
+
+**Chase logic:** same surface as the player → today's behavior. Different surface → A* over the graph, then follow it edge by edge.
+Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to land on the target) and a
+**~0.15 s crouch telegraph** so they're readable.
+
+**Around movement:**
+- **Perception and memory:** line of sight, and a last-seen position. When it loses you, it investigates that spot instead of forgetting.
+- **Attack tokens:** at most **2 enemies run a melee attack** at once; others hold at mid range (fair, readable crowds).
+  **Exempt (decided):** projectile attackers (Crow bombs, Spore Puff spores, Termite bolts) and **everything in boss rooms**.
+- **Room leash:** never uses doors or holes and never leaves its room.
+- **Stuck recovery:** no progress for ~1 s → re-path or fall back to patrol.
+- **Depth scaling:** slightly shorter reaction delays deeper in the tree (not more HP).
+
+**Status (built):**
+- `NavGraph` (pure C#): surfaces (min width 1.2; anything within 1.2 above splits a surface), drop edges (within 3.5
+  past an edge, first surface hit), jump-up edges (take off from a spot *not* under the target, with head clearance),
+  jump-across edges, and cheapest-path search per `NavProfile`. Tested outside Unity: floor split by pillars, wall tops
+  excluded, Ronin climbs and drops and hops pillars, Termite only drops, Crawler stays put, a full shaft staircase is
+  climbable (9 jumps).
+- `NavArea`: built per room (and per sandbox pen) from the Ground colliders **clipped to its bounds**, so enemies never
+  path outside their room. Rebuilt when doors open or close. Select it in the Scene to see surfaces (green), drops (blue), jumps (yellow).
+- `EnemyBase`: `NavigateTo` (walk, drop, crouch-telegraphed jumps on an arc solved from real gravity, landing detection,
+  stuck recovery, fallback to "walk and stop at ledges"), perception (detect range + line of sight, last-seen memory),
+  attack tokens, hold-distance. `AIDifficulty.Level` = floor index (reaction delays scale 1.0 → 0.6).
+- **Ronin Rat:** notice beat → chase over platforms → attack only with a token, otherwise hold at mid range →
+  investigate your last-seen spot and look around. Getting hit reveals you.
+- **Beetle:** charges need a token; drops down toward you; optional *Charge Off Ledges*.
+- Profiles are applied by *Raccooninja ▸ Apply Enemy AI Profiles* (also run by the enemy builders): Ronin jump 3.2 and
+  gap 4.5; Termite and Beetle drop only; Crawler none.
+- **Termite Soldier = `EnemyShooter`** (ranged): *Raccooninja ▸ Rebuild Termite as Shooter* converts the existing prefab,
+  keeping its art, flash and body settings.
+- **Dev sandbox:** ground pens have 3.5-tall walls (you can jump them, enemies can't), a low and a high platform, and
+  their own NavArea. Panel toggle *Show enemy paths* (needs Gizmos on in the Game view).
+
+### Enemy catalog
+*Status: ✅ built (greybox) · 📝 designed, not built.* Every enemy follows the rules above.
+
+| Enemy | Level / zone | Behavior | Teaches | Parry? | Status |
+|---|---|---|---|---|---|
+| **Ronin Rat** (maybe Ronin Squirrel) | Canopy; Trunk outcrops | Patrols, chases, telegraphs, then a lunging slash | Reading telegraphs, dodge or parry | Slash ✔ | ✅ `Enemy_RoninRat` |
+| **Termite Soldier** | Trunk (inside) | **Moving turret (redesigned):** keeps 4–8 units away, fires a **level** bolt (straight ahead, no tracking) every **1.5 s** after a short red blink, only with line of sight and when you're within ~2 units of its height. **Drops down to follow but never jumps**, so high ground is safe from its feet but not its shots. Bolts can be slashed apart. 60 HP, 60% knockback resist | Using cover and height; closing the gap | Bolt ✘ | ✅ `Enemy_TermiteSoldier` (`EnemyShooter`) |
+| **Caterpillar Crawler** | Canopy; Trunk outcrops | Slow patrol (turns at ledges and walls), contact damage only. 20 HP, no knockback resist | Pogo | n/a | ✅ `Enemy_CaterpillarCrawler` |
+| **Crow Bomber** | Canopy; Trunk outcrops | Flies, hovers ~4.5 above you (under ceilings), red blink, then drops an acorn bomb every ~1.8 s. Bombs explode on ground/contact (radius 1.3). 20 HP, knocked back in any direction | Dash | Bomb ✘ | ✅ `Enemy_CrowBomber` |
+| **Bark Beetle** | Trunk (inside) | Sees you on its level → rears back (red blink) → straight charge at 13 speed that can't be knocked back. **Hitting a wall stuns it** (counts as staggered: ×2 damage, no contact damage). 50 HP, 70% knockback resist | Baiting into walls; jumping or pogoing over threats | Charge ✘ | ✅ `Enemy_BarkBeetle` |
+| **Spore Puff** | Trunk (inside) | Rooted (immovable). When it sees you: swells (red blink) and fires a fan of 3 slow, gently homing spores every 3 s. **Spores pop with one slash.** 30 HP | Area control and positioning | Spores ✘ | ✅ `Enemy_SporePuff` |
+
+**Bosses**
+
+| Boss | Level | Idea | Status |
+|---|---|---|---|
+| **Great Horned Owl** (or the egg-thief bird from the intro) | 1, Canopy | 3-hit parryable talon combo + unparryable dive | 📝 |
+| **Termite Queen** or **Woodpecker** | 2, Trunk | Woodpecker drills through arena walls; Queen spawns adds | 📝 |
+| **Badger** or **the Rot** | 3, Roots | Rival martial artist, or the corruption at the tree's heart | 📝 |
+
+**Shared enemy rules (decided)**
+- Bodies are solid and contact damage is on, from any side including the top, except while **immobilized** (staggered or AI off).
+- Enemies pass through each other.
+- Player hits knock enemies back. Knockback briefly overrides AI movement, but attack timers
+  keep running (poise): hits push an enemy but don't cancel its attack.
+- Heavier enemies use higher knockback resist (Crawler 0, Ronin Rat 0.15, Crow 0.2, Termite Soldier 0.6,
+  Beetle 0.7, Spore Puff 1 = immovable).
+- **Projectiles (decided):** acorn bombs and spores are unparryable. **Acorn bombs:** you can pogo off them,
+  which pops them harmlessly. **Spores:** one slash pops them. Explosions only hurt the player.
+- **Staggered = immobilized** for every enemy: parried Ronin Rat/Termite, wall-stunned Beetle, and
+  **any enemy hit by a stagger effect** (Wall Slam). Every enemy can be staggered: Crawler, Crow and Spore Puff use
+  a generic stagger (stops acting, blue tint), and the Ronin Rat/Termite/Beetle use their own stagger states.
+  Exploit Weakness and the ×2 stagger damage apply to all of them.
+
+**Spawn pools (built)**
+| Floors | Inside / main | Outside (outcrops) |
+|---|---|---|
+| Canopy (1–3) | Ronin Rat, Caterpillar Crawler, Crow Bomber | — |
+| Trunk (4–6) | Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat | Ronin Rat, Crow Bomber, Caterpillar Crawler |
+
+
+---
+
+## 5. The tree & procedural generation
+
+### Structure
+- **Planned run structure: 3 levels, separated by bosses.** Each level is a biome made of
+  several procedurally generated floors and ends in a boss floor. Beating the boss
+  unlocks the descent into the next level:
+  ```
+  Level 1 (floors 1..n) → Boss 1 → Level 2 (floors) → Boss 2 → Level 3 (floors) → Boss 3 / final
+  ```
+  The floor count per level is still open (3 is the current guess). This maps directly onto
+  the existing data: a level is a run of `FloorConfig`s that share a biome's templates and
+  enemies, and the last one has `isBossFloor` checked.
+- A **run** is a list of **floors**. Each floor has its own `FloorConfig`: grid size,
+  room count, template pool, enemy pool, and whether it's a boss floor.
+- When the player drops through the floor's **Exit**, the current floor is destroyed and
+  the next one is generated. Going back up is impossible because the old floor no longer exists.
+- Every floor is generated from `runSeed + floorIndex`, so a seed reproduces a run
+  (useful for bug reports and daily runs later).
+
+### Floor layout algorithm (Spelunky-style, in `FloorLayoutGenerator`)
+1. The floor is a grid of cells, for example 5 wide × 4 tall. Each cell is one room.
+2. **Critical path:** start in a random top-row cell. Walk left/right randomly and
+   occasionally step **down**. Stepping down from the bottom row makes that cell the **Exit room**.
+   The path only ever goes sideways or down, so you never need to climb.
+3. **Branches:** keep adding side rooms off existing rooms (left or right only) until the
+   floor reaches its target room count. Branches are dead ends, which makes them good
+   places for treasure and shops.
+4. **Assign types:** first path room = Start, last = Exit, the deepest dead end = Treasure,
+   another dead end = Shop on some floors, and everything else = Combat.
+5. Connections are stored explicitly. Two rooms can sit next to each other without being connected.
+
+### Generation v2: varied room sizes and door positions (decided; steps 1–3 built, Tilemap authoring next)
+**Why:** identical room sizes with doors always in the same spot feel samey. The target is Silksong /
+Hollow Knight-style variety: rooms of different shapes, and a door can open onto a platform near the top of the next
+room. The current system (one size, fixed door positions; see below) stays until v2 replaces it.
+
+**Approach: a finer grid + door slots** (keeps generation reliable while allowing variety)
+1. **Base cell ≈ 24×16 units** (down from 40×24). A room covers 1+ cells: 1×1 small rooms, 2×1 halls,
+   1×2 / 1×3 shafts, 2×2 arenas. The camera clamps to each room's own rectangle (small rooms feel tight, big ones scroll).
+2. **Door slots:** every cell edge has **3 slots**. Side edges: low / mid / high. Top and bottom edges: left / center / right.
+   Templates list which slots have doors. A connection picks a slot **both** rooms have, so doors always line up.
+3. **Reachability per template:** each template records which doors can reach which with the base moves.
+   Arriving high and leaving low is fine (drop down); a high door is only used as an exit if the room lets you climb to it.
+   Doors that need an ability (double jump, wall cling…) are **ability gates** (ties into "Ability-gated arenas").
+4. **Three-step generation:** (a) place room footprints going down the tree; (b) choose connections (critical path +
+   branches); (c) assign templates so every connection shares a slot and the critical path is reachable (backtracking).
+5. **Kept from v1:** blockers on unused doors, combat lock-in, Trunk inside/outside zones (column ranges on the finer
+   grid), shafts (now real tall rooms), room skins, room types, seeds.
+
+**Authoring:** rooms move to **hand-painted Tilemap prefabs**: paint the room with the level tiles, place `DoorSlot`
+markers, and set the size in cells. An editor validator flags misplaced doors and unreachable exits. Code-generated greybox
+rooms are kept only as test filler.
+
+**Status (built):**
+- `FloorLayoutGeneratorV2` (pure C#): footprints, critical path (sideways/down only), dead-end branches (zone-aware),
+  room types, shafts (tall path rooms you drop through), and template assignment with **slot matching** and
+  **reachability** (path exits and both ends of branch links must be reachable). Retries until solvable.
+  Tested on 10,000 floors: 0 failures, 0 unsolvable, rooms 1×1 to 2×2 and 1×3, ~22% of side links use the high slot.
+- `RoomTemplate2`: size in cells, door list (cell, side, slot, reachable, blocker), spawn points. The Scene view
+  draws the cell grid, every possible slot, and your doors (green = reachable, orange = entry only).
+- `FloorGenerator` builds V1 or V2 per `FloorConfig.generation`; `Room` is generator-agnostic; the minimap draws
+  multi-cell rooms. **Boss floors still use V1** for now.
+- Placeholder rooms (*Raccooninja ▸ Build Generation V2 Content*): 15 Canopy (pixel-art skin), 10 Trunk, 4 outcrop
+  rooms in 5 sizes. Each edge cell has 2 of 3 slots (any two rooms can always connect), and auto-built ledge +
+  zigzag stairs make every raised side door reachable (steps ≤ 3.0 vs jump 3.8). Grids: Canopy 8×6 cells,
+  Trunk 7×9 with trunk columns 2–4. *Use Generation V1* switches back.
+- **Next:** hand-painted Tilemap room workflow + validator (step 4).
+
+### Room design guide (v2, by size)
+Guidelines for hand-made rooms (step 4) and for improving the placeholder builder. Numbers come from the current movement.
+
+**Movement metrics (design to these):**
+| | Value | Design rule |
+|---|---|---|
+| Jump height | 3.8 | Vertical steps **≤ 3.4** (≤ 3.0 comfortable) |
+| Flat jump distance | ~8 at full run | Gaps **≤ 5** comfortable, 6–7 = "skill jump", > 8 needs dash/double jump |
+| Dash | ~3.5 (+ jump ≈ 10) | Dash-gaps are optional or ability-gate content only |
+| Double jump (Cloud Step) | +2.8 height | Only for gated pockets, never the critical path |
+| Player size | 0.8 × 1.5 | Headroom **≥ 2.5** above walkways, **≥ 5** where you jump |
+| Camera view | 24 × 13.5 | A 1×1 room (24×16) almost fits on screen; anything bigger scrolls |
+
+**Rules for every room:**
+1. **Landing zones:** below each ceiling opening, keep a **drop lane** (the 4-unit slot plus 1 unit each side) clear
+   down to a real landing: the floor, or a deliberate *catch ledge* ≥ 6 wide. No thin platforms that clip you mid-fall.
+2. **Door approaches:** every raised side door has a ledge ≥ 4 wide under it and a climbable route (steps ≤ 3.4).
+   Floor holes stay clear above (don't hide them under platforms).
+3. **Safe entries:** no enemy spawns within 6 units of a connected door, and no hazards on landing zones or door ledges.
+   The player should get a beat to read the room.
+4. **One clear fighting space:** every combat room has at least one flat area ≥ 10 wide (usually the floor).
+5. **Enemy fit:** ground melee and crawlers need ledges ≥ 6 wide. Beetles need a flat lane ≥ 12 and a wall to slam into.
+   Crows need ≥ 6 headroom. Spore Puffs go on ledges overlooking where the player fights.
+6. **Readability:** hazards and blockers always contrast with platforms. Red and bright yellow are reserved for telegraphs.
+7. **Rewards** (treasure/shop) sit on solid floor near the entrance, never over a possible floor hole.
+
+**By size**
+
+| Size (units) | Name | Role | Layout | Enemies | Avoid |
+|---|---|---|---|---|---|
+| **1×1** (24×16) | *Pocket* | Connector, short skirmish, treasure/shop nook | Mostly flat floor, 0–2 platforms, open center. Fits on one screen, so keep it calm | 1–2 | Clutter; platforms under ceiling openings |
+| **2×1** (48×16) | *Hall* | Running fights, horizontal flow | A "set piece" per half: a pit with thorns (pogo targets above it), a raised walkway, a pillar to slam beetles into. Mid-height platforms give vertical options | 2–4 (beetles shine here) | Featureless floors over ~20 units; tall stacks (only 16 high) |
+| **1×2** (24×32) | *Short shaft* | Drop-through with a mid-fight | **Central drop lane clear.** One wide *catch ledge* about halfway, offset to one side, where the fight happens. Side ledges staggered left/right for climbing to raised doors | 2–3 (crows, a puff on a ledge, crawlers on ledges) | Platforms stacked in the lane; enemies right under the entry |
+| **1×3** (24×48) | *Deep shaft* (Trunk signature) | The long fall | Lane clear top to bottom. Hazards (thorns, splinters) on the **side walls**, not the lane. Optional pogo targets *in* the lane for skilled bounces. 1–2 rest ledges off-lane. The fight is at the bottom (the room locks as you fall in, so the floor seals and you land in an arena) | 2–3, mostly flyers and wall-side | Solid platforms across the lane; long climbs as the critical path |
+| **2×2** (48×32) | *Arena* | Main combat, mini-boss space | Three tiers (floor, mid, high) with **open center**. Platforms ≥ 6 wide. Mostly symmetrical so it's easy to read. Doors at different heights land on tier ledges | 4–6, tiered | Mazes; tiny platforms; enemies spawning on top of entries |
+
+**Level flavor per size:** Canopy halls are branch walkways with leaf gaps; Canopy arenas are leafy clearings with
+nest platforms. Trunk shafts are bark tunnels with sap ledges and mushroom pads; Trunk arenas are carved heartwood
+chambers. Outcrop halls are a long branch out into the open.
+
+**Applied (built):**
+1. **Placeholder builder** follows the guide per size: pockets (0–2 small platforms), halls (a thorn strip with pogo targets
+   in one half, a walkway and pillar in the other), short shafts (a wide catch ledge plus an opposite ledge), deep shafts (rest
+   ledges, pogo targets *in* the lane, thorns on side walls), arenas (symmetric tiers, open center). **Shafts always
+   have a centered ceiling opening**, so the drop lane never collides with the wall stairs. Other rooms pick ceiling slots
+   away from stairs. Enemy spawns skip door safe zones and drop lanes. (The generator stays 100% solvable with these
+   constraints in the 10,000-floor test.)
+2. **Validator** (`RoomValidator`, *Raccooninja ▸ Validate V2 Rooms*, or right-click a `RoomTemplate2` ▸ *Validate Room*)
+   reads the room's real colliders and checks: doors on edges with blockers, clear drop lanes (wide catch ledges allowed),
+   uncovered floor holes, a ledge ≥ 3.5 under each raised door, **reachability from the floor** (rise ≤ 3.4,
+   gaps ≤ 5), headroom ≥ 2.5, a ≥ 10-wide fighting space, and spawns ≥ 6 from side doors and out of drop lanes. It runs
+   automatically after *Build Generation V2 Content*.
+3. **Scene-view overlays** on `RoomTemplate2`: blue drop lanes and floor-hole zones, orange door safe-zone circles,
+   plus the existing cell grid, slots and doors.
+
+### Room templates (v1, current: how to author rooms cheaply)
+- All rooms on a floor are the same size (default **40×24 units**). The camera scrolls inside a room.
+- Every template has openings in **standard positions**:
+  - Left/right: at floor level, 4 units tall
+  - Down: a 4-unit hole in the center of the floor
+  - Up: a 4-unit hole in the center of the ceiling (you drop in from here)
+- Each opening has a **blocker** object. The generator enables a blocker when that side has
+  no connection, and *all* blockers close while a combat room is locked.
+  So **one template works for any combination of exits**, and you only design the interior.
+- A template can mark sides as unsupported (for example, a room with a solid floor). The
+  generator then only uses it where that side isn't needed.
+- Templates include enemy spawn points. The room's `FloorConfig` decides how many enemies spawn.
+- Make variety with ~4 sub-layouts per biome (open arena, vertical shaft, platform gauntlet,
+  spike corridor), then mirror them horizontally for free variety.
+
+### Room catalog
+**Room types** (gameplay role, assigned by the generator)
+
+| Type | Where it appears | What happens | Status |
+|---|---|---|---|
+| **Start** | First room on the main path, top row | Player spawns; no enemies | ✅ |
+| **Combat** | Most rooms | Locks when you're fully inside, spawns enemies, unlocks when they're all dead | ✅ |
+| **Shaft** | Trunk main-path rooms you fall into and out of (runs of up to 3) | Combat room built for fighting mid-descent; falls back to combat layouts | ✅ |
+| **Treasure** | Deepest dead end (prefers outside/outcrop rooms) | 1 upgrade pickup (later: pick 1 of 3) | ✅ |
+| **Shop** | Second dead end on shop floors (prefers outcrops) | 3 upgrades for 15 shinies each (later: rerolls) | ✅ |
+| **Exit** | Last room on the main path, bottom row | Hole in the floor drops you to the next floor | ✅ |
+| **Boss** | Boss floors: Start → Boss → Exit | Spawns the floor's boss | ✅ code, 📝 no boss yet |
+| Secret / Challenge | Behind breakable walls, or a no-hit challenge | Rewards | 📝 later |
+
+**Zones (decided):** with trunk zones on, the middle grid columns are **inside** the trunk and
+the outer columns are **outside** (leafy outcrops). The main path always stays inside. Each zone
+has its own template and enemy pools.
+
+**Room templates (layouts)**
+
+| Template | Level / zone | Allowed types | Features | Status |
+|---|---|---|---|---|
+| Room_Arena | Canopy | all | Open floor, 3 platforms | ✅ greybox |
+| Room_Tiers | Canopy | all | Stepped platforms up both sides | ✅ greybox |
+| Room_Spikes | Canopy | combat | Spike strips (pogo practice) | ✅ greybox |
+| Room_Pillars | Canopy | combat | Two pillars, high platform | ✅ greybox |
+| Trunk_Heartwood | Trunk inside | all but shaft | Big carved arena, glowing fungus | ✅ greybox |
+| Trunk_Shaft | Trunk inside | shaft, combat | Wall ledges, open center to fall through, mushroom pads | ✅ greybox |
+| Trunk_SapPool | Trunk inside | combat | Sap floor; fight from platforms | ✅ greybox |
+| Trunk_FungusGrotto | Trunk inside | combat, treasure, shop | Mushroom bounce pads, high platforms | ✅ greybox |
+| Outcrop_Branch | Trunk outside | combat, treasure, shop | Thick branch floor, leaf platforms, sunbeams | ✅ greybox |
+| Outcrop_Leafy | Trunk outside | combat, treasure, shop | Leaf canopy overhead, open | ✅ greybox |
+| Termite Tunnels | Trunk inside | combat | Low ceilings, ambush spawns | 📝 |
+| Bark Window | Trunk inside | combat | Holes in one wall showing leaves (transition) | 📝 |
+| Knothole | Trunk outside | treasure | Small hidden nook | 📝 |
+| Roots rooms | Level 3 | — | Tight tunnels, root swings, dark rooms | 📝 |
+
+Note: Level 1's rooms are still blue-gray placeholders. They should be recolored leafy green to match
+the Canopy art direction.
+
+**Room mechanics**
+
+| Mechanic | Component | Effect | Status |
+|---|---|---|---|
+| Spikes / thorns / splinters | `Hazard` | 1 damage, knockback, pogoable | ✅ |
+| Sap | `SapSurface` | Run speed ×0.45 and jump speed ×0.75 while you're in it | ✅ |
+| Mushroom cap | `BouncePad` | Landing on it launches you (like a pogo) and refreshes jumps/dash | ✅ |
+| Pogo target | `Pogoable` | Down-slash bounces off it | ✅ |
+| Bark wall | — | Wall-clingable surface (ability gate) | 📝 needs wall cling |
+
+### Level generation profiles
+Each level uses the same generator with different settings and room pools, so it *plays*
+differently, not just looks different.
+
+#### Level 1: The Canopy (wide and leafy), which is what the generator does today
+- **Shape:** wide, shallow grids (4×3 → 5×4). The critical path wanders sideways a lot
+  (~60% sideways, up to 3 steps per row), so it feels like crossing between branches.
+- **Rooms:** open arenas, leaf platforms, gaps between branches. Everything reachable with the base kit.
+- **Look:** greens and gold, dappled sunlight (2D lights through leaf shapes), wind-blown leaves.
+
+#### Level 2: The Hollow Trunk (tall and enclosed, but still leafy)
+The big change is **direction**. The Canopy spreads sideways, and the Trunk drops
+*down* a tall, narrow column. Leafiness comes from **branch outcrops**: side rooms that
+poke out through the bark into sunlit foliage, so the player keeps stepping between dark
+wood interiors and bright green exteriors.
+
+**Grid zones.** The grid is 5 wide × 6 tall. The middle 3 columns are **inside the trunk**,
+and the outer 2 columns are **outside** (the air beside the tree).
+- The critical path stays **inside**. Branch rooms in the outer columns become **outcrops**
+  (leafy exterior rooms); branch rooms inside become interior side chambers.
+- Each column knows its zone, so the generator picks templates, enemies and lighting by zone.
+
+```
+              outside │        inside the trunk          │ outside
+                c0    │    c1        c2        c3        │   c4
+     row 0            │  [Start]───[Cmb]                 │
+                      │              │                   │
+     row 1            │            [Cmb]─────[Cmb]─────────[Treasure]  ← leafy outcrop
+                      │              │                   │
+     row 2  [Cmb]───────[Cmb]──────[Cmb]                 │
+         ↑ outcrop    │              │                   │
+     row 3            │           [Shaft]                │
+     row 4            │           [Shaft]                │   ← stacked drop
+     row 5            │           [Cmb]─────[Exit]       │
+```
+
+**Generator settings (vs. the Canopy)**
+
+| Setting | Canopy | Trunk |
+|---|---|---|
+| Grid | 5×4 | 5×6, trunk = columns 1–3 |
+| Down chance per step | ~40% | **~60%** |
+| Max sideways steps per row | 3 | **1–2** |
+| Branches | left/right anywhere | left/right; outer columns = outcrops |
+| Rooms per floor | 8–10 | 9–12 (taller floors) |
+
+**Vertical shafts.** Runs of 2–3 rooms stacked straight down are the Trunk's signature:
+long falls, fights while descending, and pogo chains. Start by marking stacked critical-path
+cells as **Shaft** rooms (a template type built for falling through, with ledges and
+wall-cling bark). True multi-cell rooms (1×2 shafts) can come later.
+
+**Room templates for the Trunk** (~13 for the level)
+
+| Template | Zone | What it is |
+|---|---|---|
+| Heartwood Chamber | inside | Big open arena carved in the wood: the main combat room |
+| Trunk Shaft | inside | Tall fall-through room with side ledges; fights mid-descent |
+| Termite Tunnels | inside | Low ceilings, tight corridors, ambush spawns; no high jumps |
+| Sap Pool | inside | Sticky sap slows you on the floor. Fight on platforms above it |
+| Fungus Grotto | inside | Dark room lit by glowing mushrooms (bouncy caps = pogo pads) |
+| Bark Window | inside | Interior room with holes in one wall showing leaves and light. A transition room |
+| **Branch Outcrop** | outside | Leafy, sunlit room on a thick branch: wind, leaf platforms, open sky. Treasure and shop go here |
+| **Knothole** | outside | Small hidden nook in a knot of the trunk, used for treasure or a secret |
+
+**Leafiness fades with depth.** This is how "trunk, but still kind of leafy" plays out across the level:
+
+| Floor | Outcrop share of branch rooms | Feel |
+|---|---|---|
+| 2-1 (just below the canopy) | ~50% | Leaves everywhere, light pouring in |
+| 2-2 | ~30% | Mostly wood with green breaks |
+| 2-3 | ~10% | Dark heartwood. Outcrops are rare and feel like a breath of fresh air |
+| Boss floor | none | Sealed interior arena |
+
+**Hazards & mechanics introduced here**
+- **Sap:** slows ground movement and jumping while you stand in it. Encourages staying airborne.
+- **Splinters:** wood spikes, the Trunk's version of the Canopy's thorns (pogoable).
+- **Bark walls:** wall-clingable surfaces. They're the first **ability-gated** pockets (see
+  "Ability-gated arenas" below), since Boss 1's reward will often be wall cling.
+- **Mushroom caps:** bounce pads. They're a free pogo-style launch, giving players without
+  movement upgrades some vertical options too.
+
+**Enemies (by zone)**
+- *Inside:* **Termite Soldier** (armored melee: high knockback resist, telegraphed bite);
+  **Bark Beetle** (charges in a straight line, unparryable; its shell is pogoable);
+  **Spore Puff** (stationary, releases slow-moving spore clouds).
+- *Outside (outcrops):* Canopy enemies return (Crow Bomber, Ronin Squirrel), which keeps
+  the leafy rooms feeling connected to Level 1.
+
+**Lighting.** Interior rooms are dark with warm amber light and glowing fungus. Outcrops are
+bright, green and dappled. That contrast between rooms is the level's visual hook and is
+cheap to do with URP 2D lights.
+
+**Code needed for this**
+- `FloorConfig` additions: `downChance`, `maxSidewaysSteps`, `trunkColumns` (min/max),
+  `exteriorTemplates`, `exteriorEnemyPrefabs`, `exteriorBranchChance`, and a light color.
+- `RoomNode.Zone` (Inside/Outside), set by the column. `Room` picks templates, enemies and
+  lighting by zone.
+- A `Shaft` room type, assigned to vertical runs on the critical path.
+- A `SapSurface` component (movement multiplier) and a `BouncePad` component.
+- Everything else (templates, enemies, bosses) is content authored with the existing tools.
+
+### Ability-gated arenas (later floors)
+Rooms get more complex as the run goes on. Later arenas add verticality, gaps, high ledges
+and pockets that **only some movement abilities can reach**. This makes movement upgrades
+exciting to find and rooms more interesting to replay.
+
+**When they appear**
+- **Level 1:** every room is fully reachable with the base kit (jump, dash, pogo). No gates.
+  This level teaches the basics.
+- **Level 2 and later:** gated arenas start appearing, but **only after the player has movement
+  upgrades**. The generator only picks a gated template when the player owns the ability it needs.
+- Complexity ramps up per level: Level 2 has simple gates (one high ledge, one gap), and Level 3
+  combines abilities (double jump into wall cling, a pogo chain across spikes).
+
+**Ground rules**
+- **Never gate the critical path** with an ability the player might not have. The exit
+  must always be reachable with the base kit plus any *guaranteed* abilities.
+- Gated areas hold **optional rewards**: shiny caches, upgrade pickups, a healing shrine,
+  a shortcut to the exit, or an entrance to a secret room.
+- Gates should be **readable**: a ledge just too high, a gap just too wide, a cracked wall.
+  Players should immediately think "I need X for that."
+
+**Movement abilities** (rare upgrades and boss rewards)
+
+| Ability | Reaches | Notes |
+|---|---|---|
+| Double jump (*Cloud Step*, exists) | high ledges, wide gaps | First and most common |
+| Wall cling / wall jump | vertical shafts, tall walls | Ninja-y; strong candidate for the Boss 1 reward |
+| Extra air dash | long horizontal gaps | Stacks with double jump for big crossings |
+| Shadow dash (exists as i-frames) | dash *through* thin "shadow" barriers | Gives the Shadow archetype a traversal role |
+| Grappling hook (ninja tool) | hook points on ceilings | 1.0, active-item slot |
+| Bouncy pogo | pogo chains over spike pits | Fits the Pogo master archetype |
+
+**Making sure players actually have abilities.** Upgrades are random, so each **boss
+drops a choice of 2 movement abilities**. This guarantees one by Level 2 and two by Level 3.
+Movement abilities can also show up as rare treasure picks. Because boss rewards are
+guaranteed, Level 3's critical path *may* assume "at least 2 movement abilities", but
+never a specific one.
+
+**How it's built (planned)**
+- `RoomTemplate` gets `minLevel` and `requiredAbilities` fields. The generator filters
+  templates by the current level and the abilities the player owns, alongside the existing
+  room type and exit checks.
+- Better: one template can serve both cases. Put gated pockets on a child object with a
+  `GatedArea` component (required ability plus reward spawn). If the player has the ability,
+  the pocket and its reward spawn. If not, the generator either disables the reward or
+  swaps the pocket for plain filler geometry. One layout covers both, so there's less to author.
+- Movement abilities become `PlayerStats` flags (like `ExtraAirJumps` and `DashInvulnerable`
+  today), so the generator can query `stats.Has(ability)`.
+- Optional "tease" rule: on a small share of rooms (~10%), show a gated pocket with only a
+  minor reward even if the player lacks the ability. This advertises that mobility matters
+  without costing them anything important.
+
+### Later improvements (not now)
+- Big rooms spanning 2×1 or 2×2 cells.
+- Secret walls you can break to reach hidden rooms.
+- "Challenge" rooms: clear without getting hit to earn a reward.
+
+---
+
+## 6. Upgrades & progression (the core of the game)
+
+### Upgrade types
+1. **Stat items** (built): `Upgrade` assets that modify `PlayerStats`: damage %, attack speed,
+   knockback, max masks, air jumps, dash, parry window, Ki gain, move speed.
+2. **Effect items** (next to build): they hook into combat events (dash, pogo, parry, hit)
+   and *add behavior*, such as a damaging smoke trail or a counter-attack. Each effect also has
+   a stat that grows when you stack it.
+3. **Ninja tools** (1.0): one active item slot on a cooldown or Ki cost, for example
+   smoke bomb, kunai fan, grappling hook or decoy log. Swappable when you find a new one.
+
+### Stacking model: Risk of Rain-style (decided)
+**Every item can stack.** An item's first copy gives its effect; each extra copy increases
+that item's key stat. New *kinds* of behavior come from *other* items, not from stacking.
+(Example: stacking Shadow Dash makes the dash longer; a damaging trail is a separate item,
+Smoke Trail.)
+
+- **The first copy is always the most valuable.** It either unlocks the effect, or it's the
+  biggest relative jump in a stat.
+- **Extra copies add a fixed amount** ("+X per stack"), summed additively like Sharp Claws.
+  Because the increase is linear, each copy is worth relatively less than the last
+  (1.0→1.25 is +25%, 1.25→1.5 is only +20%). Stacking still pays off when the item fits your build.
+- For effect items, the extra-copy amount is usually **smaller than the first copy's**
+  ("first copy X, +Y per extra copy, Y < X"), the way Risk of Rain lists items. Items marked
+  *small scaling* start low on purpose.
+- **Damage is percentage-based:** base slash damage is **10** (enemy HP scaled ×10, so the Ronin Rat
+  has 40 HP). All effect damage is a **% of slash damage**, so damage items help every build.
+- **Different sources multiply.** Same-stat bonuses add together, and then separate sources
+  multiply on top (for example, the parry stagger's ×2 × Exploit Weakness × your damage %).
+  Combining sources is how builds get strong without any one item breaking the game.
+- **No hard stack caps.** Use soft limits only where something would break: a minimum attack
+  cooldown, a maximum move speed, a maximum parry window. Damage-type chances, if added later,
+  should stack hyperbolically so they never reach 100%.
+- Damage rounds half up (12.5 → 13).
+
+### Item list (active)
+*Numbers are starting values for tuning. "Slash" = your current slash damage.*
+
+**Stat items (built)**
+| Item | First copy | Each extra copy | Build |
+|---|---|---|---|
+| Sharp Claws | +25% slash damage | +25% | Any |
+| Quick Paws | +20% attack speed | +20% (cooldown floor ≈ 0.2 s) | Any |
+| Heavy Paws | +50% knockback | +25% | Any |
+| Trash-Lid Armor | +1 max mask | +1 | Any |
+| Fleet Feet | +12% move speed | +12% (soft max ≈ +50%) | Shadow |
+| Cloud Step | Double jump | +15% air-jump height ¹ | Pogo master |
+| Shadow Dash | Dash i-frames | **+20% dash distance** ² | Shadow |
+| Keen Eyes | +0.06 s parry window | +0.03 s (max ≈ 0.36 s) | Riposte |
+| Inner Ki | +50% Ki gain | +50% | Riposte |
+
+¹ An alternative is Risk of Rain's feather (+1 jump per copy), but extra jumps would skip
+platforming and ability gates, so extra copies boost jump height instead.
+² Built: extra copies lengthen the dash (same speed, longer duration).
+
+All soft caps in this table are built (attack cooldown floor 0.2 s, move speed +50%, parry window 0.36 s).
+
+**Effect items (built, greybox visuals)**
+| Item | First copy | Each extra copy | Build |
+|---|---|---|---|
+| Smoke Trail | Dashing leaves smoke for 1 s that deals 30% slash per 0.25 s tick | +15% per tick | Shadow |
+| Phantom Step | Dashing *through* an enemy hits it for 100% slash | +50% | Shadow |
+| Shockwave | Pogo bounces release a burst (radius 2) for 50% slash | +25% damage, +0.5 radius | Pogo master |
+| Momentum *(small scaling)* | Each consecutive pogo without landing deals +5% more damage (chain caps at 10 pogos) | +3% per pogo | Pogo master |
+| Counter-Slash | A successful parry auto-strikes the attacker for 100% slash | +50% | Riposte |
+| Exploit Weakness *(small scaling)* | Staggered enemies take +25% more (on top of the stagger's ×2) | +15% | Riposte |
+
+That's 15 items across 3 builds plus general items, plus 2 bridge items (Wall Slam, Shadow Riposte), **17 total.
+All are built** and available in the
+dev sandbox and the Tower upgrade pool (menu: Raccooninja ▸ Build Upgrade Items).
+
+### Effect rules (decided, as built)
+- **Effect damage doesn't trigger on-hit effects.** For example, a Shockwave hit doesn't count as a slash hit.
+  This prevents runaway chains. Effect kills still count as kills, and effect damage is boosted by
+  damage multipliers (Exploit Weakness, the stagger's ×2).
+- **Smoke Trail:** clouds drop every 0.05 s while dashing. An enemy takes smoke damage at most once
+  per tick, however many clouds overlap it. Smoke has no knockback and doesn't interrupt enemy AI.
+- **Phantom Step:** collision is switched off only between you and the enemies in your dash path,
+  only during the dash. Each enemy is hit once per dash. You ignore **contact damage** from the enemies
+  you pass through (until 0.15 s after the dash), but their **attacks still hit**. You pass
+  through bodies, not swords. Full invulnerability is Shadow Dash's job.
+- **Shockwave:** triggers on slash pogos (not mushroom bounce pads). The burst is centered at your feet.
+- **Momentum:** boosts **down-slashes only**. The chain grows on each slash pogo and resets when you land
+  (including landing on an immobilized enemy).
+- **Counter-Slash:** hits the attacker whose attack you parried. It lands after the stagger, so it gets ×2.
+- **Exploit Weakness:** applies to all your damage (slashes and effects) against staggered enemies.
+
+### Example numbers (base slash 10, no Sharp Claws)
+| Stacks | Smoke / tick | Phantom Step | Shockwave dmg / radius | Momentum per pogo | Counter-Slash | Exploit |
+|---|---|---|---|---|---|---|
+| 1 | 3 | 10 | 5 / 2.0 | +5% | 10 | +25% |
+| 2 | 5 | 15 | 8 / 2.5 | +8% | 15 | +40% |
+| 3 | 6 | 20 | 10 / 3.0 | +11% | 20 | +55% |
+| 4 | 8 | 25 | 13 / 3.5 | +14% | 25 | +70% |
+
+Combos: Counter-Slash on a parried enemy = 20 (×2 stagger); with 1 Exploit Weakness = 26.
+A 10-pogo Momentum chain makes down-slashes 15 (1 copy) or 21 (3 copies).
+
+### Parked ideas (not in the current plan, keep for later)
+- **Shuriken build:** *Shuriken Pouch* (chance on hit to throw a shuriken at the nearest enemy),
+  *Shuriken Volley* (kills release shurikens). Needs a projectile system.
+- **Trash Goblin build:** *Hoarder's Might* (+damage per shinies carried), *Sticky Fingers*
+  (extra shiny drops), *Haggler* (shop discount).
+- **Other effects:** *Sky Fighter* (+damage while airborne), *Second Wind* (a parry heals, on a cooldown),
+  burn, chain lightning, explode on kill, refresh dash on kill, thorns, rage when hit, reflecting
+  projectiles.
+
+### Balance goal: upgrades you can *feel* (to do later)
+Eventually, tune enemy HP and upgrade values around **hits-to-kill breakpoints**, so picking up
+an upgrade visibly changes fights. For example, an enemy that took 4 hits goes down in 3
+after one *Sharp Claws*.
+- **Why:** a +25% bonus that doesn't change the hit count is invisible. Players feel "one
+  fewer hit" far more than a bigger damage number.
+- **How:** pick each enemy's HP so it sits just under a breakpoint for the upgrade counts a
+  player is likely to have at that depth. Common enemies should hit a breakpoint with the
+  1st or 2nd damage upgrade; tougher enemies and bosses at later counts.
+- **Current example (not yet tuned):** the Ronin Rat has 40 HP. Base hits do 10 (4 hits), and
+  with 1 Sharp Claws they do 13, so 3 hits = 39, **just short**, and it still takes 4. Setting
+  its HP to **36** gives: 0 copies → 10 dmg, 4 hits · 1 → 13, **3 hits** · 2 → 15, 3 hits ·
+  3 → 18, **2 hits** · 4 → 20, 2 hits. (Damage rounds half up: 12.5 → 13.)
+- **Apply the same idea to other stats:** knockback that pushes an enemy off its platform,
+  attack speed that fits one more slash into a punish window, a parry window that catches a
+  fast enemy's attack reliably.
+- **Tooling idea:** a small editor table or spreadsheet listing each enemy's HP against hits-to-kill
+  at 0–5 damage upgrades, so breakpoints are easy to see while tuning.
+
+### Synergies: emergent, Risk of Rain-style (decided)
+**The best bonuses come from combining different items, not from stacking one item or completing
+a set.** Synergy *emerges* from how items work. We don't write special bonuses for specific pairs.
+The model example, which already works in the build: **Shadow Dash stacks make the dash longer →
+Smoke Trail drops clouds the whole time you dash → a longer trail.** Neither item mentions the other.
+
+**Design rules for every new item** (so combinations keep multiplying)
+1. **Shared verbs.** Every item hooks into a small set of verbs: *dash, pogo, parry, slash hit,
+   kill, stagger, airborne, Ki, take damage*. The more items touch the same verb, the more they combine.
+2. **Enablers and payoffs.** Each item is mainly an **enabler** (makes a verb happen more, longer,
+   bigger) or a **payoff** (does something when the verb happens). Enabler × payoff is where
+   multiplication comes from: longer dash × smoke per dash-second, more pogos × per-pogo damage.
+3. **Scale off the player, not constants.** Effects read your current stats: % of slash damage,
+   dash *duration*, chain length, knockback. Then every stat item quietly boosts every effect
+   (Sharp Claws raises smoke, shockwave and counter damage).
+4. **Bridges between builds.** Some items turn one verb into another (parry → dash, knockback →
+   stagger, pogo → stagger). These are what let mixed builds beat pure ones, the "combining different
+   items" feeling. Every new batch of items should include a few bridges.
+5. **Different sources multiply.** Same-stat bonuses add (§ stacking); separate sources multiply
+   (stagger ×2 × Exploit Weakness × Sharp Claws %). Mixing sources should beat piling one.
+6. **Guardrails.** Effect damage doesn't trigger on-hit effects. Converters (X triggers Y) get short
+   internal cooldowns. That keeps loops from going infinite without making them weak.
+7. **Make it visible.** The pick screen shows the stack count and the *next* value ("Shadow Dash
+   x2 → x3: dash +20% → +40%"). The dev panel's live status lines show effects as they grow.
+
+**Combinations that already work (built)**
+| Combo | What happens | Why |
+|---|---|---|
+| Shadow Dash ×N + Smoke Trail | Longer smoke trail | Dash lasts longer, smoke drops per dash-second |
+| Shadow Dash ×N + Phantom Step | Pass through and hit more enemies per dash | Longer dash covers more ground |
+| Shadow Dash (i-frames) + Phantom Step | Dash through enemies *and* their attacks | Phantom ignores bodies, Shadow ignores everything |
+| Sharp Claws + any effect | All effect damage goes up | Effects are % of slash damage |
+| Counter-Slash + Exploit Weakness | Counter hits for 26 instead of 10 | Lands on a staggered enemy: ×2 × 1.25 |
+| Exploit Weakness + Smoke Trail / Shockwave | Effects hit staggered enemies harder | Exploit multiplies all your damage |
+| Cloud Step + Momentum | Longer pogo chains | Extra air jumps keep you off the ground (landing resets the chain) |
+| Quick Paws + Momentum / Shockwave | More pogos per airtime | Faster down-slashes |
+| Beetle wall-stun + Exploit / stagger | Big punish window | A wall stun counts as a stagger |
+
+**Known gaps to fill with new items**
+- **Ki** only pays off through healing. It needs Ki payoffs, so Inner Ki combines with more than survival.
+- **Parry** feeds nothing outside the Riposte build. It needs bridges from parry to dash and parry to pogo.
+- **Knockback** (Heavy Paws) has no payoff. It needs a bridge from knockback to stagger.
+- **Getting hit** has no hooks at all.
+
+**Bridge items (approved and built)**
+| Item | Role | Effect | Combines with |
+|---|---|---|---|
+| **Wall Slam** | Bridge (knockback → stagger) | Enemies your hits knock into a wall (at ≥ 4 speed) are staggered 0.6 s (+0.2 s per stack): ×2 damage, no contact damage | Heavy Paws (more slams; the Beetle's 70% resist barely slams without it), Exploit Weakness, Counter-Slash |
+| **Shadow Riposte** | Bridge (parry → dash) | A successful parry instantly refreshes your dash; the next dash within 1 s is 50% longer (+25% per stack) | Smoke Trail, Phantom Step, Shadow Dash (multiplies with its distance bonus) |
+
+**More proposals, on hold (wait for the user's go-ahead)**
+| Item | Role | Idea | Combines with |
+|---|---|---|---|
+| **Rebound** | Bridge (pogo → stagger) | Pogoing off an enemy staggers it for 0.3 s (+0.1 s per stack) | Exploit Weakness, Counter-Slash, Momentum |
+| **Lingering Smoke** | Enabler (Shadow) | Smoke clouds last +50% and are 25% bigger per stack | Smoke Trail, anything that dashes more |
+| **Swift Shadow** | Enabler (dash) | −15% dash cooldown per stack | Every dash payoff |
+| **Hang Time** | Enabler (airborne) | After a pogo, fall 30% slower for 0.5 s | Momentum, Shockwave, Cloud Step |
+| **Ki Blade** | Payoff (Ki) | While Ki is full, slashes deal +25% (+15% per stack) | Inner Ki, Counter-Slash (parries give Ki) |
+| **Ki Burst** | Payoff (Ki → AoE) | A finished Focus heal releases a shockwave (scales like Shockwave) | Inner Ki, Shockwave |
+| **Smoke Screen** | Payoff (take damage) | Getting hit drops a big smoke cloud and grants 0.5 s of extra i-frames | Smoke Trail, Lingering Smoke |
+| **Opportunist** | Enabler (Ki) | Hitting a staggered enemy grants +Ki | Exploit Weakness, Wall Slam, Ki Blade |
+
+**Duo items (rare, later).** Hades-style "you own A and B" items as the occasional legendary spice,
+never the main source of synergy. Examples: *Ghost Smoke* (Phantom Step + Smoke Trail: enemies you
+phase through leave smoke behind), *Quake Step* (Shockwave + Exploit Weakness: shockwaves briefly stagger).
+
+**Tags** (`Shadow`, `Pogo`, `Riposte`) stay, but only for **loot weighting and UI grouping**.
+*(Replaces the earlier idea of flat "own 2–3 of a tag → bonus" set bonuses: those feel arbitrary
+next to emergent synergy.)* Builds currently in the game:
+- **Shadow** (dash): Shadow Dash, Smoke Trail, Phantom Step, Fleet Feet
+- **Pogo master** (aerial): Shockwave, Momentum, Cloud Step
+- **Riposte** (parry): Counter-Slash, Exploit Weakness, Keen Eyes, Inner Ki
+- *(Parked: Shuriken, Trash Goblin, see above.)*
+
+### Rarity philosophy (decided)
+**Items with multiplicative effects belong at higher rarity**, like Risk of Rain. There, the
+*Ukulele* (chance on hit to chain lightning) is uncommon and the *57 Leaf Clover* (luck: every
+chance-based item rolls better) is legendary. An item is "multiplicative" when **its value grows with
+the rest of your build**:
+- **Proc amplifiers:** make every chance-based item trigger more (luck).
+- **Chainers / spreaders:** turn one hit into several, so every on-hit item gets more chances.
+- **Global boosters:** raise *all* your effect items at once (extra stacks, retriggers).
+- **Guardrail breakers:** let effects trigger other effects (deliberately bending the "effect damage
+  doesn't proc" rule, with a depth limit).
+
+Rules:
+- Multiplicative items are **never Common**. Mild or narrow ones can be Uncommon, and build-wide ones are Legendary.
+- Not every high-rarity item has to be multiplicative. A Legendary can also just be a big, build-defining effect.
+- **Common = additive stat enablers** (reliable, stack well, never amazing alone).
+
+| Tier | Color | What lives here | Shows up |
+|---|---|---|---|
+| **Common** | white | Additive stats and simple enablers | Room clears, treasure, shops |
+| **Uncommon** | green | Effects, bridges, chance-based procs, conditional multipliers | Treasure, shops, more often deeper |
+| **Legendary** | red | Build-wide multipliers (luck, global stacks, proc chains) and build-definers | Bosses, rare treasure rolls |
+
+**Current items by rarity**
+- **Common:** Sharp Claws, Quick Paws, Heavy Paws, Trash-Lid Armor, Fleet Feet, Keen Eyes, Inner Ki
+- **Uncommon:** Shadow Dash, Cloud Step, Smoke Trail, Phantom Step, Shockwave, Momentum, Counter-Slash,
+  Exploit Weakness (a *conditional* multiplier, like Risk of Rain's Crowbar, so not Legendary), Wall Slam,
+  Shadow Riposte
+- **Legendary:** none yet (the plan below adds three)
+
+### Plan: next 10 items (planned, not built)
+Built on the design rules above. It introduces a **proc system** (chance-based triggers), which the
+first Legendaries need in order to multiply anything.
+
+| # | Item | Rarity | Build | First copy | Each extra copy | Multiplies? / combines with |
+|---|---|---|---|---|---|---|
+| 1 | **Whetstone** | Common | General | Effect damage +15% | +15% | Every effect item (smoke, shockwave, counter, chains, burn) |
+| 2 | **Thick Fur** | Common | General | +0.3 s invulnerability after taking damage | +0.3 s | Thorn Mantle, Smoke Screen-style hit payoffs |
+| 3 | **Acorn Cap** | Common | Pogo | Pogo bounce height +12% | +12% | Momentum and Shockwave (more airtime = longer chains), Cloud Step |
+| 4 | **Static Whiskers** | Uncommon | General | **20% chance** on slash hit: lightning chains to 2 nearby enemies (within 4 units) for 40% slash | +1 target | *Chainer* (the Ukulele analog). More hits = more chances for other items; Lucky Bottle Cap, Exploit Weakness |
+| 5 | **Ember Claws** | Uncommon | General | **15% chance** on slash hit to ignite: 4 burn ticks × 15% slash over 2 s | +2 ticks | Burn stacks with Exploit Weakness on staggered enemies; Lucky Bottle Cap; Whetstone |
+| 6 | **Scavenger** | Uncommon | Riposte (Ki) | Kills have a **30% chance** to drop a Ki orb (+15 Ki) | +10% chance | Fills the "Ki has no payoff" gap with more heals; feeds future Ki payoffs; Lucky Bottle Cap |
+| 7 | **Thorn Mantle** | Uncommon | Riposte | When you take damage: burst for 150% slash (radius 2.5) and stagger enemies hit for 0.4 s | +50% damage, +0.2 s stagger | Bridge (getting hit → stagger). Exploit Weakness, Counter-Slash, Thick Fur |
+| 8 | **Lucky Bottle Cap** | **Legendary** | General | Every chance-based item **rolls one extra time** and keeps the best | +1 extra roll | *Proc amplifier* (the 57 Leaf Clover analog): Static Whiskers, Ember Claws, Scavenger and every future chance item |
+| 9 | **Ringtail Talisman** | **Legendary** | General | **+1 stack to every effect item you own** (the raccoon's ringed tail) | +1 more | *Global booster*: a bigger smoke trail, wider shockwaves, longer Wall Slam, more chain targets, all at once |
+| 10 | **Ripple Charm** | **Legendary** | General | **Effect damage can trigger on-hit items**, with proc coefficient 0.5 (half chance) | +0.25 coefficient (max 1.0) | *Guardrail breaker*: smoke ticks can chain lightning and ignite; shockwaves can chain. Depth limit: ripple-triggered hits can't ripple again |
+
+Spread: 3 Common, 4 Uncommon, 3 Legendary. With these the game has 27 items across 3 tiers.
+
+**Systems this plan needs** (build in this order)
+1. **Rarity field** on `Upgrade` (Common / Uncommon / Legendary), with tier colors in the dev panel and (later) the pick screen.
+2. **Proc system** in `EffectContext`: `Roll(chance, procCoefficient)` applies **luck** (Lucky Bottle Cap's
+   extra rolls). On-hit triggers carry a **proc coefficient**: slash = 1.0, effect damage = 0 (or
+   Ripple Charm's value). A small "proc depth" guard stops infinite chains.
+3. **New stats:** `EffectDamage`, `HurtInvulnerability`, `PogoHeight`. **New hooks:** player took damage,
+   effect hit landed (for Ripple).
+4. **Status effects on enemies:** a simple `Burn` component (ticks, refreshes on re-ignite).
+5. **Chain lightning:** pick nearest un-hit enemies, draw a quick line (placeholder `LineRenderer`).
+6. **Ki orbs:** a pickup that flies to the player.
+7. **Ringtail Talisman:** `PlayerEffects` adds bonus stacks when it counts effect stacks (stat items are unaffected).
+8. Items 1–3, then 4–7, then 8–10, with a dev-sandbox pass after each group.
+
+The earlier proposals (Rebound, Lingering Smoke, Swift Shadow, Hang Time, Ki Blade, Ki Burst, Smoke Screen,
+Opportunist) stay **on hold** and separate from this plan.
+
+### The loop: enough items to combine (decided direction)
+Combinations need volume. Aim for **~25–35 items per full run** (Risk of Rain-like density),
+not 6–8 (Hades-like).
+- **Per floor:** treasure room (pick 1 of 3) + a ~30% chance of a common item on combat-room clears
+  + shop (3 items) on shop floors. Bosses give a Legendary item plus the movement-ability choice.
+- **Rarity:** Common / Uncommon / Legendary (see "Rarity philosophy"). Deeper floors raise the odds of the higher tiers.
+  Duo items, when added, are Legendary.
+- **Offer weighting:** items sharing a tag with what you own get more weight (they're more likely to
+  combine), but **every 1-of-3 includes one wildcard** from outside your tags, so mixed builds and bridges show up.
+- **The pick screen shows** stack count, next-stack value, and a hint when an item touches the same
+  verb as something you own ("works with: Smoke Trail").
+
+### Code (built)
+- `Upgrade` has **first-copy modifiers**, **extra-copy modifiers** (empty = repeat the first),
+  **build tags** (`Shadow`, `Pogo`, `Riposte`) and an optional **`UpgradeEffect`**.
+  `PlayerStats.Apply/Remove` adds or undoes exactly what each copy granted.
+- `UpgradeEffect` (ScriptableObject) has hooks for dash start/tick/end, pogo, landing, parry,
+  slash hit, kill and damage multiplier. Each hook gets the **stack count**; the math is
+  `Stacking.Value(first, perExtra, stacks) = first + perExtra × (stacks − 1)`.
+- `PlayerEffects` (auto-added to the player) counts stacks and forwards events. `EffectContext`
+  holds per-effect runtime state and the damage helpers (`DealDamage`, `DamageCircle`, enemy queries).
+- New stats: `DashDistance`, `AirJumpHeight`. New events: `DashStarted/Ended`, `Landed`, `Pogoed`.
+- `PlayerStats.TagCount(tag)` is ready for synergy bonuses.
+
+**Still to build:** the next item batch (above), a loot table on
+`RunManager` (rarity and tag weighting), and the 1-of-3 selection UI.
+
+### Other progression
+- **Currency:** shinies drop from enemies and are spent in shops.
+- **Meta (1.0):** "Trash Tokens" from bosses unlock new upgrades in the pool, starting
+  perks, and new weapon styles (for example, kusarigama with longer range and slower speed).
+
+---
+
+## 7. Art direction: distinct but solo-friendly
+
+Hand-drawn Hollow Knight-style animation takes a team. Pick a style where **silhouette
+and lighting do the work** instead of sprite detail:
+
+**Recommended: "Ink & Lantern" silhouettes**
+- Characters are mostly **near-black silhouettes** with **one accent color**. The raccoon
+  has a glowing mask stripe and eyes plus a red scarf. Enemies get their own accent.
+  Silhouettes are much easier to draw and animate than shaded sprites, and they read
+  well in fast combat.
+- Environments are **3–4 flat value layers** (foreground black, mid, background, fog)
+  with parallax. Mood comes from URP **2D lights** (already in this project): lanterns,
+  rim light, glowing ninja tools.
+- The scarf and tail can be **procedural** (a line renderer or spring chain), which gives
+  a lot of motion for free.
+- Low pixel count: player ≈ 32×32 px at 16 PPU. Fewer pixels means fewer frames to draw
+  and a more forgiving style.
+- **Juice beats frames:** smear frames on slashes, squash/stretch on jump and land,
+  particles, screen shake, and hit-stop. A 3-frame attack with a good smear looks better
+  than a 10-frame attack without one.
+
+Alternative if you'd rather draw large than animate frame by frame: draw parts in
+Krita/Aseprite and rig them with **Unity 2D Animation** bones (installed). That's cutout
+animation like Don't Starve or Hollow Knight's own rigs.
+
+Tools: **Aseprite** (the importer package is already installed: save .aseprite files
+straight into Assets), a palette from Lospec (~16 colors), and **Tilemap + Rule Tiles**
+(installed) for room geometry.
+
+### Pixel art pipeline (decided, built)
+- **Style:** pixel art (characters at minimum). **16 pixels per unit**, game resolution **384×216**
+  (24 × 13.5 world units, matching the original camera zoom; integer-scales to 1080p ×5 and 1440p is non-integer,
+  so test at 1080p). 480×270 (30 × 16.9 units, ~20% more room visible) is the alternative if rooms feel cramped. The raccoon is ~24 px tall on a **48×48 canvas** (room for attack smears).
+  Everything uses the same pixel size: never scale sprites non-uniformly.
+- **Tool:** Aseprite (built from source, personal use). Palettes from Lospec. The starter raccoon uses an 11-color gray, black and red palette.
+- **Files:** save `.aseprite` directly under `Assets/_Project/Art/`. They auto-import (via `PixelArtImportSettings`) as an
+  Animated Sprite: 16 PPU, point filter, no compression, layers merged, **pivot = bottom-center of the canvas (the feet)**.
+- **Animations:** each Aseprite **tag** becomes an animation with the same name. `PlayerAnimator` plays them by name from
+  the player's state, with fallbacks for missing ones. Tag names: `idle, run, jump, fall, land, dash, attack,
+  attack_up, attack_down, parry, parry_success, hurt, focus, death`.
+- **Camera:** URP Pixel Perfect Camera (16 PPU, 384×216) in the Tower and Dev Sandbox scenes, **Crop Frame = Stretch
+  Fill**: it always renders exactly 384×216 and stretches to the window, so the zoom is identical at any window size.
+  (With Crop Frame = None, it only scales by whole numbers and shows *extra* area in odd window sizes, e.g. a ~1000 px
+  wide Game view looked zoomed out.)
+- **Starter art:** `Art/Characters/Raccoon.aseprite` is a generated starting point (layers: Outline, Tail, Legs, Body,
+  Head, Scarf; tag `idle`, 4 frames) meant to be redrawn and expanded, not final art.
+- **Enemy art:** `Art/Enemies/<Name>.aseprite` (32×32 canvas, layers Outline + Main, a looping `idle` tag), matched to
+  `Prefabs/Enemy_<Name>.prefab` by name via *Raccooninja ▸ Setup Enemy Art*. All six enemies have generated placeholder
+  sprites. Enemies show hits, telegraphs and staggers by **tinting** the sprite (red = unparryable windup,
+  yellow = parryable, blue = staggered; the Ronin Rat/Termite keep the warning color during the live attack too). Art uses
+  the **`Raccooninja/Sprite Flash`** shader (`Art/Shaders/SpriteFlash.shader` + `SpriteFlash.mat`), which blends the
+  sprite toward a solid color, so flashes read on dark sprites. It's driven by `SpriteRenderer.color`
+  (rgb = flash color, alpha = 1 − amount). The shader is unlit, so enemies aren't tinted by 2D lights yet.
+- **Enemy art is drawn 1.25× bigger than the hitbox** (`EnemyArtScale` in the setup menu); colliders and attack
+  hitboxes are unchanged. The non-integer scale makes slightly uneven pixels. Final art should be *drawn* at the
+  bigger size (scale 1).
+- **Level art (room skins):** rooms keep their box layouts and colliders, but a *skin* swaps the flat boxes for
+  **tiled pixel sprites** (`SpriteDrawMode.Tiled`, 16×16 tiles at native size) plus generated decor.
+  **Canopy skin (built, rudimentary):** `Art/Canopy/Tiles/`: leaf-mass walls and ceiling, mossy branch floor, leaf
+  platforms (0.5-tall platforms), bark pillar (taller blocks), bramble-and-berry doors (blockers, deliberately distinct),
+  thorn strips (hazards), dark-green foliage background. `Art/Canopy/Decor/`: hanging vines, sunbeams (drawn in front),
+  and a bird's nest with two eggs (a nod to the opening). Palette: leaf greens, bark browns, gold light flecks.
+  Apply with *Raccooninja ▸ Build Canopy Art* (Build Greybox Content also uses the skin when the art exists).
+  The Trunk keeps flat placeholder colors until it gets its own skin.
+- **Future goal: layered, overlapping backgrounds (Terraria / Silksong style).** Several parallax layers at different
+  depths, overlapping each other, plus occasional foreground layers in front of gameplay, so the tree feels deep and alive
+  instead of a flat backdrop. Planned approach:
+  - **Layers (back → front):** sky/glow → far silhouettes (distant branches, other trees) → mid foliage →
+    near background (just behind gameplay) → **gameplay** → **foreground** silhouettes (leaves, branches, vines
+    passing in front of the camera). Add fog or haze bands and light shafts between layers.
+  - **Depth through color (atmospheric perspective):** farther layers are lighter, hazier and lower-contrast, closer
+    layers darker and more saturated. Foreground is near-black silhouette, matching the "Ink & Lantern" direction.
+    Gameplay surfaces keep the strongest contrast so they always read.
+  - **Parallax:** each layer moves at a fraction of the camera's movement (e.g. far 0.1, mid 0.3, near 0.6,
+    foreground 1.2–1.4). Layers tile horizontally and are snapped to the pixel grid so they don't shimmer.
+  - **Per floor, not per room:** backgrounds span the whole floor and follow the camera, so they flow continuously across
+    room boundaries. Rooms keep their own near-background details (vines, nests, sunbeams).
+  - **Per biome / level:** Canopy = sunlit greens and gold with sky gaps. Trunk = warm amber wood and glowing fungus, with
+    outcrops showing the Canopy layers outside. Roots = dark blue and violet bioluminescence. Layers could also
+    crossfade between inside and outside zones.
+  - **Readability rules:** foreground elements stay sparse and never cover the player or enemies for long (fade them
+    when the player is behind). Backgrounds never use the colors reserved for hazards or telegraphs (red, bright yellow).
+  - **Code sketch:** a `ParallaxLayer` component (sprite, parallax factor x/y, tiling, sorting order, tint) and a
+    `BiomeBackground` ScriptableObject listing the layers, referenced from `FloorConfig`. The floor builder spawns it under
+    the camera. 2D lights can light layers separately (e.g. sunbeams only on mid layers).
+- **Watch out:** `PlayerFeel` squash and stretch scales the sprite, which distorts pixels. Keep it subtle,
+  or replace it with drawn squash frames.
+
+Animation budget for the player, MVP (frame counts):
+idle 4 · run 6 · jump 2 · fall 2 · land 2 · attack side/up/down 3 each · dash 3 ·
+parry 3 + success flash · hurt 2 · focus 4 loop · death 6. **About 45 frames total.**
+
+---
+
+## 8. Code architecture (what's in `Assets/_Project/Scripts`)
+
+```
+Core/       Health, DamageInfo, Team, HitStop, CameraShake, Pogoable, Hazard, SapSurface, BouncePad
+Player/     PlayerInputReader, PlayerController, PlayerCombat, PlayerStats, PlayerEffects,
+            PlayerFeel, PlayerCombatVisuals
+Enemies/    EnemyBase (shared: solid body, contact damage, knockback, dummy mode, death),
+            EnemyMelee, EnemyCrawler, EnemyCrow, EnemyBeetle, EnemySporePuff,
+            EnemyProjectile (bombs/spores), EnemyHitbox, EnemySpawner
+Dungeon/    FloorLayoutGenerator (pure C#), FloorGenerator, FloorConfig, Room,
+            RoomTemplate, FloorExit
+Run/        RunManager (seed, floor index, next floor), Upgrade (+ Stacking), UpgradePickup
+Upgrades/   UpgradeEffect, EffectContext, Effects/ (SmokeTrail, PhantomStep, Shockwave,
+            Momentum, CounterSlash, ExploitWeakness)
+UI/         DebugHUD (temporary IMGUI health/Ki/floor readout)
+CameraRig/  RoomCamera (follows player, clamps to current room)
+Dev/        DevSandbox (item panel, god mode, dummy toggle, slow-mo)
+Editor/     GreyboxSetup: menu items that build greybox content (Level 1, Trunk/Level 2, dev sandbox)
+```
+
+Conventions:
+- **Layers:** Ground, Player, Enemy, EnemyAttack. Player and Enemy bodies **collide** (solid
+  enemies; the ground check counts enemies, so you can stand on them). Enemies pass through each other.
+- **Teams** decide who can hurt whom, so enemy hitboxes ignore other enemies.
+- Content is data-driven: floors, upgrades and enemy pools are ScriptableObjects or prefabs, so
+  you can add content without touching code.
+
+---
+
+## 9. Milestone checklist
+
+**M1: Feel (greybox)**
+- [x] Movement: accel, variable jump, coyote, buffer, dash
+- [x] Attack in 3 directions, pogo, recoil, hit-stop
+- [x] Parry window, stagger, Ki, focus heal
+- [ ] Tune values in a test room until it feels great (play Hollow Knight side by side)
+- [ ] Add placeholder SFX (sfxr / jsfxr). Sound is half of combat feel
+
+**M2: Run loop (greybox)**
+- [x] Floor generator + room templates + blockers + combat lock-in
+- [x] Exit → next floor, seeded
+- [x] Upgrade pickups, basic HUD
+- [x] **Effect-upgrade system (`UpgradeEffect` hooks)**, Risk of Rain stacking, build tags
+- [x] 15 items across 3 builds (Shadow, Pogo master, Riposte) + general
+- [x] Bridge items: Wall Slam, Shadow Riposte (+ generic stagger for every enemy)
+- [ ] *(on hold)* Loot table (rarity, tag weighting, wildcard slot) + **1-of-3 choice UI** with stack/next-value display
+- [x] **Generation v2** (§5): varied room sizes, door slots, reachability, placeholder rooms
+- [x] Apply the room design guide (§5) to the placeholder builder; validator checks + Scene-view overlays
+- [x] **Enemy AI v2** (§4): platform graph, drop/jump movement, pathing chase, perception, attack tokens, leash
+- [ ] Generation v2 step 4: Tilemap room authoring + validator
+- [ ] **Next 10 items plan** (§6): rarity field → proc system (luck, proc coefficients) → Whetstone, Thick Fur,
+  Acorn Cap → Static Whiskers, Ember Claws, Scavenger, Thorn Mantle → Lucky Bottle Cap, Ringtail Talisman, Ripple Charm
+- [ ] *(on hold)* More items from the proposal list: Rebound, Lingering Smoke, Swift Shadow, Hang Time, Ki Blade, Ki Burst, Smoke Screen, Opportunist
+- [ ] Balance pass: tune enemy HP to hits-to-kill breakpoints so each upgrade is noticeable (§6)
+- [ ] Death → restart screen
+- [x] 4 more enemy types (Caterpillar Crawler, Crow Bomber, Bark Beetle, Spore Puff)
+- [ ] Author ~12 room templates with Tilemaps
+
+**M3: Vertical slice**
+- [ ] Player art + animation (Animator driven by `PlayerController` state)
+- [x] Canopy tileset (rudimentary: leaf walls, branch floors, leaf platforms, brambles, thorns, decor)
+- [ ] Layered parallax backgrounds + foreground silhouettes (Terraria/Silksong style, see §7) + dappled lighting
+- [ ] Boss 1
+- [ ] Main menu, pause, settings (rebind controls)
+- [ ] Playtest with 5 people and watch where they die and what they ignore
+
+**M4: Movement abilities & gated arenas**
+- [ ] Wall cling/jump and extra air dash as upgrades (double jump already exists)
+- [ ] `minLevel` / `requiredAbilities` on templates + `GatedArea` pockets
+- [ ] Boss reward: choose 1 of 2 movement abilities
+- [ ] Level 2–3 arena templates built around those abilities
+
+**M5+: Content & polish** → biomes 2–3, shop, meta progression, Steam page, trailer.
+
+---
+
+## 10. Open questions for you
+- Single weapon, or a few weapon styles as meta unlocks?
+- Run length: is 9 floors right, or would 6 shorter floors fit better?
+- Hub with NPCs, or straight menu → run for 1.0?
+- Platform target: PC only, or Steam Deck/controller-first? (The Steam Deck matters for UI scale.)
+- Which movement abilities make the cut, and which one should Boss 1 guarantee? (Wall cling is the default pick.)

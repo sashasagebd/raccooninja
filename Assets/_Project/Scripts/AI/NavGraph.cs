@@ -1,0 +1,293 @@
+using System;
+using System.Collections.Generic;
+
+namespace Raccooninja
+{
+    /// <summary>Axis-aligned box in world units (pure C#, no Unity types, so the graph can be unit-tested).</summary>
+    public struct NavBox
+    {
+        public float xMin, yMin, xMax, yMax;
+        public NavBox(float xMin, float yMin, float xMax, float yMax) { this.xMin = xMin; this.yMin = yMin; this.xMax = xMax; this.yMax = yMax; }
+    }
+
+    /// <summary>A walkable top edge: the floor or a platform.</summary>
+    public class NavSurface
+    {
+        public int Id;
+        public float xMin, xMax, y;
+        public float Width => xMax - xMin;
+        public bool ContainsX(float x, float pad = 0f) => x >= xMin - pad && x <= xMax + pad;
+    }
+
+    public enum NavEdgeKind { Drop, Jump }
+
+    /// <summary>A way to get from one surface to another.</summary>
+    public class NavEdge
+    {
+        public int From, To;
+        public NavEdgeKind Kind;
+        /// <summary>X on the From surface where the move starts (drops: the edge you walk off).</summary>
+        public float TakeoffX;
+        /// <summary>X on the To surface where you land.</summary>
+        public float LandingX;
+        /// <summary>To.y − From.y (negative = going down).</summary>
+        public float Rise;
+        /// <summary>Horizontal distance covered in the air.</summary>
+        public float Gap;
+    }
+
+    /// <summary>What an enemy is able to do. Edges outside its abilities are ignored when it plans a path.</summary>
+    [Serializable]
+    public struct NavProfile
+    {
+        public bool canDrop;
+        public float maxDrop;
+        public float maxJumpUp;
+        public float maxJumpGap;
+
+        public bool CanNavigate => canDrop || maxJumpUp > 0f;
+
+        public bool Allows(NavEdge e) => e.Kind == NavEdgeKind.Drop
+            ? canDrop && -e.Rise <= (maxDrop > 0f ? maxDrop : float.MaxValue)
+            : maxJumpUp > 0f && e.Rise <= maxJumpUp && e.Gap <= maxJumpGap;
+    }
+
+    /// <summary>
+    /// Platform graph for one area (a room): surfaces + drop/jump edges, and path finding over it.
+    /// Solid platforms aren't one-way, so a jump up must take off from a spot NOT underneath the target.
+    /// </summary>
+    public class NavGraph
+    {
+        public readonly List<NavSurface> Surfaces = new();
+        public readonly List<NavEdge> Edges = new();
+        private readonly List<List<NavEdge>> outgoing = new();
+
+        // Tuning (world units)
+        public const float MinSurfaceWidth = 1.2f;   // narrower tops (wall tops, posts) aren't walkable for AI
+        public const float BodyClearance = 1.2f;     // something lower than this over a surface blocks it
+        public const float DropReach = 3.5f;         // how far past an edge a drop can land
+        public const float LandingInset = 0.8f;      // land this far inside the target's edge
+        public const float JumpClearance = 1.2f;     // take off this far from the target's edge (room for the body to rise)
+
+        /// <param name="maxSurfaceY">Surfaces above this (e.g. the top of a ceiling) are ignored.</param>
+        public static NavGraph Build(IList<NavBox> solids, float maxSurfaceY = float.MaxValue)
+        {
+            var g = new NavGraph();
+            g.BuildSurfaces(solids);
+            g.Surfaces.RemoveAll(sf => sf.y > maxSurfaceY);
+            for (int i = 0; i < g.Surfaces.Count; i++) g.Surfaces[i].Id = i;
+            for (int i = 0; i < g.Surfaces.Count; i++) g.outgoing.Add(new List<NavEdge>());
+            g.BuildEdges(solids);
+            return g;
+        }
+
+        // ------------------------------------------------------------------ surfaces
+
+        private void BuildSurfaces(IList<NavBox> solids)
+        {
+            var raw = new List<(float a, float b, float y)>();
+            for (int i = 0; i < solids.Count; i++)
+            {
+                NavBox s = solids[i];
+                var intervals = new List<(float a, float b)> { (s.xMin, s.xMax) };
+                // Remove parts covered by something sitting right on top (e.g. a pillar on the floor, a wall).
+                for (int j = 0; j < solids.Count; j++)
+                {
+                    if (i == j) continue;
+                    NavBox o = solids[j];
+                    if (o.yMin < s.yMax + BodyClearance && o.yMax > s.yMax + 0.01f)
+                        intervals = Subtract(intervals, o.xMin, o.xMax);
+                }
+                foreach (var (a, b) in intervals) raw.Add((a, b, s.yMax));
+            }
+            // Merge touching pieces at the same height (floor segments next to closed door blockers, tiles…).
+            raw.Sort((p, q) => p.y != q.y ? p.y.CompareTo(q.y) : p.a.CompareTo(q.a));
+            var merged = new List<(float a, float b, float y)>();
+            foreach (var r in raw)
+            {
+                if (merged.Count > 0)
+                {
+                    var last = merged[^1];
+                    if (Math.Abs(last.y - r.y) < 0.05f && r.a <= last.b + 0.05f)
+                    {
+                        merged[^1] = (last.a, Math.Max(last.b, r.b), last.y);
+                        continue;
+                    }
+                }
+                merged.Add(r);
+            }
+            foreach (var (a, b, y) in merged)
+                if (b - a >= MinSurfaceWidth)
+                    Surfaces.Add(new NavSurface { Id = Surfaces.Count, xMin = a, xMax = b, y = y });
+        }
+
+        private static List<(float, float)> Subtract(List<(float a, float b)> intervals, float cutA, float cutB)
+        {
+            var result = new List<(float, float)>();
+            foreach (var (a, b) in intervals)
+            {
+                if (cutB <= a || cutA >= b) { result.Add((a, b)); continue; }
+                if (cutA > a) result.Add((a, cutA));
+                if (cutB < b) result.Add((cutB, b));
+            }
+            return result;
+        }
+
+        // ------------------------------------------------------------------ edges
+
+        private bool SolidAt(IList<NavBox> solids, float x, float y) =>
+            Any(solids, s => x > s.xMin && x < s.xMax && y > s.yMin && y < s.yMax);
+
+        private static bool Any(IList<NavBox> list, Func<NavBox, bool> f)
+        {
+            for (int i = 0; i < list.Count; i++) if (f(list[i])) return true;
+            return false;
+        }
+
+        private void Add(NavEdge e)
+        {
+            Edges.Add(e);
+            outgoing[e.From].Add(e);
+        }
+
+        private void BuildEdges(IList<NavBox> solids)
+        {
+            foreach (var A in Surfaces)
+            foreach (var B in Surfaces)
+            {
+                if (A == B) continue;
+
+                // ---- drops: walk off A's left/right end and fall onto B
+                if (B.y < A.y - 0.3f)
+                {
+                    foreach (int dir in new[] { -1, 1 })
+                    {
+                        float edgeX = dir > 0 ? A.xMax : A.xMin;
+                        // can't walk off if something solid is right past the edge (a wall)
+                        if (SolidAt(solids, edgeX + dir * 0.4f, A.y + 0.6f)) continue;
+                        float land = Clamp(edgeX + dir * 1.0f, B.xMin + LandingInset, B.xMax - LandingInset);
+                        if ((land - edgeX) * dir < 0.3f || Math.Abs(land - edgeX) > DropReach) continue;
+                        // the fall column must not hit another surface first (that one gets its own edge)
+                        bool intercepted = false;
+                        foreach (var C in Surfaces)
+                            if (C != A && C != B && C.y < A.y - 0.01f && C.y > B.y + 0.01f && C.ContainsX(land, 0.4f))
+                            { intercepted = true; break; }
+                        if (intercepted) continue;
+                        Add(new NavEdge { From = A.Id, To = B.Id, Kind = NavEdgeKind.Drop, TakeoffX = edgeX, LandingX = land,
+                                          Rise = B.y - A.y, Gap = Math.Abs(land - edgeX) });
+                    }
+                }
+
+                // ---- jumps
+                float rise = B.y - A.y;
+                bool disjoint = B.xMin > A.xMax || B.xMax < A.xMin;
+                if (rise > 0.3f)
+                {
+                    // Take off from the part of A that is NOT under B (platforms are solid from below).
+                    NavEdge best = null;
+                    foreach (int dir in new[] { -1, 1 }) // dir = which side of B we approach from
+                    {
+                        float takeoff = dir > 0 ? Math.Min(A.xMax, B.xMin - JumpClearance) : Math.Max(A.xMin, B.xMax + JumpClearance);
+                        if (!A.ContainsX(takeoff) || B.ContainsX(takeoff, 0.5f)) continue;
+                        float land = dir > 0 ? Math.Min(B.xMin + LandingInset, B.xMax) : Math.Max(B.xMax - LandingInset, B.xMin);
+                        // head clearance above the takeoff (except B itself)
+                        bool blocked = false;
+                        foreach (var s in solids)
+                            if (takeoff > s.xMin && takeoff < s.xMax && s.yMin > A.y + 0.01f && s.yMin < B.y + 1.5f &&
+                                !(Math.Abs(s.yMax - B.y) < 0.05f && s.xMin <= B.xMin + 0.05f && s.xMax >= B.xMax - 0.05f))
+                            { blocked = true; break; }
+                        if (blocked) continue;
+                        var e = new NavEdge { From = A.Id, To = B.Id, Kind = NavEdgeKind.Jump, TakeoffX = takeoff, LandingX = land,
+                                              Rise = rise, Gap = Math.Abs(land - takeoff) };
+                        if (best == null || e.Gap < best.Gap) best = e;
+                    }
+                    if (best != null) Add(best);
+                }
+                else if (disjoint && (Math.Abs(rise) <= 0.3f || -rise > 0.3f))
+                {
+                    // across a gap (level, or down to a far platform a drop can't reach)
+                    bool right = B.xMin > A.xMax;
+                    float takeoff = right ? A.xMax - 0.3f : A.xMin + 0.3f;
+                    float land = right ? B.xMin + LandingInset : B.xMax - LandingInset;
+                    float gap = Math.Abs(land - takeoff);
+                    if (rise < -0.3f && gap <= DropReach) continue; // a plain drop covers it
+                    Add(new NavEdge { From = A.Id, To = B.Id, Kind = NavEdgeKind.Jump, TakeoffX = takeoff, LandingX = land,
+                                      Rise = rise, Gap = gap });
+                }
+            }
+        }
+
+        private static float Clamp(float v, float a, float b) => v < a ? a : v > b ? b : v;
+
+        // ------------------------------------------------------------------ queries
+
+        /// <summary>The surface an agent standing with its feet at (x, y) is on, or -1.</summary>
+        public int SurfaceAt(float x, float y, float tolerance = 0.35f)
+        {
+            int best = -1;
+            float bestDy = tolerance;
+            foreach (var s in Surfaces)
+            {
+                if (!s.ContainsX(x, 0.3f)) continue;
+                float dy = Math.Abs(y - s.y);
+                if (dy <= bestDy) { bestDy = dy; best = s.Id; }
+            }
+            return best;
+        }
+
+        /// <summary>The highest surface at or below (x, y) within maxDistance (for targets that are mid-jump).</summary>
+        public int SurfaceBelow(float x, float y, float maxDistance = 30f)
+        {
+            int best = -1;
+            float bestY = float.MinValue;
+            foreach (var s in Surfaces)
+            {
+                if (!s.ContainsX(x, 0.3f) || s.y > y + 0.35f || y - s.y > maxDistance) continue;
+                if (s.y > bestY) { bestY = s.y; best = s.Id; }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Cheapest route from (surface, x) to the goal surface using only edges the profile allows.
+        /// Cost = walking distance + air distance + a small penalty per jump/drop. Returns null if unreachable.
+        /// </summary>
+        public List<NavEdge> FindPath(int start, float startX, int goal, NavProfile profile)
+        {
+            if (start < 0 || goal < 0) return null;
+            if (start == goal) return new List<NavEdge>();
+            int n = Surfaces.Count;
+            var dist = new float[n];
+            var xAt = new float[n];
+            var via = new NavEdge[n];
+            var done = new bool[n];
+            for (int i = 0; i < n; i++) dist[i] = float.MaxValue;
+            dist[start] = 0f;
+            xAt[start] = startX;
+
+            for (int iter = 0; iter < n; iter++)
+            {
+                int u = -1;
+                float best = float.MaxValue;
+                for (int i = 0; i < n; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
+                if (u < 0 || u == goal) break;
+                done[u] = true;
+                foreach (var e in outgoing[u])
+                {
+                    if (!profile.Allows(e)) continue;
+                    float cost = dist[u] + Math.Abs(xAt[u] - e.TakeoffX) + e.Gap + (e.Kind == NavEdgeKind.Jump ? 3f : 1f);
+                    if (cost < dist[e.To])
+                    {
+                        dist[e.To] = cost;
+                        xAt[e.To] = e.LandingX;
+                        via[e.To] = e;
+                    }
+                }
+            }
+            if (via[goal] == null) return null;
+            var path = new List<NavEdge>();
+            for (int s = goal; s != start; s = via[s].From) path.Insert(0, via[s]);
+            return path;
+        }
+    }
+}

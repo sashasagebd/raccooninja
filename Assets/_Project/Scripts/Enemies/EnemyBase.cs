@@ -1,0 +1,610 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Raccooninja
+{
+    /// <summary>
+    /// Shared enemy plumbing: solid body + contact damage (off while immobilized), knockback that
+    /// briefly overrides AI, hit flash, training-dummy mode, shiny drop and death.
+    /// Subclasses implement <see cref="Think"/> (one physics step of AI) and optionally override the hooks.
+    /// </summary>
+    [RequireComponent(typeof(Rigidbody2D), typeof(Health))]
+    public abstract class EnemyBase : MonoBehaviour, IStaggerable
+    {
+        [Header("Senses")]
+        [SerializeField] protected LayerMask groundMask;
+
+        [Header("Reactions")]
+        [Tooltip("0 = full knockback from player hits, 1 = immovable. Heavier enemies go higher.")]
+        [SerializeField, Range(0f, 1f)] protected float hitKnockbackResist = 0.15f;
+        [Tooltip("How long a hit takes over movement (AI can't cancel the knockback).")]
+        [SerializeField] protected float knockbackStunTime = 0.2f;
+        [Tooltip("Deceleration while knocked back. Lower = slides farther.")]
+        [SerializeField] protected float knockbackDrag = 45f;
+        [SerializeField] protected float knockbackLift = 3f;
+
+        [Header("Body")]
+        [Tooltip("Bodies are solid to the player. Heavier = harder for the player to shove around.")]
+        [SerializeField] protected float bodyMass = 3f;
+        [Tooltip("Contact-damage triggers are resized to the body plus this margin, so touching the solid body still hurts.")]
+        [SerializeField] protected float contactPadding = 0.1f;
+        [Tooltip("Damage when the player's body touches this enemy's solid body (any side, including its head).")]
+        [SerializeField] protected int bodyContactDamage = 1;
+        [SerializeField] protected float bodyContactKnockback = 10f;
+
+        [Header("Rewards")]
+        [SerializeField] protected int shinyDrop = 3;
+
+        [Header("Visual")]
+        [SerializeField] protected SpriteRenderer body;
+        [SerializeField] protected Color staggerTint = new(0.5f, 0.6f, 1f);
+        [SerializeField] protected Color hitFlashColor = Color.white;
+        [Tooltip("With the 'Raccooninja/Sprite Flash' material: how strongly telegraph/stagger colors cover the sprite.")]
+        [SerializeField, Range(0f, 1f)] protected float tintStrength = 0.65f;
+        [Tooltip("With the 'Raccooninja/Sprite Flash' material: how strongly the hit flash covers the sprite.")]
+        [SerializeField, Range(0f, 1f)] protected float hitFlashStrength = 0.9f;
+
+        public const string FlashShaderName = "Raccooninja/Sprite Flash";
+        private bool usesFlashShader;
+
+        [Header("Wall impact")]
+        [Tooltip("Knockback speed needed for hitting a wall to count as a slam (for Wall Slam).")]
+        [SerializeField] protected float wallSlamMinSpeed = 4f;
+
+        [Header("Navigation (AI v2)")]
+        [Tooltip("What this enemy can do to get around: drop off ledges, jump up / across. Empty = stays on its platform.")]
+        [SerializeField] protected NavProfile navProfile;
+        [Tooltip("Crouch before a jump so it's readable.")]
+        [SerializeField] protected float jumpTelegraph = 0.15f;
+        [SerializeField] protected float repathInterval = 0.35f;
+
+        [Header("Perception")]
+        [Tooltip("Seconds it keeps hunting your last seen position after losing sight of you.")]
+        [SerializeField] protected float memoryTime = 4f;
+        [Tooltip("Ignore the 'max 2 melee attackers at once' limit (projectile enemies).")]
+        [SerializeField] protected bool ignoresAttackLimit;
+
+        public event Action<EnemyBase> Killed;
+
+        /// <summary>Raised when knockback drives an enemy into a wall (impact speed). Used by Wall Slam.</summary>
+        public static event Action<EnemyBase, float> SlammedIntoWall;
+
+        /// <summary>When false the enemy stands still like a training dummy (still takes hits/knockback).</summary>
+        public bool AIEnabled { get; set; } = true;
+        /// <summary>No contact damage while immobilized (staggered, stunned, or AI off).</summary>
+        public virtual bool IsImmobilized => !AIEnabled || IsGenericStaggered;
+        /// <summary>Staggered: ×damage, no contact damage, Exploit Weakness applies. Subclasses add their own stagger states.</summary>
+        public virtual bool IsStaggered => IsGenericStaggered;
+        public bool IsDead { get; private set; }
+
+        private float staggeredUntil;
+        private bool genericStaggerActive;
+        private bool slammedThisKnockback;
+        protected bool IsGenericStaggered => Time.time < staggeredUntil;
+
+        protected Rigidbody2D rb;
+        protected Health health;
+        protected Transform player;
+        protected int facing = 1;
+        protected Color baseColor = Color.white;
+        protected float knockbackUntil;
+
+        private float flashUntil;
+        private readonly List<EnemyHitbox> contactHitboxes = new();
+        private bool contactDamageOn = true;
+
+        // ---- AI v2 state
+        protected Room room;
+        protected NavArea navArea;
+        private Collider2D bodyCollider;
+        private Vector3 bodyBaseScale = Vector3.one;
+        public bool IsGrounded { get; private set; }
+        /// <summary>The player is within detection range and in line of sight this step.</summary>
+        protected bool Sees { get; private set; }
+        protected Vector2 lastSeenPos;
+        protected float lastSeenTime = float.NegativeInfinity;
+        protected bool RemembersPlayer => Time.time - lastSeenTime < memoryTime;
+        /// <summary>How far this enemy notices the player. Subclasses return their detect range.</summary>
+        protected virtual float DetectRange => 9f;
+
+        private enum NavMove { Walking, Crouch, Airborne }
+        private NavMove navMove;
+        private List<NavEdge> path;
+        private float nextRepath, crouchUntil, launchedAt, navStuckUntil, progressTime, airStillTime;
+        private const float MaxAirTime = 2.5f;
+        private NavEdge pendingJump;
+        private Vector2 progressPos;
+        private int stuckCount;
+        protected bool IsNavBusy => navMove != NavMove.Walking;
+        protected bool IsCrouching => navMove == NavMove.Crouch;
+
+        /// <summary>Projectile enemies and boss-room enemies ignore the melee attacker limit.</summary>
+        public bool IgnoresAttackLimit => ignoresAttackLimit || (room != null && room.Type == RoomType.Boss);
+
+        protected float Dt => Time.fixedDeltaTime;
+        protected Vector2 ToPlayer => player ? (Vector2)(player.position - transform.position) : Vector2.zero;
+        protected float DistanceToPlayer => player ? ToPlayer.magnitude : float.MaxValue;
+
+        protected virtual void Awake()
+        {
+            rb = GetComponent<Rigidbody2D>();
+            health = GetComponent<Health>();
+            rb.freezeRotation = true;
+            rb.mass = bodyMass;
+            if (groundMask.value == 0) groundMask = LayerMask.GetMask("Ground");
+            if (body == null) body = GetComponentInChildren<SpriteRenderer>();
+            if (body != null) baseColor = body.color;
+            usesFlashShader = body && body.sharedMaterial && body.sharedMaterial.shader &&
+                              body.sharedMaterial.shader.name == FlashShaderName;
+            if (usesFlashShader) baseColor = Color.white;
+
+            bodyCollider = GetComponent<Collider2D>();
+            if (body != null) bodyBaseScale = body.transform.localScale;
+            var bodyCol = GetComponent<BoxCollider2D>();
+            foreach (var hb in GetComponentsInChildren<EnemyHitbox>(true))
+            {
+                if (IsAttackHitbox(hb)) continue;
+                contactHitboxes.Add(hb);
+                // The body is solid, so the player can never overlap a trigger smaller than it.
+                if (bodyCol && hb.transform != transform && hb.TryGetComponent(out BoxCollider2D box))
+                {
+                    box.size = bodyCol.size + Vector2.one * (2f * contactPadding);
+                    box.offset = bodyCol.offset;
+                }
+            }
+        }
+
+        /// <summary>Hitboxes the subclass turns on/off itself (attacks). Everything else is contact damage.</summary>
+        protected virtual bool IsAttackHitbox(EnemyHitbox hitbox) => false;
+
+        protected virtual void OnEnable()
+        {
+            health.Damaged += OnDamaged;
+            health.Died += OnDied;
+        }
+
+        protected virtual void OnDisable()
+        {
+            health.Damaged -= OnDamaged;
+            health.Died -= OnDied;
+            AttackTokens.Release(this);
+        }
+
+        protected virtual void Start()
+        {
+            var p = FindAnyObjectByType<PlayerController>();
+            if (p) player = p.transform;
+            room = GetComponentInParent<Room>();
+            navArea = GetComponentInParent<NavArea>();
+            if (navArea == null) navArea = NavArea.Find(transform.position);
+        }
+
+        protected virtual void FixedUpdate()
+        {
+            if (IsDead) return;
+            SetContactDamage(!IsImmobilized);
+            UpdateGrounded();
+            UpdatePerception();
+            float now = Time.time;
+            Vector2 v = rb.linearVelocity;
+
+            if (genericStaggerActive && !IsGenericStaggered) EndGenericStagger();
+
+            if (now < knockbackUntil)
+            {
+                CheckWallSlam(v);
+                v = KnockbackDecel(v); // physics owns the velocity; state timers keep running
+            }
+            else if (IsGenericStaggered)
+                v = IdleDecel(v);
+            else if (!AIEnabled)
+            {
+                OnAIDisabled();
+                v = IdleDecel(v);
+            }
+            else
+                v = Think(v, now);
+
+            rb.linearVelocity = v;
+            UpdateTint(now);
+        }
+
+        // ---------------------------------------------------------------- stagger
+
+        /// <summary>
+        /// Stagger this enemy: it stops acting, takes ×damageMultiplier damage and deals no contact damage.
+        /// Enemies with their own stagger state (Ronin Rat, Beetle) override this to use it.
+        /// </summary>
+        public virtual void Stagger(float duration, float damageMultiplier = 2f)
+        {
+            if (IsDead || duration <= 0f) return;
+            staggeredUntil = Mathf.Max(staggeredUntil, Time.time + duration);
+            genericStaggerActive = true;
+            health.IncomingDamageMultiplier = Mathf.Max(health.IncomingDamageMultiplier, damageMultiplier);
+            OnStaggered();
+        }
+
+        /// <summary>Cancel attacks here (called when a generic stagger starts).</summary>
+        protected virtual void OnStaggered() { }
+
+        private void EndGenericStagger()
+        {
+            genericStaggerActive = false;
+            if (!IsStaggered) health.IncomingDamageMultiplier = 1f;
+        }
+
+        /// <summary>During player-caused knockback, hitting a wall fast enough counts as a slam (once per knockback).</summary>
+        private void CheckWallSlam(Vector2 v)
+        {
+            if (slammedThisKnockback || Mathf.Abs(v.x) < wallSlamMinSpeed) return;
+            var col = GetComponent<Collider2D>();
+            float reach = (col ? col.bounds.extents.x : 0.5f) + 0.15f;
+            if (!Physics2D.Raycast(transform.position, new Vector2(Mathf.Sign(v.x), 0f), reach, groundMask)) return;
+            slammedThisKnockback = true;
+            SlammedIntoWall?.Invoke(this, Mathf.Abs(v.x));
+        }
+
+        /// <summary>One physics step of AI. Return the new velocity.</summary>
+        protected abstract Vector2 Think(Vector2 v, float now);
+
+        /// <summary>Called each step while AI is off (training dummy). Turn off attacks here.</summary>
+        protected virtual void OnAIDisabled() { }
+
+        protected virtual Vector2 KnockbackDecel(Vector2 v)
+        {
+            v.x = Mathf.MoveTowards(v.x, 0f, knockbackDrag * Dt);
+            return v;
+        }
+
+        protected virtual Vector2 IdleDecel(Vector2 v)
+        {
+            v.x = Mathf.MoveTowards(v.x, 0f, 40f * Dt);
+            return v;
+        }
+
+        // ---------------------------------------------------------------- movement helpers
+
+        protected virtual void Face(int dir)
+        {
+            if (dir == 0) return;
+            facing = dir > 0 ? 1 : -1;
+            Vector3 scale = transform.localScale;
+            scale.x = Mathf.Abs(scale.x) * facing;
+            transform.localScale = scale;
+        }
+
+        protected void FacePlayer()
+        {
+            if (player) Face(ToPlayer.x >= 0f ? 1 : -1);
+        }
+
+        protected bool GroundAhead(float ahead = 0.7f, float depth = 1.6f)
+        {
+            Vector2 origin = (Vector2)transform.position + new Vector2(facing * ahead, 0f);
+            return Physics2D.Raycast(origin, Vector2.down, depth, groundMask);
+        }
+
+        protected bool WallAhead(float distance = 0.8f) =>
+            Physics2D.Raycast(transform.position, Vector2.right * facing, distance, groundMask);
+
+        /// <summary>No ground between this enemy and the player.</summary>
+        protected bool CanSeePlayer()
+        {
+            if (!player) return false;
+            Vector2 to = ToPlayer;
+            return !Physics2D.Raycast(transform.position, to.normalized, to.magnitude, groundMask);
+        }
+
+
+        // ================================================================== AI v2: perception, tokens, navigation
+
+        private void UpdateGrounded()
+        {
+            if (bodyCollider == null) { IsGrounded = true; return; }
+            Bounds b = bodyCollider.bounds;
+            IsGrounded = Physics2D.OverlapBox(new Vector2(b.center.x, b.min.y - 0.05f), new Vector2(b.size.x * 0.98f, 0.12f), 0f, groundMask);
+        }
+
+        /// <summary>True while the enemy is actively after the player (subclasses report their chase states).</summary>
+        protected virtual bool IsHunting => false;
+
+        private void UpdatePerception()
+        {
+            Sees = player && DistanceToPlayer < DetectRange && (CanSeePlayer() || CanSeePoint(player.position + Vector3.up * 0.6f));
+            // Once hunting, it keeps track of you nearby even without line of sight (standing on the platform above it
+            // blocks the view, but it still knows where you are).
+            bool tracking = Sees || (IsHunting && player && DistanceToPlayer < DetectRange * 1.3f);
+            if (tracking)
+            {
+                lastSeenPos = player.position;
+                lastSeenTime = Time.time;
+            }
+        }
+
+        private bool CanSeePoint(Vector2 point)
+        {
+            Vector2 to = point - (Vector2)transform.position;
+            return !Physics2D.Raycast(transform.position, to.normalized, to.magnitude, groundMask);
+        }
+
+        protected bool TryTakeAttackToken() => AttackTokens.TryAcquire(this);
+        protected void ReleaseAttackToken() => AttackTokens.Release(this);
+
+        protected Vector2 Feet => bodyCollider
+            ? new Vector2(bodyCollider.bounds.center.x, bodyCollider.bounds.min.y)
+            : (Vector2)transform.position;
+
+        /// <summary>Forget the current route (e.g. after a stagger or state change).</summary>
+        protected void ResetNav()
+        {
+            path = null;
+            if (navMove == NavMove.Crouch) navMove = NavMove.Walking;
+        }
+
+        /// <summary>Walk toward an x on the current surface. Optionally refuses to walk off ledges.</summary>
+        protected Vector2 WalkToward(Vector2 v, float x, float speed, bool stopAtLedge = true)
+        {
+            float dx = x - transform.position.x;
+            int dir = Mathf.Abs(dx) > 0.2f ? (dx > 0 ? 1 : -1) : 0;
+            if (dir != 0) Face(dir);
+            v.x = dir == 0 || (stopAtLedge && !GroundAhead()) || WallAhead() ? 0f : dir * speed;
+            return v;
+        }
+
+        /// <summary>
+        /// Move toward a target anywhere in the area: walks on the same surface, otherwise follows a path over the
+        /// platform graph (drops, telegraphed jumps) using this enemy's NavProfile. Falls back to walking (and
+        /// stopping at ledges) when there's no graph, no route, or it got stuck.
+        /// </summary>
+        protected Vector2 NavigateTo(Vector2 v, Vector2 target, float speed)
+        {
+            float now = Time.time;
+
+            // ---- mid-move states
+            if (navMove == NavMove.Airborne)
+            {
+                // Landed, came to rest on something (another body, a corner), or took too long: back to walking.
+                airStillTime = Mathf.Abs(v.y) < 0.05f ? airStillTime + Dt : 0f;
+                bool landed = IsGrounded && now - launchedAt > 0.1f && v.y <= 0.05f;
+                if (landed || airStillTime > 0.15f || now - launchedAt > MaxAirTime)
+                {
+                    navMove = NavMove.Walking;
+                    path = null;
+                    airStillTime = 0f;
+                }
+                else return v; // keep the ballistic arc
+            }
+            if (navMove == NavMove.Crouch)
+            {
+                v.x = 0f;
+                if (now < crouchUntil) return v;
+                navMove = NavMove.Airborne;
+                launchedAt = now;
+                return Launch(pendingJump);
+            }
+
+            NavGraph g = navArea ? navArea.Graph : null;
+            if (g == null || !navProfile.CanNavigate || now < navStuckUntil || !IsGrounded)
+                return WalkToward(v, target.x, speed);
+
+            Vector2 feet = Feet;
+            int cur = g.SurfaceAt(feet.x, feet.y);
+            if (cur < 0) cur = g.SurfaceAt(feet.x, feet.y, 0.6f); // perched on a corner: still counts as that surface
+            int goal = g.SurfaceBelow(target.x, target.y);
+            if (cur < 0 || goal < 0 || cur == goal)
+            {
+                path = null;
+                return WalkToward(v, target.x, speed);
+            }
+
+            if (path == null || path.Count == 0 || path[0].From != cur || now >= nextRepath)
+            {
+                path = g.FindPath(cur, feet.x, goal, navProfile);
+                nextRepath = now + repathInterval * AIDifficulty.ReactionScale;
+            }
+            if (path == null || path.Count == 0)
+            {
+                // Unreachable: get as close as possible without leaving this surface.
+                return WalkToward(v, target.x, speed);
+            }
+
+            NavEdge edge = path[0];
+            DrawPath(g);
+            int dirToLanding = edge.LandingX >= edge.TakeoffX ? 1 : -1;
+
+            if (edge.Kind == NavEdgeKind.Drop)
+            {
+                // Walk past the edge and let gravity do the rest.
+                v = WalkToward(v, edge.TakeoffX + dirToLanding * 1.2f, speed, stopAtLedge: false);
+                if (!GroundAhead(0.3f, 0.6f)) { navMove = NavMove.Airborne; launchedAt = now; }
+            }
+            else
+            {
+                float dx = edge.TakeoffX - transform.position.x;
+                bool atTakeoff = Mathf.Abs(dx) < 0.35f;
+                if (!atTakeoff)
+                {
+                    v = WalkToward(v, edge.TakeoffX, speed);
+                    // Stopped short by a ledge or wall while heading to the takeoff: jump from here.
+                    atTakeoff = Mathf.Abs(v.x) < 0.01f && Mathf.Abs(dx) < 1.2f;
+                }
+                if (atTakeoff)
+                {
+                    Face(dirToLanding);
+                    v.x = 0f;
+                    pendingJump = edge;
+                    navMove = NavMove.Crouch;
+                    crouchUntil = now + jumpTelegraph * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f);
+                }
+            }
+            TrackProgress(v);
+            return v;
+        }
+
+        /// <summary>Velocity for an arc from here to the edge's landing point (solved from this body's real gravity).</summary>
+        private Vector2 Launch(NavEdge e)
+        {
+            NavGraph g = navArea ? navArea.Graph : null;
+            float gravity = -Physics2D.gravity.y * rb.gravityScale;
+            if (g == null || e == null || gravity <= 0f) return rb.linearVelocity;
+            Vector2 from = transform.position;
+            float feetOffset = from.y - Feet.y;
+            var to = new Vector2(e.LandingX, g.Surfaces[e.To].y + feetOffset + 0.05f);
+            float apex = Mathf.Max(from.y, to.y) + 1.5f; // high enough to clear the target platform's corner
+            float vy = Mathf.Sqrt(2f * gravity * (apex - from.y));
+            float t = vy / gravity + Mathf.Sqrt(2f * Mathf.Max(0.01f, apex - to.y) / gravity);
+            float vx = (to.x - from.x) / Mathf.Max(0.1f, t);
+            return new Vector2(vx, vy);
+        }
+
+        private void TrackProgress(Vector2 v)
+        {
+            float now = Time.time;
+            bool tryingToMove = Mathf.Abs(v.x) > 0.1f;
+            if (!tryingToMove || Vector2.Distance(progressPos, transform.position) > 0.3f)
+            {
+                progressPos = transform.position;
+                progressTime = now;
+                if (tryingToMove) stuckCount = 0;
+                return;
+            }
+            if (now - progressTime > 1f)
+            {
+                // Stuck: re-plan; if it keeps happening, just walk for a bit.
+                path = null;
+                stuckCount++;
+                if (stuckCount >= 2) { navStuckUntil = now + 1.2f; stuckCount = 0; }
+                progressTime = now;
+            }
+        }
+
+        private void DrawPath(NavGraph g)
+        {
+            if (!NavDebug.ShowPaths || path == null) return;
+            Vector3 prev = transform.position;
+            foreach (var e in path)
+            {
+                var a = new Vector3(e.TakeoffX, g.Surfaces[e.From].y + 0.3f);
+                var b = new Vector3(e.LandingX, g.Surfaces[e.To].y + 0.3f);
+                Debug.DrawLine(prev, a, Color.white, Time.fixedDeltaTime);
+                Debug.DrawLine(a, b, e.Kind == NavEdgeKind.Drop ? Color.cyan : Color.yellow, Time.fixedDeltaTime);
+                prev = b;
+            }
+        }
+
+        /// <summary>Keep about this far from the player (used while waiting for an attack token).</summary>
+        protected Vector2 HoldDistance(Vector2 v, float distance, float speed)
+        {
+            if (!player) return v;
+            float dx = player.position.x - transform.position.x;
+            if (Mathf.Abs(dx) < distance - 0.5f) v = WalkToward(v, transform.position.x - Mathf.Sign(dx) * 2f, speed * 0.6f);
+            else if (Mathf.Abs(dx) > distance + 1.5f) v = WalkToward(v, player.position.x, speed * 0.6f);
+            else v.x = Mathf.MoveTowards(v.x, 0f, 40f * Dt);
+            FacePlayer();
+            return v;
+        }
+
+        // ---------------------------------------------------------------- contact damage
+
+        private void SetContactDamage(bool on)
+        {
+            if (on == contactDamageOn) return;
+            contactDamageOn = on;
+            foreach (var hb in contactHitboxes) if (hb) hb.SetActive(on);
+        }
+
+        // Solid bodies: touching the enemy anywhere (side or head) hurts unless it's immobilized.
+        // Backs up the contact trigger, which a solid body can make hard to overlap.
+        private void OnCollisionEnter2D(Collision2D collision) => TryBodyContact(collision);
+        private void OnCollisionStay2D(Collision2D collision) => TryBodyContact(collision);
+
+        private void TryBodyContact(Collision2D collision)
+        {
+            if (IsDead || !contactDamageOn || bodyContactDamage <= 0) return;
+            var target = collision.collider.GetComponentInParent<Health>();
+            if (target == null || !target.CanBeHurtBy(Team.Enemy)) return;
+            target.TakeDamage(new DamageInfo
+            {
+                Amount = bodyContactDamage,
+                SourcePosition = transform.position,
+                Knockback = bodyContactKnockback,
+                Parryable = false,
+                SourceTeam = Team.Enemy,
+                Source = gameObject,
+            });
+        }
+
+        // ---------------------------------------------------------------- damage & death
+
+        private void OnDamaged(DamageInfo info)
+        {
+            flashUntil = Time.time + 0.08f;
+            OnHurt(info);
+            if (info.Knockback <= 0f) return; // e.g. smoke ticks: damage without push/stun
+            float kb = info.Knockback * (1f - hitKnockbackResist);
+            if (kb <= 0.01f) return;         // immovable enemies
+            ApplyKnockback(info, kb);
+        }
+
+        /// <summary>Reaction to any damage (e.g. start chasing). Called before knockback.</summary>
+        protected virtual void OnHurt(DamageInfo info) { }
+
+        /// <summary>Default: horizontal push away from the source plus a small hop. Attacks keep their timers (poise).</summary>
+        protected virtual void ApplyKnockback(DamageInfo info, float kb)
+        {
+            float away = Mathf.Sign(transform.position.x - info.SourcePosition.x);
+            if (away == 0f) away = -facing;
+            rb.linearVelocity = new Vector2(away * kb, Mathf.Max(rb.linearVelocity.y, knockbackLift));
+            StartKnockback();
+        }
+
+        /// <summary>Call when applying knockback so wall-slam detection resets.</summary>
+        protected void StartKnockback()
+        {
+            knockbackUntil = Time.time + knockbackStunTime;
+            slammedThisKnockback = false;
+        }
+
+        private void OnDied(DamageInfo info)
+        {
+            IsDead = true;
+            foreach (var hb in GetComponentsInChildren<EnemyHitbox>()) hb.SetActive(false);
+            OnDeath(info);
+            AttackTokens.Release(this);
+            if (RunManager.Instance) RunManager.Instance.AddShinies(shinyDrop);
+            Killed?.Invoke(this);
+            // TODO: death animation / particles before destroying.
+            Destroy(gameObject, 0.05f);
+        }
+
+        protected virtual void OnDeath(DamageInfo info) { }
+
+        // ---------------------------------------------------------------- visuals
+
+        /// <summary>Body color this frame (telegraphs, stun color). The hit flash is applied on top.</summary>
+        protected virtual Color TintColor(float now) => baseColor;
+
+        /// <summary>Blink between the base color and a telegraph color (readable windups).</summary>
+        protected Color Blink(float now, Color tell) => Mathf.Repeat(now * 16f, 1f) > 0.35f ? tell : baseColor;
+
+        private void UpdateTint(float now)
+        {
+            if (body == null) return;
+            // Crouch before a navigation jump (readable "about to jump").
+            if (navProfile.CanNavigate)
+                body.transform.localScale = IsCrouching
+                    ? new Vector3(bodyBaseScale.x * 1.12f, bodyBaseScale.y * 0.8f, bodyBaseScale.z)
+                    : bodyBaseScale;
+            Color c;
+            float strength;
+            if (now < flashUntil) { c = hitFlashColor; strength = hitFlashStrength; }
+            else if (IsGenericStaggered) { c = staggerTint; strength = tintStrength; }
+            else { c = TintColor(now); strength = c == baseColor ? 0f : tintStrength; }
+
+            // Flash shader: rgb = color to blend toward, alpha = 1 - amount (see SpriteFlash.shader).
+            // Plain sprites (placeholder boxes): just tint.
+            body.color = usesFlashShader ? new Color(c.r, c.g, c.b, 1f - strength) : c;
+        }
+    }
+}

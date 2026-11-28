@@ -1,0 +1,82 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Raccooninja
+{
+    /// <summary>
+    /// An area enemies navigate in (a room, or a sandbox pen). Builds a NavGraph from the solid Ground colliders
+    /// inside its bounds (clipped to them, so enemies never path outside), rebuilt lazily when marked dirty
+    /// (e.g. when a room's doors open/close).
+    /// </summary>
+    public class NavArea : MonoBehaviour
+    {
+        [SerializeField] private Rect bounds = new(0, 0, 24, 16);
+
+        private static readonly List<NavArea> all = new();
+        private NavGraph graph;
+        private bool dirty = true;
+        private readonly List<Collider2D> overlap = new();
+
+        public Rect Bounds
+        {
+            get => bounds;
+            set { bounds = value; dirty = true; }
+        }
+
+        public NavGraph Graph
+        {
+            get
+            {
+                if (dirty || graph == null) Rebuild();
+                return graph;
+            }
+        }
+
+        public void MarkDirty() => dirty = true;
+
+        /// <summary>The area containing a world point (for enemies that aren't children of a room).</summary>
+        public static NavArea Find(Vector2 p)
+        {
+            foreach (var a in all) if (a && a.bounds.Contains(p)) return a;
+            return null;
+        }
+
+        private void OnEnable() => all.Add(this);
+        private void OnDisable() => all.Remove(this);
+
+        private void Rebuild()
+        {
+            dirty = false;
+            var filter = new ContactFilter2D { useTriggers = false, useLayerMask = true, layerMask = LayerMask.GetMask("Ground") };
+            Physics2D.OverlapBox(bounds.center, bounds.size, 0f, filter, overlap);
+            var solids = new List<NavBox>();
+            foreach (var c in overlap)
+            {
+                if (!c || c.isTrigger || !c.enabled) continue;
+                Bounds b = c.bounds;
+                // clip to the area
+                float x0 = Mathf.Max(b.min.x, bounds.xMin), x1 = Mathf.Min(b.max.x, bounds.xMax);
+                float y0 = Mathf.Max(b.min.y, bounds.yMin), y1 = Mathf.Min(b.max.y, bounds.yMax);
+                if (x1 - x0 > 0.01f && y1 - y0 > 0.01f) solids.Add(new NavBox(x0, y0, x1, y1));
+            }
+            graph = NavGraph.Build(solids, bounds.yMax - 1.5f);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            Gizmos.color = new Color(0.4f, 1f, 0.6f, 0.25f);
+            Gizmos.DrawWireCube(bounds.center, bounds.size);
+            if (graph == null) return;
+            Gizmos.color = new Color(0.3f, 1f, 0.4f, 0.9f);
+            foreach (var s in graph.Surfaces)
+                Gizmos.DrawLine(new Vector3(s.xMin, s.y), new Vector3(s.xMax, s.y));
+            foreach (var e in graph.Edges)
+            {
+                var a = new Vector3(e.TakeoffX, graph.Surfaces[e.From].y + 0.2f);
+                var b = new Vector3(e.LandingX, graph.Surfaces[e.To].y + 0.2f);
+                Gizmos.color = e.Kind == NavEdgeKind.Drop ? new Color(0.4f, 0.7f, 1f, 0.6f) : new Color(1f, 0.9f, 0.3f, 0.6f);
+                Gizmos.DrawLine(a, b);
+            }
+        }
+    }
+}

@@ -1,0 +1,398 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace Raccooninja
+{
+    public enum AttackDirection { Side, Up, Down }
+
+    /// <summary>
+    /// Slash (side/up/down + pogo), parry (window → stagger attacker), Ki resource and Focus heal.
+    /// Exposes C# events so animation/VFX/SFX can hook in without touching this script.
+    /// </summary>
+    [RequireComponent(typeof(PlayerController), typeof(Health), typeof(PlayerInputReader))]
+    public class PlayerCombat : MonoBehaviour
+    {
+        [Serializable]
+        public struct HitboxShape
+        {
+            public Vector2 offset; // offset.x is mirrored by facing
+            public Vector2 size;
+        }
+
+        [Header("Attack")]
+        [Tooltip("Base slash damage. Kept at 10 so percentage bonuses round to whole numbers.")]
+        [SerializeField] private int baseDamage = 10;
+        [SerializeField] private float attackCooldown = 0.38f;
+        [SerializeField] private float attackBuffer = 0.15f;
+        [Tooltip("How long the slash hitbox stays live.")]
+        [SerializeField] private float attackActiveTime = 0.08f;
+        [SerializeField] private HitboxShape sideHitbox = new() { offset = new Vector2(1.2f, 0.1f), size = new Vector2(2.2f, 1.3f) };
+        [SerializeField] private HitboxShape upHitbox = new() { offset = new Vector2(0f, 1.4f), size = new Vector2(1.6f, 2.2f) };
+        [SerializeField] private HitboxShape downHitbox = new() { offset = new Vector2(0f, -1.4f), size = new Vector2(1.6f, 2.2f) };
+        [SerializeField] private LayerMask hitMask;
+        [Tooltip("Knockback speed applied to enemies you hit (before their resistance).")]
+        [SerializeField] private float enemyKnockback = 16f;
+        [SerializeField] private float sideRecoil = 7f;
+        [SerializeField] private float pogoVelocity = 12.5f;
+        [SerializeField] private float hitStopOnHit = 0.04f;
+        [SerializeField] private float hitStopOnKill = 0.09f;
+
+        [Header("Upgrade caps")]
+        [Tooltip("Attack speed upgrades can't push the cooldown below this (keeps slashes readable).")]
+        [SerializeField] private float minAttackCooldown = 0.2f;
+        [Tooltip("Parry window upgrades can't push the window above this.")]
+        [SerializeField] private float maxParryWindow = 0.36f;
+
+        [Header("Parry")]
+        [SerializeField] private float parryWindow = 0.20f;
+        [Tooltip("Lockout after a parry that caught nothing. Punishes spamming.")]
+        [SerializeField] private float parryWhiffRecovery = 0.3f;
+        [SerializeField] private float parryBuffer = 0.08f;
+        [SerializeField] private float parryHitStop = 0.12f;
+        [SerializeField] private float parryInvulnerability = 0.3f;
+
+        [Header("Ki & Focus")]
+        [SerializeField] private float maxKi = 99f;
+        [SerializeField] private float kiPerHit = 11f;
+        [SerializeField] private float kiPerParry = 20f;
+        [SerializeField] private float focusCost = 33f;
+        [SerializeField] private float focusDuration = 0.9f;
+        [SerializeField] private int focusHeal = 1;
+
+        [Header("Getting Hit")]
+        [SerializeField] private float hurtKnockback = 10f;
+        [SerializeField] private float hurtControlLock = 0.2f;
+        [SerializeField] private float hurtHitStop = 0.1f;
+
+        // Hooks for animation / VFX / SFX
+        public event Action<AttackDirection> AttackStarted;
+        public event Action<Health> HitLanded;
+        /// <summary>A down-slash bounced you. Position = player position at the bounce.</summary>
+        public event Action<Vector2> Pogoed;
+
+        /// <summary>
+        /// Extra multiplier on slash damage per target (upgrade effects like Momentum / Exploit Weakness).
+        /// Set by PlayerEffects. Different sources multiply together.
+        /// </summary>
+        public Func<Health, AttackDirection, float> OutgoingDamageModifier;
+
+        /// <summary>Base slash damage after stat upgrades (before per-target modifiers). Effects scale off this.</summary>
+        public float SlashDamage => baseDamage * (stats ? stats.Multiplier(StatType.Damage) : 1f);
+        public event Action ParryStarted;
+        public event Action<DamageInfo> ParrySucceeded;
+        public event Action FocusStarted;
+        public event Action FocusCompleted;
+        public event Action FocusCancelled;
+
+        public float Ki { get; private set; }
+        public float MaxKi => maxKi;
+        public bool IsAttacking => Time.time < attackActiveUntil;
+        public bool IsParrying => Time.time < parryActiveUntil;
+        public bool IsFocusing { get; private set; }
+        public float FocusProgress => IsFocusing ? focusTimer / focusDuration : 0f;
+        public AttackDirection CurrentAttack { get; private set; }
+
+        // ---- Read-only timing/shape info for visuals (always matches the real hit logic) ----
+        /// <summary>World-space center of the current/last slash hitbox.</summary>
+        public Vector2 CurrentHitboxCenter => HitboxCenter(CurrentShape(), attackFacing);
+        public Vector2 CurrentHitboxSize => CurrentShape().size;
+        public int AttackFacing => attackFacing;
+        /// <summary>1 at swing start → 0 when the hitbox turns off.</summary>
+        public float AttackActiveRemaining01 => Remaining01(attackActiveUntil, attackActiveTime);
+        /// <summary>True after the hitbox is off but before you can swing again.</summary>
+        public bool IsAttackRecovering => !IsAttacking && Time.time < nextAttackTime && attackStartTime > 0f;
+        /// <summary>1 when the hitbox turns off → 0 when the next swing is allowed.</summary>
+        public float AttackRecoveryRemaining01 => Remaining01(nextAttackTime, nextAttackTime - attackActiveUntil);
+        /// <summary>1 at parry press → 0 when the window closes.</summary>
+        public float ParryWindowRemaining01 => Remaining01(parryActiveUntil, currentParryWindow);
+        /// <summary>True during the lockout after a parry that caught nothing.</summary>
+        public bool IsParryRecovering => !IsParrying && Time.time < parryLockedUntil;
+        public float ParryRecoveryRemaining01 => Remaining01(parryLockedUntil, parryWhiffRecovery);
+
+        private static float Remaining01(float endTime, float duration) =>
+            duration <= 0f ? 0f : Mathf.Clamp01((endTime - Time.time) / duration);
+
+        private PlayerController controller;
+        private PlayerInputReader input;
+        private Health health;
+        private PlayerStats stats;
+
+        private float nextAttackTime;
+        private float attackStartTime;
+        private float currentParryWindow;
+        private float attackActiveUntil;
+        private int attackFacing;
+        private bool pogoUsedThisSwing;
+        private bool recoilUsedThisSwing;
+        private readonly HashSet<Health> hitThisSwing = new();
+        private readonly List<Collider2D> overlapResults = new();
+        private ContactFilter2D hitFilter;
+
+        private float parryActiveUntil;
+        private float parryLockedUntil;
+        private bool parryPending; // true while a window is open and hasn't caught anything yet
+
+        private float focusTimer;
+
+        private void Awake()
+        {
+            controller = GetComponent<PlayerController>();
+            input = GetComponent<PlayerInputReader>();
+            health = GetComponent<Health>();
+            stats = GetComponent<PlayerStats>();
+
+            if (hitMask.value == 0) hitMask = LayerMask.GetMask("Enemy", "EnemyAttack");
+            hitFilter = new ContactFilter2D { useTriggers = true, useLayerMask = true, layerMask = hitMask };
+        }
+
+        private void OnEnable()
+        {
+            health.DamageInterceptor = TryParry;
+            health.Damaged += OnDamaged;
+        }
+
+        private void OnDisable()
+        {
+            if (health.DamageInterceptor == TryParry) health.DamageInterceptor = null;
+            health.Damaged -= OnDamaged;
+        }
+
+        private void Update()
+        {
+            if (health.IsDead || Time.timeScale == 0f) return;
+
+            UpdateParryWindow();
+            UpdateFocus();
+
+            if (!IsFocusing && !IsParrying && Time.time >= parryLockedUntil
+                && Time.time >= nextAttackTime && input.ConsumeAttack(attackBuffer))
+            {
+                StartAttack();
+            }
+
+            if (!IsFocusing && !IsAttacking && Time.time >= parryLockedUntil && input.ConsumeParry(parryBuffer))
+            {
+                StartParry();
+            }
+
+            if (IsAttacking) DoHitCheck();
+            else controller.FacingLocked = false;
+        }
+
+        // ---------------- Attack ----------------
+
+        private void StartAttack()
+        {
+            float y = input.Move.y;
+            CurrentAttack = y > 0f ? AttackDirection.Up
+                          : (y < 0f && !controller.IsGrounded) ? AttackDirection.Down
+                          : AttackDirection.Side;
+
+            float speed = stats ? stats.Multiplier(StatType.AttackSpeed) : 1f;
+            nextAttackTime = Time.time + Mathf.Max(minAttackCooldown, attackCooldown / Mathf.Max(0.1f, speed));
+            attackStartTime = Time.time;
+            attackActiveUntil = Time.time + attackActiveTime;
+            attackFacing = controller.Facing;
+            controller.FacingLocked = true;
+            hitThisSwing.Clear();
+            pogoUsedThisSwing = false;
+            recoilUsedThisSwing = false;
+            AttackStarted?.Invoke(CurrentAttack);
+            DoHitCheck(); // hit on the first frame
+        }
+
+        private HitboxShape CurrentShape() => CurrentAttack switch
+        {
+            AttackDirection.Up => upHitbox,
+            AttackDirection.Down => downHitbox,
+            _ => sideHitbox,
+        };
+
+        private Vector2 HitboxCenter(HitboxShape shape, int facing) =>
+            (Vector2)transform.position + new Vector2(shape.offset.x * facing, shape.offset.y);
+
+        private void DoHitCheck()
+        {
+            HitboxShape shape = CurrentShape();
+            Vector2 center = HitboxCenter(shape, attackFacing);
+            int count = Physics2D.OverlapBox(center, shape.size, 0f, hitFilter, overlapResults);
+
+            bool landed = false;
+            bool pogo = false;
+            bool killed = false;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider2D c = overlapResults[i];
+                var target = c.GetComponentInParent<Health>();
+
+                if (CurrentAttack == AttackDirection.Down)
+                {
+                    var pogoable = c.GetComponentInParent<Pogoable>();
+                    if (target != null || pogoable != null) pogo = true;
+                    if (pogoable != null && !pogoUsedThisSwing) pogoable.NotifyPogoed();
+                }
+
+                if (target == null || target == health || !target.CanBeHurtBy(Team.Player) || !hitThisSwing.Add(target))
+                    continue;
+
+                float raw = SlashDamage * (OutgoingDamageModifier?.Invoke(target, CurrentAttack) ?? 1f);
+                // Round half up (12.5 → 13). Mathf.RoundToInt would round half to even (12.5 → 12).
+                int damage = Mathf.Max(1, Mathf.FloorToInt(raw + 0.5f));
+                bool applied = target.TakeDamage(new DamageInfo
+                {
+                    Amount = damage,
+                    SourcePosition = transform.position,
+                    Knockback = enemyKnockback * (stats ? stats.Multiplier(StatType.Knockback) : 1f),
+                    Parryable = false,
+                    SourceTeam = Team.Player,
+                    Source = gameObject,
+                });
+                if (!applied) continue;
+
+                landed = true;
+                killed |= target.IsDead;
+                AddKi(kiPerHit);
+                HitLanded?.Invoke(target);
+            }
+
+            if (landed)
+            {
+                HitStop.Do(killed ? hitStopOnKill : hitStopOnHit);
+                CameraShake.Add(killed ? 0.35f : 0.15f);
+                if (CurrentAttack == AttackDirection.Side && !recoilUsedThisSwing)
+                {
+                    recoilUsedThisSwing = true;
+                    controller.Recoil(-attackFacing * sideRecoil);
+                }
+            }
+
+            if (pogo && !pogoUsedThisSwing)
+            {
+                pogoUsedThisSwing = true;
+                controller.Pogo(pogoVelocity);
+                Pogoed?.Invoke(transform.position);
+            }
+        }
+
+        // ---------------- Parry ----------------
+
+        private void StartParry()
+        {
+            float window = Mathf.Min(maxParryWindow, parryWindow + (stats ? stats.Get(StatType.ParryWindow) : 0f));
+            currentParryWindow = window;
+            parryActiveUntil = Time.time + window;
+            parryLockedUntil = parryActiveUntil + parryWhiffRecovery;
+            parryPending = true;
+            controller.Rooted = true;
+            ParryStarted?.Invoke();
+        }
+
+        private void UpdateParryWindow()
+        {
+            if (parryPending && !IsParrying)
+            {
+                // Window closed without catching anything: whiff recovery is already baked into parryLockedUntil.
+                parryPending = false;
+                controller.Rooted = IsFocusing;
+            }
+        }
+
+        /// <summary>Health.DamageInterceptor. Returns true if the hit was parried.</summary>
+        private bool TryParry(DamageInfo info)
+        {
+            if (!IsParrying || !info.Parryable) return false;
+
+            parryPending = false;
+            parryActiveUntil = 0f;
+            parryLockedUntil = 0f;  // successful parry recovers instantly → chain parries
+            controller.Rooted = false;
+
+            info.ParryTarget?.OnParried(gameObject);
+            AddKi(kiPerParry);
+            health.GrantInvulnerability(parryInvulnerability);
+            HitStop.Do(parryHitStop);
+            CameraShake.Add(0.3f);
+            ParrySucceeded?.Invoke(info);
+            return true;
+        }
+
+        // ---------------- Ki / Focus ----------------
+
+        public void AddKi(float amount)
+        {
+            float mult = stats ? stats.Multiplier(StatType.KiGain) : 1f;
+            Ki = Mathf.Min(maxKi, Ki + amount * mult);
+        }
+
+        private void UpdateFocus()
+        {
+            bool canFocus = input.FocusHeld && controller.IsGrounded && !IsAttacking && !IsParrying
+                            && Ki >= focusCost && health.Current < health.Max;
+
+            if (!IsFocusing)
+            {
+                if (canFocus)
+                {
+                    IsFocusing = true;
+                    focusTimer = 0f;
+                    controller.Rooted = true;
+                    FocusStarted?.Invoke();
+                }
+                return;
+            }
+
+            if (!canFocus)
+            {
+                CancelFocus();
+                return;
+            }
+
+            focusTimer += Time.deltaTime;
+            if (focusTimer >= focusDuration)
+            {
+                Ki -= focusCost;
+                health.Heal(focusHeal);
+                focusTimer = 0f; // keep holding to chain heals
+                FocusCompleted?.Invoke();
+            }
+        }
+
+        private void CancelFocus()
+        {
+            if (!IsFocusing) return;
+            IsFocusing = false;
+            focusTimer = 0f;
+            controller.Rooted = IsParrying;
+            FocusCancelled?.Invoke();
+        }
+
+        // ---------------- Getting hit ----------------
+
+        private void OnDamaged(DamageInfo info)
+        {
+            CancelFocus();
+            attackActiveUntil = 0f;
+            parryPending = false;
+            parryActiveUntil = 0f;
+            controller.Rooted = false;
+            controller.FacingLocked = false;
+
+            float dir = Mathf.Sign(transform.position.x - info.SourcePosition.x);
+            if (dir == 0f) dir = -controller.Facing;
+            float kb = info.Knockback > 0f ? info.Knockback : hurtKnockback;
+            controller.Knockback(new Vector2(dir * kb, kb * 0.6f), hurtControlLock);
+            HitStop.Do(hurtHitStop);
+            CameraShake.Add(0.45f);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            int facing = Application.isPlaying && controller ? controller.Facing : 1;
+            Gizmos.color = new Color(1f, 0.6f, 0f, 0.8f);
+            foreach (var s in new[] { sideHitbox, upHitbox, downHitbox })
+                Gizmos.DrawWireCube(HitboxCenter(s, facing), s.size);
+        }
+    }
+}
