@@ -17,6 +17,10 @@ namespace Raccooninja
         Knockback,          // multiplier bonus on how far your hits push enemies
         DashDistance,       // multiplier bonus on dash length (extra Shadow Dash copies)
         AirJumpHeight,      // multiplier bonus on air-jump height (extra Cloud Step copies)
+        // (append new stats at the end: item assets store these as numbers)
+        EffectDamage,       // multiplier bonus on all effect damage (Whetstone)
+        HurtInvulnerability,// additive seconds of extra invulnerability after taking damage (Thick Fur)
+        PogoHeight,         // multiplier bonus on pogo bounce height (Acorn Cap)
     }
 
     /// <summary>
@@ -100,6 +104,7 @@ namespace Raccooninja
         private void NotifyChanged()
         {
             ApplyMaxHealth();
+            if (health) health.BonusInvulnerability = Get(StatType.HurtInvulnerability);
             Changed?.Invoke();
         }
 

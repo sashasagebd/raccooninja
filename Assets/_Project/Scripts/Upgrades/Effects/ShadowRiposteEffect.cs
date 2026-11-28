@@ -26,6 +26,8 @@ namespace Raccooninja
             FxSprite.Ring(ctx.Position, 1.4f, color, 0.3f);
         }
 
+        public override string Describe(int stacks) => $"Next dash +{Stacking.Value(bonusFirst, bonusPerExtra, stacks):P0} longer";
+
         public override string Status(EffectContext ctx, int stacks) =>
             $"Shadow Riposte: parry → dash ready, next dash +{Stacking.Value(bonusFirst, bonusPerExtra, stacks):P0}";
     }

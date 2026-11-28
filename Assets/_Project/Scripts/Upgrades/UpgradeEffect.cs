@@ -6,6 +6,19 @@ namespace Raccooninja
     public enum DamageKind { SlashSide, SlashUp, SlashDown, Effect }
 
     /// <summary>
+    /// A hit that can trigger on-hit items. Slashes have Coefficient 1. Effect damage only triggers them with
+    /// Ripple Charm (its coefficient), and only at Depth 0, so chains can't loop forever.
+    /// </summary>
+    public struct ProcHit
+    {
+        public Health Target;
+        /// <summary>Multiplies every chance rolled for this hit (1 = full chance).</summary>
+        public float Coefficient;
+        /// <summary>0 = a slash, or effect damage that came from one. Damage from a Depth 1 hit can't ripple again.</summary>
+        public int Depth;
+    }
+
+    /// <summary>
     /// Base class for item behaviors (Smoke Trail, Shockwave, …). An effect is a ScriptableObject
     /// holding tuning values; per-player runtime state lives in <see cref="EffectContext.State{T}"/>.
     /// Every hook receives the current stack count, so one formula covers all copies:
@@ -33,6 +46,27 @@ namespace Raccooninja
 
         /// <summary>A slash hit (not effect damage) landed.</summary>
         public virtual void OnHitLanded(EffectContext ctx, int stacks, Health target) { }
+
+        /// <summary>
+        /// An on-hit trigger point for chance-based items (Static Whiskers, Ember Claws): every slash hit, plus
+        /// effect hits when Ripple Charm is owned. Roll with <see cref="EffectContext.Roll"/>(chance, hit.Coefficient)
+        /// and pass hit.Depth to any damage you deal.
+        /// </summary>
+        public virtual void OnProcHit(EffectContext ctx, int stacks, ProcHit hit) { }
+
+        /// <summary>The player took damage (after it was applied).</summary>
+        public virtual void OnPlayerDamaged(EffectContext ctx, int stacks, DamageInfo info) { }
+
+        /// <summary>
+        /// Ringtail Talisman: true for the item that adds stacks to every OTHER effect item.
+        /// </summary>
+        public virtual bool BoostsOtherEffects => false;
+
+        /// <summary>
+        /// The item's numbers at this stack count, for the pick card ("50% slash, radius 2.0").
+        /// Keep it short. Null = the card shows only the description.
+        /// </summary>
+        public virtual string Describe(int stacks) => null;
         public virtual void OnKill(EffectContext ctx, int stacks, Health target) { }
 
         /// <summary>Multiplier on damage the player deals to this target. Different effects multiply together.</summary>

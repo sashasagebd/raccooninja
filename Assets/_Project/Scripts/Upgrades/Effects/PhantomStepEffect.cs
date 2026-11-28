@@ -105,6 +105,8 @@ namespace Raccooninja
             st.ignored.Clear();
         }
 
+        public override string Describe(int stacks) => $"{Stacking.Value(damageFirst, damagePerExtra, stacks):P0} slash per enemy passed";
+
         public override string Status(EffectContext ctx, int stacks) =>
             $"Phantom Step: dash-through hit {Stacking.Value(damageFirst, damagePerExtra, stacks):P0}";
     }

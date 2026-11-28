@@ -45,6 +45,8 @@ namespace Raccooninja
             }
         }
 
+        public override string Describe(int stacks) => $"{Stacking.Value(durationFirst, durationPerExtra, stacks):0.0} s stagger on wall impact";
+
         public override string Status(EffectContext ctx, int stacks) =>
             $"Wall Slam: stagger {Stacking.Value(durationFirst, durationPerExtra, stacks):0.0}s on wall impact";
     }

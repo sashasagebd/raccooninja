@@ -28,6 +28,8 @@ namespace Raccooninja
 
         /// <summary>Scales incoming damage, e.g. 2 while an enemy is staggered by a parry.</summary>
         public float IncomingDamageMultiplier { get; set; } = 1f;
+        /// <summary>Extra seconds of invulnerability after a hit (Thick Fur).</summary>
+        public float BonusInvulnerability { get; set; }
 
         /// <summary>Return true to swallow the hit (e.g., parry). Called before invulnerability checks.</summary>
         public Func<DamageInfo, bool> DamageInterceptor;
@@ -63,7 +65,7 @@ namespace Raccooninja
 
             info.Amount = Mathf.Max(1, Mathf.FloorToInt(info.Amount * IncomingDamageMultiplier + 0.5f));
             if (!InfiniteHealth) Current = Mathf.Max(0, Current - info.Amount);
-            invulnerableUntil = Time.time + invulnerabilityTime;
+            invulnerableUntil = Time.time + invulnerabilityTime + BonusInvulnerability;
             Damaged?.Invoke(info);
             HealthChanged?.Invoke();
             if (Current == 0) Died?.Invoke(info);

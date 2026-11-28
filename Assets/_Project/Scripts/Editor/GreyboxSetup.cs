@@ -468,61 +468,94 @@ namespace Raccooninja.EditorTools
             var exploit = CreateOrLoad<ExploitWeaknessEffect>($"{EffectDir}/Effect_ExploitWeakness.asset");
             var wallSlam = CreateOrLoad<WallSlamEffect>($"{EffectDir}/Effect_WallSlam.asset");
             var shadowRiposte = CreateOrLoad<ShadowRiposteEffect>($"{EffectDir}/Effect_ShadowRiposte.asset");
+            var whiskers = CreateOrLoad<StaticWhiskersEffect>($"{EffectDir}/Effect_StaticWhiskers.asset");
+            var ember = CreateOrLoad<EmberClawsEffect>($"{EffectDir}/Effect_EmberClaws.asset");
+            var scavenger = CreateOrLoad<ScavengerEffect>($"{EffectDir}/Effect_Scavenger.asset");
+            var thorns = CreateOrLoad<ThornMantleEffect>($"{EffectDir}/Effect_ThornMantle.asset");
+            var lucky = CreateOrLoad<LuckyBottleCapEffect>($"{EffectDir}/Effect_LuckyBottleCap.asset");
+            var ringtail = CreateOrLoad<RingtailTalismanEffect>($"{EffectDir}/Effect_RingtailTalisman.asset");
+            var ripple = CreateOrLoad<RippleCharmEffect>($"{EffectDir}/Effect_RippleCharm.asset");
 
+            const Rarity C = Rarity.Common, U = Rarity.Uncommon, L = Rarity.Legendary;
             var none = new StatModifier[0];
-            var defs = new (string file, string name, string desc, Color color, BuildTag tags,
+            var defs = new (string file, string name, string desc, Color color, BuildTag tags, Rarity rarity,
                             StatModifier[] first, StatModifier[] extra, UpgradeEffect effect)[]
             {
                 // ---- General stat items
                 ("SharpClaws", "Sharp Claws", "+25% slash damage (+25% per stack)",
-                    new Color(1f, 0.5f, 0.4f), BuildTag.None, new[] { Mod(StatType.Damage, 0.25f) }, none, null),
+                    new Color(1f, 0.5f, 0.4f), BuildTag.None, C, new[] { Mod(StatType.Damage, 0.25f) }, none, null),
                 ("QuickPaws", "Quick Paws", "+20% attack speed (+20% per stack)",
-                    new Color(1f, 0.8f, 0.3f), BuildTag.None, new[] { Mod(StatType.AttackSpeed, 0.2f) }, none, null),
+                    new Color(1f, 0.8f, 0.3f), BuildTag.None, C, new[] { Mod(StatType.AttackSpeed, 0.2f) }, none, null),
                 ("HeavyPaws", "Heavy Paws", "+50% knockback (+25% per stack)",
-                    new Color(0.9f, 0.6f, 0.3f), BuildTag.None, new[] { Mod(StatType.Knockback, 0.5f) },
+                    new Color(0.9f, 0.6f, 0.3f), BuildTag.None, C, new[] { Mod(StatType.Knockback, 0.5f) },
                     new[] { Mod(StatType.Knockback, 0.25f) }, null),
                 ("TrashLidArmor", "Trash-Lid Armor", "+1 max mask (+1 per stack)",
-                    new Color(0.8f, 0.8f, 0.9f), BuildTag.None, new[] { Mod(StatType.MaxHealth, 1f) }, none, null),
+                    new Color(0.8f, 0.8f, 0.9f), BuildTag.None, C, new[] { Mod(StatType.MaxHealth, 1f) }, none, null),
+                ("Whetstone", "Whetstone", "+15% damage for all item effects (+15% per stack)",
+                    new Color(0.7f, 0.75f, 0.85f), BuildTag.None, C, new[] { Mod(StatType.EffectDamage, 0.15f) }, none, null),
+                ("ThickFur", "Thick Fur", "+0.3 s invulnerability after being hit (+0.3 s per stack)",
+                    new Color(0.65f, 0.55f, 0.45f), BuildTag.None, C, new[] { Mod(StatType.HurtInvulnerability, 0.3f) }, none, null),
 
                 // ---- Shadow (dash)
                 ("ShadowDash", "Shadow Dash", "Dash grants invulnerability. Extra stacks: +20% dash distance",
-                    new Color(0.5f, 0.4f, 0.8f), BuildTag.Shadow, new[] { Mod(StatType.DashInvulnerable, 1f) },
+                    new Color(0.5f, 0.4f, 0.8f), BuildTag.Shadow, U, new[] { Mod(StatType.DashInvulnerable, 1f) },
                     new[] { Mod(StatType.DashDistance, 0.2f) }, null),
                 ("FleetFeet", "Fleet Feet", "+12% move speed (+12% per stack, max +50%)",
-                    new Color(0.5f, 1f, 0.6f), BuildTag.Shadow, new[] { Mod(StatType.MoveSpeed, 0.12f) }, none, null),
+                    new Color(0.5f, 1f, 0.6f), BuildTag.Shadow, C, new[] { Mod(StatType.MoveSpeed, 0.12f) }, none, null),
                 ("SmokeTrail", "Smoke Trail", "Dashing leaves smoke: 30% damage per tick (+15% per stack)",
-                    new Color(0.75f, 0.75f, 0.8f), BuildTag.Shadow, none, none, smoke),
+                    new Color(0.75f, 0.75f, 0.8f), BuildTag.Shadow, U, none, none, smoke),
                 ("PhantomStep", "Phantom Step", "Dash through enemies, hitting each for 100% (+50% per stack)",
-                    new Color(0.6f, 0.5f, 1f), BuildTag.Shadow, none, none, phantom),
+                    new Color(0.6f, 0.5f, 1f), BuildTag.Shadow, U, none, none, phantom),
 
                 // ---- Pogo master (aerial)
                 ("CloudStep", "Cloud Step", "Double jump. Extra stacks: +15% air-jump height",
-                    new Color(0.6f, 0.9f, 1f), BuildTag.Pogo, new[] { Mod(StatType.ExtraAirJumps, 1f) },
+                    new Color(0.6f, 0.9f, 1f), BuildTag.Pogo, U, new[] { Mod(StatType.ExtraAirJumps, 1f) },
                     new[] { Mod(StatType.AirJumpHeight, 0.15f) }, null),
                 ("Shockwave", "Shockwave", "Pogo bounces burst for 50% in radius 2 (+25%, +0.5 radius per stack)",
-                    new Color(0.55f, 0.9f, 1f), BuildTag.Pogo, none, none, shockwave),
+                    new Color(0.55f, 0.9f, 1f), BuildTag.Pogo, U, none, none, shockwave),
                 ("Momentum", "Momentum", "Each pogo in a chain: down-slash +5% (+3% per stack). Resets on landing",
-                    new Color(0.4f, 0.75f, 1f), BuildTag.Pogo, none, none, momentum),
+                    new Color(0.4f, 0.75f, 1f), BuildTag.Pogo, U, none, none, momentum),
+                ("AcornCap", "Acorn Cap", "Pogo bounces 12% higher (+12% per stack)",
+                    new Color(0.75f, 0.55f, 0.3f), BuildTag.Pogo, C, new[] { Mod(StatType.PogoHeight, 0.12f) }, none, null),
 
                 // ---- Riposte (parry)
                 ("KeenEyes", "Keen Eyes", "+0.06 s parry window (+0.03 s per stack, max 0.36 s)",
-                    new Color(1f, 1f, 0.7f), BuildTag.Riposte, new[] { Mod(StatType.ParryWindow, 0.06f) },
+                    new Color(1f, 1f, 0.7f), BuildTag.Riposte, C, new[] { Mod(StatType.ParryWindow, 0.06f) },
                     new[] { Mod(StatType.ParryWindow, 0.03f) }, null),
                 ("InnerKi", "Inner Ki", "+50% Ki gain (+50% per stack)",
-                    new Color(0.5f, 0.8f, 1f), BuildTag.Riposte, new[] { Mod(StatType.KiGain, 0.5f) }, none, null),
+                    new Color(0.5f, 0.8f, 1f), BuildTag.Riposte, C, new[] { Mod(StatType.KiGain, 0.5f) }, none, null),
                 ("CounterSlash", "Counter-Slash", "Parrying strikes the attacker for 100% (+50% per stack)",
-                    new Color(1f, 0.95f, 0.6f), BuildTag.Riposte, none, none, counter),
+                    new Color(1f, 0.95f, 0.6f), BuildTag.Riposte, U, none, none, counter),
                 ("ExploitWeakness", "Exploit Weakness", "Staggered enemies take +25% damage (+15% per stack)",
-                    new Color(1f, 0.7f, 0.5f), BuildTag.Riposte, none, none, exploit),
+                    new Color(1f, 0.7f, 0.5f), BuildTag.Riposte, U, none, none, exploit),
+                ("Scavenger", "Scavenger", "Kills have a 30% chance to drop a Ki orb, +15 Ki (+10% chance per stack)",
+                    new Color(0.45f, 0.85f, 1f), BuildTag.Riposte, U, none, none, scavenger),
+                ("ThornMantle", "Thorn Mantle", "When hit: thorns burst for 150% and stagger nearby enemies 0.4 s (+50%, +0.2 s per stack)",
+                    new Color(0.55f, 0.85f, 0.35f), BuildTag.Riposte, U, none, none, thorns),
 
                 // ---- Bridges (connect builds)
                 ("WallSlam", "Wall Slam", "Enemies knocked into walls are staggered 0.6 s (+0.2 s per stack)",
-                    new Color(0.7f, 0.8f, 1f), BuildTag.Riposte, none, none, wallSlam),
+                    new Color(0.7f, 0.8f, 1f), BuildTag.Riposte, U, none, none, wallSlam),
                 ("ShadowRiposte", "Shadow Riposte", "Parrying refreshes your dash; next dash within 1 s is 50% longer (+25% per stack)",
-                    new Color(0.6f, 0.45f, 1f), BuildTag.Shadow | BuildTag.Riposte, none, none, shadowRiposte),
+                    new Color(0.6f, 0.45f, 1f), BuildTag.Shadow | BuildTag.Riposte, U, none, none, shadowRiposte),
+
+                // ---- Chance-based (procs)
+                ("StaticWhiskers", "Static Whiskers", "20% chance on hit: lightning chains to 2 nearby enemies for 40% (+1 enemy per stack)",
+                    new Color(0.65f, 0.9f, 1f), BuildTag.None, U, none, none, whiskers),
+                ("EmberClaws", "Ember Claws", "15% chance on hit to ignite: 4 burn ticks of 15% over 2 s (+2 ticks per stack)",
+                    new Color(1f, 0.55f, 0.2f), BuildTag.None, U, none, none, ember),
+
+                // ---- Legendary (build-wide multipliers)
+                ("LuckyBottleCap", "Lucky Bottle Cap", "Every chance-based item rolls one extra time and keeps the best (+1 roll per stack)",
+                    new Color(1f, 0.85f, 0.25f), BuildTag.None, L, none, none, lucky),
+                ("RingtailTalisman", "Ringtail Talisman", "+1 stack to every other effect item you own (+1 per stack)",
+                    new Color(0.85f, 0.85f, 0.95f), BuildTag.None, L, none, none, ringtail),
+                ("RippleCharm", "Ripple Charm", "Item effect damage can trigger on-hit items at 50% chance (+25% per stack, max 100%)",
+                    new Color(0.4f, 0.7f, 1f), BuildTag.None, L, none, none, ripple),
             };
 
             var list = new List<Upgrade>();
+            var byFile = new Dictionary<string, Upgrade>();
             foreach (var d in defs)
             {
                 var u = CreateOrLoad<Upgrade>($"{UpgradeDir}/Upgrade_{d.file}.asset");
@@ -530,12 +563,40 @@ namespace Raccooninja.EditorTools
                 u.description = d.desc;
                 u.color = d.color;
                 u.tags = d.tags;
+                u.rarity = d.rarity;
                 u.modifiers = new List<StatModifier>(d.first);
                 u.extraCopyModifiers = new List<StatModifier>(d.extra);
                 u.effect = d.effect;
-                EditorUtility.SetDirty(u);
                 list.Add(u);
+                byFile[d.file] = u;
             }
+
+            // "Works with" hints on the pick cards (the design doc's combination tables). Listed one way is enough:
+            // the card checks both directions.
+            var synergies = new (string item, string[] with)[]
+            {
+                ("ShadowDash", new[] { "SmokeTrail", "PhantomStep", "ShadowRiposte" }),
+                ("SmokeTrail", new[] { "ShadowRiposte", "Whetstone", "RippleCharm", "ExploitWeakness" }),
+                ("PhantomStep", new[] { "ShadowRiposte", "Whetstone" }),
+                ("ShadowRiposte", new[] { "KeenEyes", "CounterSlash" }),
+                ("Shockwave", new[] { "Momentum", "CloudStep", "AcornCap", "QuickPaws", "Whetstone", "ExploitWeakness", "RippleCharm" }),
+                ("Momentum", new[] { "CloudStep", "AcornCap", "QuickPaws" }),
+                ("CloudStep", new[] { "AcornCap" }),
+                ("CounterSlash", new[] { "ExploitWeakness", "KeenEyes", "Whetstone" }),
+                ("ExploitWeakness", new[] { "WallSlam", "EmberClaws", "ThornMantle", "StaticWhiskers" }),
+                ("WallSlam", new[] { "HeavyPaws", "CounterSlash" }),
+                ("Scavenger", new[] { "InnerKi", "LuckyBottleCap" }),
+                ("ThornMantle", new[] { "ThickFur", "CounterSlash", "Whetstone" }),
+                ("StaticWhiskers", new[] { "LuckyBottleCap", "RippleCharm", "Whetstone" }),
+                ("EmberClaws", new[] { "LuckyBottleCap", "RippleCharm", "Whetstone" }),
+                ("RingtailTalisman", new[] { "SmokeTrail", "Shockwave", "StaticWhiskers", "EmberClaws", "WallSlam", "CounterSlash" }),
+            };
+            foreach (var u in list) u.synergies = new List<Upgrade>();
+            foreach (var (item, with) in synergies)
+                foreach (var w in with)
+                    if (byFile.TryGetValue(item, out var a) && byFile.TryGetValue(w, out var b) && !a.synergies.Contains(b))
+                        a.synergies.Add(b);
+            foreach (var u in list) EditorUtility.SetDirty(u);
             return list;
         }
 

@@ -21,6 +21,9 @@ namespace Raccooninja
         Riposte = 1 << 2,  // parry
     }
 
+    /// <summary>Loot tier (see "Rarity philosophy" in the design doc). Multiplicative items are never Common.</summary>
+    public enum Rarity { Common, Uncommon, Legendary }
+
     /// <summary>
     /// An item. Risk of Rain-style stacking: the FIRST copy grants <see cref="modifiers"/>; each EXTRA
     /// copy grants <see cref="extraCopyModifiers"/> (or the same modifiers again if that list is empty).
@@ -35,6 +38,9 @@ namespace Raccooninja
         public Sprite icon;
         public Color color = Color.white;
         public BuildTag tags;
+        public Rarity rarity;
+        [Tooltip("Items this one combines well with. The pick card says \"works with\" for the ones you own.")]
+        public List<Upgrade> synergies = new();
 
         [Tooltip("Stat changes from the FIRST copy.")]
         public List<StatModifier> modifiers = new();

@@ -32,6 +32,8 @@ namespace Raccooninja
             return 1f + Stacking.Value(perPogoFirst, perPogoPerExtra, stacks) * ctx.State<RuntimeState>(this).chain;
         }
 
+        public override string Describe(int stacks) => $"+{Stacking.Value(perPogoFirst, perPogoPerExtra, stacks):P0} down-slash per chained pogo";
+
         public override string Status(EffectContext ctx, int stacks)
         {
             int chain = ctx.State<RuntimeState>(this).chain;

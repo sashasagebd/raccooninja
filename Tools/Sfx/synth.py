@@ -104,6 +104,17 @@ S['projectile_pop'] = (mix(highpass(voice('noise', 0.06, 6000, 3000, 0.6), 2000)
 S['bonk'] = (mix(voice('square', 0.2, 140, 60, 0.5, decay=1.5), lowpass(voice('noise', 0.15, 900, 200, 0.8), 1200)), 0.8)
 S['charge'] = (lowpass(voice('noise', 0.5, 300, 500, 0.8, attack=0.05, decay=0.7), 700), 0.55)
 S['enemy_death'] = (mix(voice('square', 0.25, 600, 90, 0.35, duty=0.5, decay=1.3), lowpass(voice('noise', 0.25, 2500, 300, 0.7, decay=1.6), 2500)), 0.7)
+# ---------------- item effects
+S['zap'] = (mix(highpass(voice('noise', 0.14, 12000, 6000, 0.7, decay=1.5), 2500), voice('saw', 0.12, 1800, 900, 0.25, vib=0.15, vibf=60)), 0.6)
+S['ignite'] = (mix(lowpass(voice('noise', 0.22, 2500, 900, 0.8, attack=0.02, decay=1.2), 3000), voice('tri', 0.15, 300, 500, 0.2)), 0.5)
+S['ki_orb'] = (seq(voice('sine', 0.05, 1200, 1400, 0.4), voice('sine', 0.12, 1800, 2100, 0.4, decay=1.4)), 0.5)
+S['thorns'] = (mix(highpass(voice('noise', 0.18, 7000, 2000, 0.8, decay=1.8), 1200), voice('square', 0.15, 220, 110, 0.3, duty=0.25)), 0.7)
+# ---------------- cards / totems
+S['card_flip'] = (highpass(voice('noise', 0.07, 9000, 4000, 0.7, attack=0.005, decay=2.2), 2500), 0.55)
+S['card_pick'] = (seq(voice('square', 0.05, 660, None, 0.3, duty=0.25), voice('square', 0.05, 880, None, 0.3, duty=0.25),
+                      voice('square', 0.2, 1320, None, 0.32, duty=0.25, decay=1.2)), 0.6)
+S['totem_open'] = (mix(voice('tri', 0.5, 220, 440, 0.35, attack=0.05, decay=0.9), voice('sine', 0.5, 660, 990, 0.2, attack=0.1, decay=0.8, vib=0.01, vibf=6)), 0.6)
+S['totem_rise'] = (mix(lowpass(voice('noise', 0.5, 300, 600, 0.9, attack=0.05, decay=0.8), 800), voice('square', 0.45, 70, 110, 0.25, decay=0.9)), 0.75)
 # ---------------- UI
 S['ui_open'] = (seq(voice('tri', 0.05, 660, None, 0.4), voice('tri', 0.1, 990, None, 0.4)), 0.5)
 S['ui_close'] = (seq(voice('tri', 0.05, 990, None, 0.4), voice('tri', 0.1, 660, None, 0.4)), 0.5)

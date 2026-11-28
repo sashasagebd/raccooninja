@@ -271,7 +271,8 @@ namespace Raccooninja
             if (pogo && !pogoUsedThisSwing)
             {
                 pogoUsedThisSwing = true;
-                controller.Pogo(pogoVelocity);
+                // Bounce height grows with velocity², so scale the velocity by √(height bonus).
+                controller.Pogo(pogoVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f));
                 Pogoed?.Invoke(transform.position);
             }
         }

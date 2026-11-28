@@ -42,6 +42,8 @@ namespace Raccooninja
             SmokeCloud.Spawn(ctx, st, ctx.Position, percent, this);
         }
 
+        public override string Describe(int stacks) => $"{Stacking.Value(damageFirst, damagePerExtra, stacks):P0} slash per smoke tick";
+
         public override string Status(EffectContext ctx, int stacks) =>
             $"Smoke Trail: {Stacking.Value(damageFirst, damagePerExtra, stacks):P0} slash per tick";
     }

@@ -138,7 +138,7 @@ namespace Raccooninja
 
             if (screen == Screen.None)
             {
-                bool canPause = FindAnyObjectByType<PlayerController>() != null &&
+                bool canPause = !CardPicker.IsOpen && FindAnyObjectByType<PlayerController>() != null &&
                                 !(RunManager.Instance && RunManager.Instance.RunOver);
                 if (pausePressed && canPause)
                 {

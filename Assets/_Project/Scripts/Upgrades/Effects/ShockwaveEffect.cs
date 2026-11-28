@@ -27,6 +27,8 @@ namespace Raccooninja
             FxSprite.Ring(center, radius, color, 0.25f);
         }
 
+        public override string Describe(int stacks) => $"{Stacking.Value(damageFirst, damagePerExtra, stacks):P0} slash, radius {Stacking.Value(radiusFirst, radiusPerExtra, stacks):0.0}";
+
         public override string Status(EffectContext ctx, int stacks) =>
             $"Shockwave: {Stacking.Value(damageFirst, damagePerExtra, stacks):P0} slash, radius {Stacking.Value(radiusFirst, radiusPerExtra, stacks):0.0}";
     }

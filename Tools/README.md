@@ -27,3 +27,7 @@ The game plays them by file name (`Sfx.Play("slash")`), so a better `slash.wav` 
   list), pal (comma list of hex colors) and tags (`idle:1-2,windup:3-3`).
 
 Code plays enemy tags by name (`EnemyBase.PlayAnim`), so a missing tag just keeps the idle.
+
+## Props: `Art/Props/totem.py`
+`python3 Tools/Art/Props/totem.py Assets/_Project/Art/Resources/Props` writes the item totem, `ItemTotem.png` and
+`ItemTotem_Spent.png` (dark eyes). It's loaded at runtime from Resources, so no prefab is needed.

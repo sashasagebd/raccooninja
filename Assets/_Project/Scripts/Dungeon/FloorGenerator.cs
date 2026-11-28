@@ -55,23 +55,28 @@ namespace Raccooninja
             bool v2 = config.generation == GenerationVersion.V2_VariedRooms && !config.isBossFloor;
             Room start = v2 ? BuildV2(rng) : BuildV1(rng);
 
+            int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
+            PlayerStats owner = playerTransform ? playerTransform.GetComponent<PlayerStats>() : null;
             foreach (Room room in allRooms)
             {
                 switch (room.Type)
                 {
-                    case RoomType.Treasure: SpawnPickups(room, 1, 0, upgradePool, pickupPrefab, rng); break;
-                    case RoomType.Shop: SpawnPickups(room, 3, 15, upgradePool, pickupPrefab, rng); break;
+                    case RoomType.Treasure:
+                        ItemTotem.Spawn(RewardPoint(room), room.transform, upgradePool, rng.Next(), floorIndex, "Treasure");
+                        break;
+                    case RoomType.Shop: SpawnShop(room, owner, floorIndex, upgradePool, pickupPrefab, rng); break;
                 }
             }
 
-            // One random combat room per floor drops a free upgrade when cleared (on top of the treasure room).
+            // One random combat room per floor raises an item totem when cleared (on top of the treasure room).
             var combatRooms = allRooms.Where(r => r.Type == RoomType.Combat).ToList();
             if (combatRooms.Count > 0)
             {
                 Room rewardRoom = combatRooms[rng.Next(combatRooms.Count)];
                 rewardRoom.GivesRewardOnClear = true;
-                var rewardRng = new Random(rng.Next()); // the floor's rng is done by the time the room is cleared
-                rewardRoom.Cleared += r => SpawnPickups(r, 1, 0, upgradePool, pickupPrefab, rewardRng);
+                int totemSeed = rng.Next();
+                rewardRoom.Cleared += r =>
+                    ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, totemSeed, floorIndex, "Spoils", rise: true);
             }
 
             CurrentRoom = null;
@@ -259,18 +264,21 @@ namespace Raccooninja
             }
         }
 
-        private void SpawnPickups(Room room, int count, int price, IReadOnlyList<Upgrade> pool,
-                                  GameObject pickupPrefab, Random rng)
+        private static Vector2 RewardPoint(Room room) => room.RewardSpawn ? (Vector2)room.RewardSpawn.position : room.Bounds.center;
+
+        /// <summary>Shop: 3 items from the loot table (rarity odds for this floor), priced by rarity.</summary>
+        private void SpawnShop(Room room, PlayerStats owner, int floorIndex, IReadOnlyList<Upgrade> pool,
+                               GameObject pickupPrefab, Random rng)
         {
             if (pickupPrefab == null || pool == null || pool.Count == 0) return;
-            Vector2 basePos = room.RewardSpawn ? (Vector2)room.RewardSpawn.position : room.Bounds.center;
-            var choices = pool.OrderBy(_ => rng.Next()).Take(count).ToList();
+            Vector2 basePos = RewardPoint(room);
+            var choices = LootTable.RollOffer(pool, owner, floorIndex, 3, rng, wildcard: false);
             for (int i = 0; i < choices.Count; i++)
             {
                 Vector2 pos = basePos + Vector2.right * ((i - (choices.Count - 1) * 0.5f) * 3f);
                 var go = Instantiate(pickupPrefab, pos, Quaternion.identity, room.transform);
                 var pickup = go.GetComponent<UpgradePickup>();
-                if (pickup) pickup.Setup(choices[i], price);
+                if (pickup) pickup.Setup(choices[i], LootTable.Price(choices[i].rarity));
             }
         }
 

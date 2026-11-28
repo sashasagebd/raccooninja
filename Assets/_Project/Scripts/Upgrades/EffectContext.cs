@@ -33,6 +33,29 @@ namespace Raccooninja
         }
 
         public Vector2 Position => Controller.transform.position;
+
+        // ---------------------------------------------------------------- procs (chance-based items)
+
+        /// <summary>Lucky Bottle Cap: chance rolls are re-rolled this many extra times, keeping any success.</summary>
+        public int ExtraRolls { get; set; }
+        /// <summary>Ripple Charm: effect damage triggers on-hit items with this coefficient (0 = off).</summary>
+        public float RippleCoefficient { get; set; }
+
+        /// <summary>
+        /// Roll a chance-based item: chance × proc coefficient, rolled 1 + <see cref="ExtraRolls"/> times
+        /// (any success counts). Luck never pushes a chance past 100%, it just makes misses rarer.
+        /// </summary>
+        public bool Roll(float chance, float procCoefficient = 1f)
+        {
+            float p = Mathf.Clamp01(chance * procCoefficient);
+            if (p <= 0f) return false;
+            for (int i = 0; i <= ExtraRolls; i++)
+                if (Random.value < p) return true;
+            return false;
+        }
+
+        /// <summary>The same roll's real odds (for card/status text): 1 − (1 − p)^(1 + extra rolls).</summary>
+        public float EffectiveChance(float chance) => 1f - Mathf.Pow(1f - Mathf.Clamp01(chance), 1 + ExtraRolls);
         /// <summary>Current slash damage after stat upgrades. Effect damage is a percentage of this.</summary>
         public float SlashDamage => Combat ? Combat.SlashDamage : 10f;
 
@@ -82,10 +105,12 @@ namespace Raccooninja
         /// Deal effect damage = slash damage × percent × all damage multipliers (e.g. Exploit Weakness).
         /// Rounds half up, minimum 1. Doesn't trigger on-hit effects; does report kills.
         /// </summary>
-        public bool DealDamage(Health target, float percentOfSlash, Vector2 from, float knockback = 0f)
+        /// <param name="procDepth">0 = this damage may ripple (trigger on-hit items with Ripple Charm); 1 = it may not.</param>
+        public bool DealDamage(Health target, float percentOfSlash, Vector2 from, float knockback = 0f, int procDepth = 0)
         {
             if (target == null || target.IsDead || percentOfSlash <= 0f) return false;
-            float raw = SlashDamage * percentOfSlash * Host.DamageMultiplier(target, DamageKind.Effect);
+            float effectBonus = Stats ? Stats.Multiplier(StatType.EffectDamage) : 1f; // Whetstone
+            float raw = SlashDamage * percentOfSlash * effectBonus * Host.DamageMultiplier(target, DamageKind.Effect);
             int amount = Mathf.Max(1, Mathf.FloorToInt(raw + 0.5f));
             bool applied = target.TakeDamage(new DamageInfo
             {
@@ -97,15 +122,17 @@ namespace Raccooninja
                 Source = Host.gameObject,
             });
             if (applied && target.IsDead) Host.NotifyKill(target);
+            else if (applied && procDepth == 0 && RippleCoefficient > 0f)
+                Host.RaiseProcHit(new ProcHit { Target = target, Coefficient = RippleCoefficient, Depth = 1 });
             return applied;
         }
 
         /// <summary>Damage every enemy in a circle. Returns how many were hit.</summary>
-        public int DamageCircle(Vector2 center, float radius, float percentOfSlash, float knockback = 0f)
+        public int DamageCircle(Vector2 center, float radius, float percentOfSlash, float knockback = 0f, int procDepth = 0)
         {
             int hits = 0;
             foreach (var h in EnemiesInCircle(center, radius))
-                if (DealDamage(h, percentOfSlash, center, knockback)) hits++;
+                if (DealDamage(h, percentOfSlash, center, knockback, procDepth)) hits++;
             return hits;
         }
     }

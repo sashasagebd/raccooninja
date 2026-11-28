@@ -853,14 +853,19 @@ Rules:
 | **Uncommon** | green | Effects, bridges, chance-based procs, conditional multipliers | Treasure, shops, more often deeper |
 | **Legendary** | red | Build-wide multipliers (luck, global stacks, proc chains) and build-definers | Bosses, rare treasure rolls |
 
-**Current items by rarity**
-- **Common:** Sharp Claws, Quick Paws, Heavy Paws, Trash-Lid Armor, Fleet Feet, Keen Eyes, Inner Ki
-- **Uncommon:** Shadow Dash, Cloud Step, Smoke Trail, Phantom Step, Shockwave, Momentum, Counter-Slash,
-  Exploit Weakness (a *conditional* multiplier, like Risk of Rain's Crowbar, so not Legendary), Wall Slam,
-  Shadow Riposte
-- **Legendary:** none yet (the plan below adds three)
+**Current items by rarity (27, built)**
+- **Common (10):** Sharp Claws, Quick Paws, Heavy Paws, Trash-Lid Armor, Whetstone, Thick Fur, Fleet Feet, Acorn Cap,
+  Keen Eyes, Inner Ki
+- **Uncommon (14):** Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Momentum, Counter-Slash,
+  Exploit Weakness (a *conditional* multiplier, like Risk of Rain's Crowbar, so not Legendary), Scavenger, Thorn Mantle,
+  Wall Slam, Shadow Riposte, Static Whiskers, Ember Claws
+- **Legendary (3):** Lucky Bottle Cap, Ringtail Talisman, Ripple Charm
 
-### Plan: next 10 items (planned, not built)
+**Item list approved (Nov 28)**, with one flag: **Lucky Bottle Cap and Ringtail Talisman need rework and may be
+removed.** Don't build new items or synergies that depend on them. Open concerns to revisit: Lucky Bottle Cap only
+matters with the 3 chance items, and the Talisman is a blunt "+1 to everything" (it also boosts the other Legendaries).
+
+### Next 10 items (built Nov 28; the user reviews the list next)
 Built on the design rules above. It introduces a **proc system** (chance-based triggers), which the
 first Legendaries need in order to multiply anything.
 
@@ -895,18 +900,28 @@ Spread: 3 Common, 4 Uncommon, 3 Legendary. With these the game has 27 items acro
 The earlier proposals (Rebound, Lingering Smoke, Swift Shadow, Hang Time, Ki Blade, Ki Burst, Smoke Screen,
 Opportunist) stay **on hold** and separate from this plan.
 
+**As built (Nov 28):**
+- **Proc system:** `EffectContext.Roll(chance, coefficient)` rolls 1 + `ExtraRolls` times (Lucky Bottle Cap).
+  `OnProcHit(ProcHit)` fires on every slash hit (coefficient 1, depth 0). With Ripple Charm, effect damage at depth 0
+  raises a depth-1 proc hit at the charm's coefficient. Damage caused at depth 1 can't ripple again.
+- **New stats:** `EffectDamage` (Whetstone multiplies all `DealDamage`), `HurtInvulnerability` (Thick Fur adds to
+  `Health.BonusInvulnerability`), `PogoHeight` (Acorn Cap scales pogo velocity by √(1+bonus)).
+- **New hooks:** `OnProcHit`, `OnPlayerDamaged`, `BoostsOtherEffects` (Ringtail adds its stacks to every other
+  effect item in `PlayerEffects.Rebuild`, including the other Legendaries), and `Describe(stacks)` (card text).
+- **New pieces:** a `Burn` component (re-igniting refreshes it, with the depth rule above), `Zap` (lightning lines),
+  `KiOrb` (pops up, then homes in; uses `AddKi`, so Inner Ki boosts it).
+
 ### The loop: enough items to combine (decided direction)
 Combinations need volume. Aim for **~25–35 items per full run** (Risk of Rain-like density),
 not 6–8 (Hades-like).
 - **Per floor:** treasure room (pick 1 of 3) + **one reward combat room** (decided; replaces the earlier "~30% chance
   on every combat clear" idea) + shop (3 items) on shop floors. Bosses give a Legendary item plus the movement-ability choice.
-- **Current state (built, Nov 2026):** each floor has **1 treasure room** (1 free item, in a dead end) and **1 random
-  reward combat room** (1 free item appears when it's cleared; `Room.GivesRewardOnClear`). Floors 2, 3, 5 and 6 also have
-  a **shop** (3 different items at a flat 15 shinies). **Shops are always 1×1 rooms:** shop floors reserve a 1×1 dead
-  end, and the shop is placed before the treasure room. Items are picked uniformly from the
-  whole pool: no rarity weighting and no 1-of-3 choice yet. Shinies only come from kills (Crawler 1, Crow 2, Rat 3,
-  Puff 3, Beetle 4, Termite 5). That's about 12 free items over 6 floors plus what you can afford, still short of the
-  25–35 target. The loot table and pick screen are on hold.
+- **Current state (built, Nov 28):** each floor has **1 treasure room** (an item totem, pick 1 of 3, in a dead end) and
+  **1 random reward combat room** (a totem rises when it's cleared; `Room.GivesRewardOnClear`). Floors 2, 3, 5 and 6 also
+  have a **shop** (3 loot-table items priced by rarity: 15 / 30 / 55). **Shops are always 1×1 rooms:** shop floors
+  reserve a 1×1 dead end, and the shop is placed before the treasure room. Shinies only come from kills (Crawler 1,
+  Crow 2, Rat 3, Puff 3, Beetle 4, Termite 5). That's about 12 free items over 6 floors plus what you can afford, still
+  short of the 25–35 target.
 - **Terms:** a **floor** is one whole generated map (Start → Exit hole). A **level** is a biome of 3 floors (floors
   1–3 Canopy, 4–6 Trunk), ending in a boss.
 - **Rarity:** Common / Uncommon / Legendary (see "Rarity philosophy"). Deeper floors raise the odds of the higher tiers.
@@ -928,8 +943,25 @@ not 6–8 (Hades-like).
 - New stats: `DashDistance`, `AirJumpHeight`. New events: `DashStarted/Ended`, `Landed`, `Pogoed`.
 - `PlayerStats.TagCount(tag)` is ready for synergy bonuses.
 
-**Still to build:** the next item batch (above), a loot table on
-`RunManager` (rarity and tag weighting), and the 1-of-3 selection UI.
+### Item rewards: totems, cards, loot table (decided and built, Nov 28)
+- **Item totems:** treasure rooms hold a carved raccoon totem (glowing eyes, ringed body). Reward combat rooms raise one
+  out of the floor when cleared. **Walk up to it and the cards pop up.** Pick one and the totem goes dark. Skip, and
+  you can step away and come back to the same offer, which is rolled the first time you reach the totem.
+- **Cards (Slay the Spire-style, `CardPicker`):** three cards slide up one after another. Each card shows:
+  - a rarity-colored frame, the name, and an emblem
+  - rarity and build
+  - the description
+  - for items you own, "Owned ×N → ×N+1" with **Now / Next** values
+  - **"Works with:"** your owned items that combine with it (the synergy lists, both directions, then shared build tags)
+
+  Controls: keyboard, gamepad or mouse, plus Skip. The game is frozen while the cards are up.
+- **Loot table (`LootTable`):**
+  - **Rarity odds by floor:** Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon the rest.
+  - **Weighting:** a shared build tag ×2.5, a listed synergy with something owned ×1.5.
+  - **Wildcard:** the 3rd card comes from outside your tags (once you own tagged items).
+  - **No repeats:** an offer never repeats an item. An empty rolled tier falls back to a lower tier, then a higher one.
+- **Shops** use the same roll (no wildcard). **Prices by rarity:** Common 15, Uncommon 30, Legendary 55 shinies.
+- **Dev sandbox:** "Card pick (floor 1 / floor 6 odds)" buttons; the item list shows each item's rarity.
 
 ### Other progression
 - **Currency:** shinies drop from enemies and are spent in shops.
@@ -1079,13 +1111,13 @@ Conventions:
 - [x] **Effect-upgrade system (`UpgradeEffect` hooks)**, Risk of Rain stacking, build tags
 - [x] 15 items across 3 builds (Shadow, Pogo master, Riposte) + general
 - [x] Bridge items: Wall Slam, Shadow Riposte (+ generic stagger for every enemy)
-- [ ] *(on hold)* Loot table (rarity, tag weighting, wildcard slot) + **1-of-3 choice UI** with stack/next-value display
+- [x] Loot table (rarity odds by floor, tag/synergy weighting, wildcard) + Slay the Spire-style **card pick** + item totems
 - [x] **Generation v2** (§5): varied room sizes, door slots, reachability, placeholder rooms
 - [x] Apply the room design guide (§5) to the placeholder builder; validator checks + Scene-view overlays
 - [x] **Enemy AI v2** (§4): platform graph, drop/jump movement, pathing chase, perception, attack tokens, leash
 - [ ] Generation v2 step 4: Tilemap room authoring + validator
-- [ ] **Next 10 items plan** (§6): rarity field → proc system (luck, proc coefficients) → Whetstone, Thick Fur,
-  Acorn Cap → Static Whiskers, Ember Claws, Scavenger, Thorn Mantle → Lucky Bottle Cap, Ringtail Talisman, Ripple Charm
+- [x] **Next 10 items** (§6): rarity field, proc system (luck, proc coefficients, ripple depth), Whetstone, Thick Fur,
+  Acorn Cap, Static Whiskers, Ember Claws, Scavenger, Thorn Mantle, Lucky Bottle Cap, Ringtail Talisman, Ripple Charm
 - [ ] *(on hold)* More items from the proposal list: Rebound, Lingering Smoke, Swift Shadow, Hang Time, Ki Blade, Ki Burst, Smoke Screen, Opportunist
 - [ ] Balance pass: tune enemy HP to hits-to-kill breakpoints so each upgrade is noticeable (§6)
 - [x] Death / victory screen with run summary (floor, time, kills, shinies, build, seed; retry, same seed) + pause menu
@@ -1171,22 +1203,22 @@ straight into the project. Hand-made files with the same names replace them.
 
 **Roadmap (agreed Nov 28):** finish the Canopy as a vertical slice before more Trunk work (pillar 5).
 1. **Phase 1, feel (done, Nov 28):** placeholder sound, raccoon animations, enemy telegraph poses, death and pause screens.
-2. **Phase 2, builds:** rarity + loot table + 1-of-3 pick screen (needs the go-ahead), the next 10 items, a hits-to-kill
-   balance pass.
+2. **Phase 2, builds:** rarity + loot table + card pick + totems (**built Nov 28**), the next 10 items (**built Nov 28**,
+   approved, with Lucky Bottle Cap and Ringtail Talisman flagged for rework or removal), a hits-to-kill balance pass
+   (**waiting** for the go-ahead).
 3. **Phase 3, Boss 1:** a v2 boss arena, the boss (egg-thief bird or Great Horned Owl, still to pick), a Legendary reward.
 4. **Phase 4, Canopy polish:** hand-painted Tilemap rooms (generation v2 step 4), parallax backgrounds, lit sprites, a
    playtest with about 5 people.
 5. **Phase 5:** movement abilities and gated arenas, Trunk art and boss, parked builds, meta progression.
 
-**Open decisions:** unpause the loot table/pick screen? Boss 1 choice? Run length (currently 2 levels × 3 floors)?
+**Open decisions:** rework or remove Lucky Bottle Cap and Ringtail Talisman (flagged)? Boss 1 choice? Run length (currently 2 levels × 3 floors)?
 
 **Next / queued (older list, now ordered by the roadmap above):**
 - **Generation v2 step 4:** hand-painted Tilemap rooms ("New V2 Room" menu, door markers, validator) using the Canopy tiles.
-- **Next 10 items plan** (§6): rarity field → proc system (luck, proc coefficients) → 3 Common, 4 Uncommon, 3 Legendary items.
-- Build the remaining enemy prefabs in projects that don't have them yet (*Build Enemies*), then rebuild the sandbox.
+- *(done Nov 28: the next 10 items, the loot table, cards and totems)*
 
 **On hold (wait for the user's go-ahead):**
-- Loot table + 1-of-3 pick screen.
+- Hits-to-kill balance pass (Phase 2, item 3).
 - Item proposals: Rebound, Lingering Smoke, Swift Shadow, Hang Time, Ki Blade, Ki Burst, Smoke Screen, Opportunist.
 - Parked builds: Shuriken, Trash Goblin.
 

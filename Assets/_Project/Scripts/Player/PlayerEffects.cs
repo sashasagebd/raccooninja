@@ -49,6 +49,7 @@ namespace Raccooninja
                 combat.HitLanded += OnHitLanded;
                 combat.OutgoingDamageModifier = SlashModifier;
             }
+            if (health) health.Damaged += OnPlayerDamaged;
             Rebuild();
         }
 
@@ -68,6 +69,7 @@ namespace Raccooninja
                 combat.HitLanded -= OnHitLanded;
                 if (combat.OutgoingDamageModifier == SlashModifier) combat.OutgoingDamageModifier = null;
             }
+            if (health) health.Damaged -= OnPlayerDamaged;
             // Let effects clean up (e.g. restore collisions).
             foreach (var e in active) e.OnStacksChanged(Context, stacks[e], 0);
             stacks.Clear();
@@ -86,6 +88,12 @@ namespace Raccooninja
                 counts.TryGetValue(u.effect, out int n);
                 counts[u.effect] = n + 1;
             }
+            // Ringtail Talisman: +N stacks to every OTHER effect item you own (stat-only items are unaffected).
+            int bonus = 0;
+            foreach (var kv in counts) if (kv.Key.BoostsOtherEffects) bonus += kv.Value;
+            if (bonus > 0)
+                foreach (var e in new List<UpgradeEffect>(counts.Keys))
+                    if (!e.BoostsOtherEffects) counts[e] += bonus;
 
             foreach (var e in active.ToArray())
             {
@@ -124,7 +132,20 @@ namespace Raccooninja
         private void OnHitLanded(Health target)
         {
             foreach (var e in snapshot) e.OnHitLanded(Context, stacks[e], target);
+            RaiseProcHit(new ProcHit { Target = target, Coefficient = 1f, Depth = 0 });
             if (target && target.IsDead) NotifyKill(target);
+        }
+
+        /// <summary>Give chance-based items a shot at this hit (slashes, and ripples from Ripple Charm).</summary>
+        public void RaiseProcHit(ProcHit hit)
+        {
+            if (hit.Target == null) return;
+            foreach (var e in snapshot) e.OnProcHit(Context, stacks[e], hit);
+        }
+
+        private void OnPlayerDamaged(DamageInfo info)
+        {
+            foreach (var e in snapshot) e.OnPlayerDamaged(Context, stacks[e], info);
         }
 
         public void NotifyKill(Health target)

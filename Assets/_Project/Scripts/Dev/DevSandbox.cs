@@ -76,6 +76,14 @@ namespace Raccooninja
             if (infiniteKi) combat.AddKi(combat.MaxKi);
         }
 
+        /// <summary>Open the 1-of-3 card screen with a real loot-table roll (rarity odds of the given floor).</summary>
+        private void TestCardPick(int floorIndex)
+        {
+            var stats = player.GetComponent<PlayerStats>();
+            var offer = LootTable.RollOffer(items, stats, floorIndex, 3, new System.Random());
+            CardPicker.Open(offer, stats, item => stats.Apply(item), null, $"Test offer (floor {floorIndex + 1} odds)");
+        }
+
         private void ResetPosition()
         {
             if (playerSpawn) player.Teleport(playerSpawn.position);
@@ -113,6 +121,10 @@ namespace Raccooninja
             // ---- Items
             GUILayout.Space(6);
             GUILayout.Label("<b>Items</b>", label);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Card pick (floor 1 odds)")) TestCardPick(0);
+            if (GUILayout.Button("Card pick (floor 6 odds)")) TestCardPick(5);
+            GUILayout.EndHorizontal();
             foreach (var item in items)
             {
                 if (item == null) continue;
@@ -127,7 +139,8 @@ namespace Raccooninja
                 GUILayout.EndHorizontal();
                 string tag = item.tags == BuildTag.None ? "General" : item.tags.ToString();
                 string kind = item.effect != null ? "effect" : "stat";
-                GUILayout.Label($"<color=#7fb8ff>[{tag} · {kind}]</color> <color=#999999>{item.description}</color>", small);
+                string rarityHex = ColorUtility.ToHtmlStringRGB(ItemText.RarityColor(item.rarity));
+                GUILayout.Label($"<color=#{rarityHex}>{item.rarity}</color> <color=#7fb8ff>[{tag} · {kind}]</color> <color=#999999>{item.description}</color>", small);
             }
             if (GUILayout.Button("Remove all items")) stats.ResetAll();
 

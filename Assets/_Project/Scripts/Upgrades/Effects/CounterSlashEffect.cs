@@ -30,6 +30,8 @@ namespace Raccooninja
                 new Vector2(1.6f, 1.4f), new Vector2(2.4f, 1.8f), color, 0.22f, angle);
         }
 
+        public override string Describe(int stacks) => $"{Stacking.Value(damageFirst, damagePerExtra, stacks):P0} slash counter";
+
         public override string Status(EffectContext ctx, int stacks) =>
             $"Counter-Slash: {Stacking.Value(damageFirst, damagePerExtra, stacks):P0} slash on parry";
     }
