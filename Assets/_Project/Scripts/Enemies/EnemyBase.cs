@@ -66,6 +66,8 @@ namespace Raccooninja
         [SerializeField] protected bool ignoresAttackLimit;
 
         public event Action<EnemyBase> Killed;
+        /// <summary>Any enemy died (run stats).</summary>
+        public static event Action<EnemyBase> AnyKilled;
 
         /// <summary>Raised when knockback drives an enemy into a wall (impact speed). Used by Wall Slam.</summary>
         public static event Action<EnemyBase, float> SlammedIntoWall;
@@ -98,7 +100,7 @@ namespace Raccooninja
         protected Room room;
         protected NavArea navArea;
         private Collider2D bodyCollider;
-        private Vector3 bodyBaseScale = Vector3.one;
+        protected Vector3 bodyBaseScale = Vector3.one;
         public bool IsGrounded { get; private set; }
         /// <summary>The player is within detection range and in line of sight this step.</summary>
         protected bool Sees { get; private set; }
@@ -154,6 +156,21 @@ namespace Raccooninja
                     box.offset = bodyCol.offset;
                 }
             }
+        }
+
+        /// <summary>Play a sound effect, only if this enemy is on (or near) the screen.</summary>
+        protected void Sound(string name, float volume = 1f, float pitch = 1f)
+        {
+            if (IsOnScreen(transform.position)) Sfx.Play(name, volume, 0.08f, pitch);
+        }
+
+        /// <summary>True if a world point is inside the main camera's view (plus a margin in viewport units).</summary>
+        public static bool IsOnScreen(Vector3 worldPos, float margin = 0.1f)
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return true;
+            Vector3 vp = cam.WorldToViewportPoint(worldPos);
+            return vp.x > -margin && vp.x < 1f + margin && vp.y > -margin && vp.y < 1f + margin;
         }
 
         /// <summary>Body contact damage is on while this is true. Default: off while immobilized.</summary>
@@ -595,11 +612,13 @@ namespace Raccooninja
         private void OnDied(DamageInfo info)
         {
             IsDead = true;
+            Sound("enemy_death", 0.6f); // the player's "kill" sound layers on top when it was a slash
             foreach (var hb in GetComponentsInChildren<EnemyHitbox>()) hb.SetActive(false);
             OnDeath(info);
             AttackTokens.Release(this);
             if (RunManager.Instance) RunManager.Instance.AddShinies(shinyDrop);
             Killed?.Invoke(this);
+            AnyKilled?.Invoke(this);
             // TODO: death animation / particles before destroying.
             Destroy(gameObject, 0.05f);
         }

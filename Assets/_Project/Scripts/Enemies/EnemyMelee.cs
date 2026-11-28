@@ -161,6 +161,12 @@ namespace Raccooninja
         {
             state = s;
             stateUntil = Time.time + duration;
+            switch (s)
+            {
+                case State.Windup: PlayAnim("windup", 0f); Sound("telegraph"); break; // hold the raised-blade pose
+                case State.Attack: PlayAnim("attack"); Sound("enemy_attack"); break;
+                default: PlayAnim("idle"); break;
+            }
         }
 
         protected override void Face(int dir)

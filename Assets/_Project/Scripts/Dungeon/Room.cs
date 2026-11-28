@@ -139,6 +139,7 @@ namespace Raccooninja
             }
             State = RoomState.Locked;
             ApplyBlockers(sealAll: true);
+            Sfx.Play("door_lock", 1f, 0.03f);
         }
 
         private void SpawnEnemies()
@@ -186,6 +187,7 @@ namespace Raccooninja
 
         private void Clear()
         {
+            if (State == RoomState.Locked) Sfx.Play("door_unlock", 1f, 0f);
             State = RoomState.Cleared;
             ApplyBlockers(sealAll: false);
             Cleared?.Invoke(this);

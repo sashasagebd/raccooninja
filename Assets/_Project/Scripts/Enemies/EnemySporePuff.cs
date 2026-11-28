@@ -28,13 +28,11 @@ namespace Raccooninja
 
         private State state = State.Idle;
         private float stateUntil;
-        private Vector3 bodyBaseScale = Vector3.one;
 
         protected override void Awake()
         {
             base.Awake();
             ignoresAttackLimit = true; // projectile attacker: not limited by the melee attack slots
-            if (body) bodyBaseScale = body.transform.localScale;
         }
 
         protected override Vector2 Think(Vector2 v, float now)
@@ -80,12 +78,14 @@ namespace Raccooninja
                 Vector2 dir = Quaternion.Euler(0, 0, angle) * aim;
                 EnemyProjectile.Spawn(origin, dir, spore);
             }
+            Sound("spore");
         }
 
         private void Enter(State s, float duration)
         {
             state = s;
             stateUntil = Time.time + duration;
+            if (s == State.Windup) Sound("telegraph", 0.8f, 0.8f);
         }
 
         protected override void OnStaggered() => OnAIDisabled(); // cancel the volley

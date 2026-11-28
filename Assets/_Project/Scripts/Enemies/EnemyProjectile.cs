@@ -152,6 +152,7 @@ namespace Raccooninja
 
         private void Explode()
         {
+            if (EnemyBase.IsOnScreen(rb.position)) Sfx.Play("explode");
             foreach (var c in Physics2D.OverlapCircleAll(rb.position, s.explodeRadius, playerMask))
             {
                 var h = c.GetComponentInParent<Health>();
@@ -165,6 +166,7 @@ namespace Raccooninja
         private void Pop()
         {
             if (done) return;
+            Sfx.Play("projectile_pop");
             Finish(new Color(1f, 1f, 1f, 0.7f), s.radius * 3f);
         }
 

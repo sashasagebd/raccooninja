@@ -67,6 +67,7 @@ namespace Raccooninja
         public event Action<int> DashStarted;      // direction
         public event Action DashEnded;             // finished or cancelled
         public event Action<float> Landed;         // fall speed at impact
+        public event Action<bool> Jumped;          // true = air (double) jump
 
         [Header("Upgrade caps")]
         [Tooltip("Soft cap on the move-speed bonus from upgrades (0.5 = +50%).")]
@@ -121,6 +122,7 @@ namespace Raccooninja
             input = GetComponent<PlayerInputReader>();
             stats = GetComponent<PlayerStats>();
             health = GetComponent<Health>();
+            if (GetComponent<PlayerSfx>() == null) gameObject.AddComponent<PlayerSfx>(); // sound needs no prefab setup
 
             rb.gravityScale = 0f;
             rb.freezeRotation = true;
@@ -206,6 +208,7 @@ namespace Raccooninja
                     isJumping = true;
                     jumpWasCut = false;
                     input.ClearJump();
+                    Jumped?.Invoke(false);
                 }
                 else if (airJumpsUsed < maxAirJumps)
                 {
@@ -215,6 +218,7 @@ namespace Raccooninja
                     isJumping = true;
                     jumpWasCut = false;
                     input.ClearJump();
+                    Jumped?.Invoke(true);
                 }
             }
 

@@ -30,6 +30,18 @@ namespace Raccooninja
         public int FloorCount => floors.Count;
         public int Shinies { get; private set; }
         public bool RunOver { get; private set; }
+        public bool Won { get; private set; }
+        public int Kills { get; private set; }
+        public int ShiniesEarned { get; private set; }
+        /// <summary>Seconds of play this run (game time, so pauses and hit-stops don't count).</summary>
+        public float RunTime => (RunOver ? endTime : Time.time) - startTime;
+        public PlayerStats PlayerStats => playerStats;
+        /// <summary>Name of the current level (biome), from the floor config.</summary>
+        public string LevelName => floors.Count > 0 && floors[FloorIndex].useTrunkZones ? "The Hollow Trunk" : "The Canopy";
+
+        /// <summary>Seed for the next run after a scene reload ("retry same seed"). 0 = normal.</summary>
+        private static int pendingSeed;
+        private float startTime, endTime;
         public FloorGenerator Generator => generator;
         public PlayerController Player => player;
 
@@ -60,14 +72,18 @@ namespace Raccooninja
 
         private void OnDestroy()
         {
+            EnemyBase.AnyKilled -= OnEnemyKilled;
             if (Instance == this) Instance = null;
         }
 
         private void Start()
         {
             playerHealth.Died += OnPlayerDied;
+            EnemyBase.AnyKilled += OnEnemyKilled;
             StartRun();
         }
+
+        private void OnEnemyKilled(EnemyBase _) { if (!RunOver) Kills++; }
 
         /// <summary>
         /// Player and enemy bodies are solid to each other (you can't walk through enemies, and can stand on them).
@@ -89,7 +105,11 @@ namespace Raccooninja
 
         public void StartRun()
         {
-            Seed = seed != 0 ? seed : Random.Range(1, int.MaxValue);
+            Seed = pendingSeed != 0 ? pendingSeed : seed != 0 ? seed : Random.Range(1, int.MaxValue);
+            pendingSeed = 0;
+            startTime = Time.time;
+            Kills = ShiniesEarned = 0;
+            Won = false;
             FloorIndex = Mathf.Clamp(startFloor, 0, Mathf.Max(0, floors.Count - 1));
             Shinies = 0;
             RunOver = false;
@@ -102,9 +122,11 @@ namespace Raccooninja
             FloorIndex++;
             if (FloorIndex >= floors.Count)
             {
+                FloorIndex = floors.Count - 1;
                 RunOver = true;
-                DebugHUD.Message("You reached the bottom of the tower! (Victory screen goes here.)");
-                StartCoroutine(RestartAfter(restartDelay * 2f));
+                Won = true;
+                endTime = Time.time;
+                GameMenus.ShowRunEnd(victory: true);
                 return;
             }
             BuildFloor();
@@ -131,7 +153,11 @@ namespace Raccooninja
             DebugHUD.Message($"Floor {FloorIndex + 1}");
         }
 
-        public void AddShinies(int amount) => Shinies += Mathf.Max(0, amount);
+        public void AddShinies(int amount)
+        {
+            Shinies += Mathf.Max(0, amount);
+            ShiniesEarned += Mathf.Max(0, amount);
+        }
 
         public bool TrySpendShinies(int amount)
         {
@@ -144,16 +170,29 @@ namespace Raccooninja
         {
             if (RunOver) return;
             RunOver = true;
-            DebugHUD.Message($"You died on floor {FloorIndex + 1}. Seed {Seed}");
+            endTime = Time.time;
             player.GetComponent<PlayerInputReader>().enabled = false;
-            StartCoroutine(RestartAfter(restartDelay));
+            StartCoroutine(ShowDeathScreenAfter(restartDelay * 0.6f)); // let the death animation play first
         }
 
-        private IEnumerator RestartAfter(float seconds)
+        private IEnumerator ShowDeathScreenAfter(float seconds)
         {
             yield return new WaitForSecondsRealtime(seconds);
-            Time.timeScale = 1f;
-            // Simplest reliable reset for now. Later: return to hub scene and keep meta currency.
+            GameMenus.ShowRunEnd(victory: false);
+        }
+
+        /// <summary>Start over. sameSeed: the same floors again (practice a run).</summary>
+        public void Restart(bool sameSeed)
+        {
+            pendingSeed = sameSeed ? Seed : 0;
+            ReloadScene();
+        }
+
+        /// <summary>Simplest reliable reset for now. Later: return to a hub scene and keep meta currency.</summary>
+        public static void ReloadScene()
+        {
+            HitStop.SetPaused(false);
+            Time.timeScale = HitStop.BaseTimeScale = 1f;
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
     }

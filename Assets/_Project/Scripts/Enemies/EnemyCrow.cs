@@ -73,6 +73,7 @@ namespace Raccooninja
                     {
                         state = State.Windup;
                         stateUntil = now + windupTime;
+                        Sound("telegraph");
                     }
                     break;
 
@@ -91,6 +92,7 @@ namespace Raccooninja
                     break;
             }
 
+            PlayAnim(state == State.Windup ? "drop" : "idle"); // legs open, bomb ready
             Vector2 to = goal - pos;
             Vector2 desired = to.sqrMagnitude > 0.0025f ? to.normalized * Mathf.Min(flySpeed, to.magnitude * 3f) : Vector2.zero;
             v = Vector2.MoveTowards(v, desired, acceleration * Dt);
@@ -113,6 +115,7 @@ namespace Raccooninja
             Vector2 spawn = (Vector2)transform.position + Vector2.down * 0.5f;
             var dir = new Vector2(v.x * 0.15f, -1f);
             EnemyProjectile.Spawn(spawn, dir, bomb);
+            Sound("bomb_drop");
         }
 
         // Flying: knockback in any direction, and drag on both axes.

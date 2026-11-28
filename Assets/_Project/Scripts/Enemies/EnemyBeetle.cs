@@ -109,6 +109,7 @@ namespace Raccooninja
                     {
                         StopCharge();
                         Enter(State.Stunned, wallStunTime);
+                        Sound("bonk");
                         health.IncomingDamageMultiplier = stunDamageMultiplier;
                         CameraShake.Add(0.2f);
                         v = new Vector2(-facing * 3f, 3f); // bounce off the wall
@@ -159,6 +160,12 @@ namespace Raccooninja
         {
             state = s;
             stateUntil = Time.time + duration;
+            switch (s)
+            {
+                case State.Windup: PlayAnim("windup", 0f); Sound("telegraph_heavy"); break; // reared-up pose
+                case State.Charge: PlayAnim("charge"); Sound("charge"); break;
+                default: PlayAnim("idle"); break;
+            }
         }
 
         protected override void Face(int dir)

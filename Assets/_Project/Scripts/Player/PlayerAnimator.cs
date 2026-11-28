@@ -53,6 +53,7 @@ namespace Raccooninja
         private string oneShot;
         private float oneShotUntil;
         private readonly Dictionary<string, float> clipLengths = new();
+        private float deathStart = -1f;
         private Dictionary<string, string> fallback;
 
         private void Awake()
@@ -141,7 +142,19 @@ namespace Raccooninja
         {
             if (Animator == null) return;
 
-            if (health && health.IsDead) { Play(death); return; }
+            if (health && health.IsDead)
+            {
+                // Play the death animation once, then hold its last frame (lying down) even if the clip loops.
+                if (deathStart < 0f) { deathStart = Time.time; Animator.speed = 1f; Play(death, restart: true); }
+                else if (Animator.speed > 0f && current != null &&
+                         Time.time - deathStart >= (clipLengths.TryGetValue(current, out float len) ? len : 1f))
+                {
+                    Animator.Play(current, 0, 0.999f);
+                    Animator.speed = 0f;
+                }
+                return;
+            }
+            if (deathStart >= 0f) { deathStart = -1f; Animator.speed = 1f; } // revived (dev tools)
             if (oneShot != null)
             {
                 if (Time.time < oneShotUntil) return;

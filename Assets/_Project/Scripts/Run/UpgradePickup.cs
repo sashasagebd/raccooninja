@@ -54,6 +54,7 @@ namespace Raccooninja
                     if (Time.time > nextDeniedMessage)
                     {
                         nextDeniedMessage = Time.time + 1f;
+                        Sfx.Play("deny");
                         DebugHUD.Message($"{upgrade.displayName} costs {price} shinies");
                     }
                     return;
@@ -61,6 +62,7 @@ namespace Raccooninja
             }
 
             stats.Apply(upgrade);
+            Sfx.Play(price > 0 ? "buy" : "pickup", 1f, 0f);
             DebugHUD.Message($"Got {upgrade.displayName}: {upgrade.description}");
             Destroy(gameObject);
         }

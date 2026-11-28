@@ -14,6 +14,7 @@ namespace Raccooninja
         {
             if (used || other.GetComponentInParent<PlayerController>() == null) return;
             used = true;
+            Sfx.Play("floor_exit", 1f, 0f);
             if (RunManager.Instance) RunManager.Instance.GoToNextFloor();
         }
     }

@@ -183,6 +183,7 @@ namespace Raccooninja
                     FacePlayer();
                     windupUntil = now + windupTime;
                     v.x = 0f;
+                    Sound("telegraph");
                 }
             }
             else
@@ -214,6 +215,7 @@ namespace Raccooninja
             chargeUntil = now + chargeWindup * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f);
             chargeChance = 0f;
             PlayAnim("charge", 0f); // hold the head-down pose as the telegraph
+            Sound("telegraph_heavy");
         }
 
         private Vector2 UpdateCharge(Vector2 v, float now)
@@ -229,6 +231,7 @@ namespace Raccooninja
                         chargeUntil = now + chargeDistance / chargeSpeed + 0.25f; // safety cap if it's blocked
                         chargeHitbox.SetActive(true);
                         PlayAnim("charge");
+                        Sound("charge");
                     }
                     break;
 
@@ -239,6 +242,7 @@ namespace Raccooninja
                         EndCharge(now);
                         v = new Vector2(-facing * 3f, 4f);
                         Stagger(wallBonkStun, 1f);
+                        Sound("bonk");
                         CameraShake.Add(0.15f);
                         break;
                     }
@@ -290,6 +294,7 @@ namespace Raccooninja
             Vector2 muzzle = (Vector2)transform.position + new Vector2(muzzleOffset.x * facing, muzzleOffset.y);
             Vector2 dir = aimAtPlayer ? (Vector2)player.position - muzzle : new Vector2(facing, 0f);
             EnemyProjectile.Spawn(muzzle, dir, shot);
+            Sound("shoot");
         }
 
         protected override void OnStaggered()   // stagger cancels the shot and the charge
