@@ -157,7 +157,7 @@ namespace Raccooninja
             // ---- Player
             GUILayout.Space(10);
             GUILayout.Label("<b>Player</b>", label);
-            DevSettings.InfiniteHealth = GUILayout.Toggle(DevSettings.InfiniteHealth, " Infinite health (F1, any scene; hits still land)");
+            DevSettings.InfiniteHealth = GUILayout.Toggle(DevSettings.InfiniteHealth, " Infinite health (F1 or `, any scene; hits still land)");
             godMode = GUILayout.Toggle(godMode, " God mode (no damage)");
             infiniteKi = GUILayout.Toggle(infiniteKi, " Infinite Ki");
             NavDebug.ShowPaths = GUILayout.Toggle(NavDebug.ShowPaths, " Show enemy paths (turn on Gizmos in the Game view)");

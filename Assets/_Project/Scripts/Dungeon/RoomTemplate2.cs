@@ -30,6 +30,8 @@ namespace Raccooninja
         public RoomTypeMask allowedTypes = RoomTypeMask.All;
         public Vector2Int sizeInCells = Vector2Int.one;
         [Min(0.01f)] public float weight = 1f;
+        [Tooltip("The room's one idea (\"bridge\", \"pogo pit\", \"sap pool\"…). A floor avoids repeating ideas.")]
+        public string idea = "";
         public List<Door> doors = new();
 
         [Header("Points")]
@@ -43,7 +45,7 @@ namespace Raccooninja
 
         public TemplateInfo ToInfo()
         {
-            var info = new TemplateInfo { Size = sizeInCells, Allowed = allowedTypes, Weight = weight, Source = this };
+            var info = new TemplateInfo { Size = sizeInCells, Allowed = allowedTypes, Weight = weight, Source = this, Idea = idea ?? "" };
             foreach (var d in doors)
                 info.Doors.Add(new DoorInfo { Cell = d.cell, Side = d.side, Slot = d.slot, Reachable = d.reachable });
             return info;

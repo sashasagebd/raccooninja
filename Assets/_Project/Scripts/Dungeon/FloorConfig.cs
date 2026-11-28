@@ -101,6 +101,9 @@ namespace Raccooninja
             InsideMax = v2TrunkColumns.y,
             OutsideBranchChance = useTrunkZones ? outsideBranchChance : 1f,
             MarkShafts = markShafts,
+            ChallengeChance = 0.5f,
+            SecretChance = 0.45f,
+            TraversalChance = 0.6f,
         };
     }
 }

@@ -9,6 +9,10 @@ namespace Raccooninja
     /// </summary>
     public class EnemySporePuff : EnemyBase
     {
+        public override SpawnSpot PreferredSpawn => SpawnSpot.Platform; // overlooks the fight
+        public override float MinSpawnWidth => 2f;
+        public override EnemyRole Role => EnemyRole.Ranged;
+
         private enum State { Idle, Windup, Cooldown }
 
         [Header("Spores")]

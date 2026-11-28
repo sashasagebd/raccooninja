@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using Random = System.Random;
 
@@ -42,6 +43,12 @@ namespace Raccooninja
         public Transform RewardSpawn { get; private set; }
         /// <summary>This floor's reward combat room: a free upgrade appears when it's cleared.</summary>
         public bool GivesRewardOnClear { get; set; }
+        /// <summary>Pacing: multiplies this room's threat budget (breathers &lt; 1, the run-up to the exit &gt; 1).</summary>
+        public float BudgetScale { get; set; } = 1f;
+        /// <summary>One enemy here is always an elite (challenge rooms).</summary>
+        public bool ForceElite { get; set; }
+        /// <summary>Secret rooms stay off the minimap until found.</summary>
+        public bool Hidden { get; set; }
 
         /// <summary>v1 only (null for v2 rooms).</summary>
         public RoomNode Node { get; private set; }
@@ -58,6 +65,11 @@ namespace Raccooninja
         private List<(GameObject blocker, bool connected)> doors = new();
         private Transform[] enemySpawns = Array.Empty<Transform>();
         private readonly List<Health> alive = new();
+        private List<GameObject> pendingWave = new();
+        private Vector2 lastPlayerPos;
+
+        /// <summary>Seconds an enemy takes to appear (with a warning effect) before it can act.</summary>
+        public const float SpawnTelegraph = 0.6f;
         private const float InnerMargin = 2f; // must be this far inside before the room locks
 
         /// <summary>v1 (same-size rooms) convenience.</summary>
@@ -97,13 +109,14 @@ namespace Raccooninja
             ExitDoor = setup.ExitDoor;
             config = floorConfig;
             rng = random;
+            ApplyVariants();
             // Enemies path within the room (platform graph built lazily from the room's colliders).
             navArea = GetComponent<NavArea>();
             if (navArea == null) navArea = gameObject.AddComponent<NavArea>(); // (no ?? : Unity fake-null)
             navArea.Bounds = Bounds;
             ApplyBlockers(sealAll: false);
 
-            bool isFight = Type == RoomType.Combat || Type == RoomType.Boss || Type == RoomType.Shaft;
+            bool isFight = Type == RoomType.Combat || Type == RoomType.Boss || Type == RoomType.Shaft || Type == RoomType.Challenge;
             if (!isFight) State = RoomState.Cleared;
         }
 
@@ -120,17 +133,19 @@ namespace Raccooninja
         public void TickPlayerInside(Vector2 playerPos)
         {
             Visited = true;
-            if (State == RoomState.Unvisited && FullyInside(playerPos)) BeginFight();
+            Hidden = false;
+            lastPlayerPos = playerPos;
+            if (State == RoomState.Unvisited && FullyInside(playerPos)) BeginFight(playerPos);
         }
 
-        private void BeginFight()
+        private void BeginFight(Vector2 playerPos)
         {
             if (Type == RoomType.Boss && config.bossPrefab != null)
             {
                 Vector3 pos = RewardSpawn ? RewardSpawn.position : (Vector3)Bounds.center;
                 Track(Instantiate(config.bossPrefab, pos, Quaternion.identity, transform));
             }
-            else SpawnEnemies();
+            else SpawnEnemies(playerPos);
 
             if (alive.Count == 0)
             {
@@ -142,33 +157,247 @@ namespace Raccooninja
             Sfx.Play("door_lock", 1f, 0.03f);
         }
 
-        private void SpawnEnemies()
+        // ================================================================== encounters
+
+        /// <summary>
+        /// Fills the room by THREAT BUDGET instead of a flat count: each enemy costs 1–3, the budget grows with room
+        /// size and pacing (<see cref="BudgetScale"/>), and the group mixes roles (melee / ranged / filler) instead of
+        /// stacking one kind. Big rooms (2×2+) hold back ~40% as a second wave that arrives when the first is nearly
+        /// dead. Every enemy appears with a short warning (<see cref="SpawnTelegraph"/>). Rarely, one is an elite.
+        /// </summary>
+        private void SpawnEnemies(Vector2 playerPos)
         {
             List<GameObject> enemies = config.IsOutsideZone(Zone) && config.outsideEnemyPrefabs.Count > 0
                 ? config.outsideEnemyPrefabs
                 : config.enemyPrefabs;
-            if (enemies.Count == 0 || enemySpawns.Length == 0) return;
+            if (enemies.Count == 0) return;
 
             int min = Mathf.Max(0, config.enemiesPerRoom.x);
             int max = Mathf.Max(min, config.enemiesPerRoom.y);
-            // Bigger rooms get a few more enemies (v2): +1 per extra cell, capped by spawn points.
-            int extra = Mathf.Max(0, Cells.w * Cells.h - 1);
-            int count = Mathf.Min(rng.Next(min, max + 1) + extra, enemySpawns.Length);
+            int extra = Mathf.Max(0, Cells.w * Cells.h - 1);            // bigger rooms: +1 enemy's worth per extra cell
+            int wanted = rng.Next(min, max + 1) + extra;
+            int budget = Mathf.Max(1, Mathf.RoundToInt(wanted * 2 * BudgetScale)); // ~2 per enemy on average
 
-            // Shuffle spawn points so enemies don't always appear in the same spots.
+            List<GameObject> group = Compose(enemies, budget);
+            if (group.Count == 0) return;
+
+            // Waves: big rooms keep the last ~40% back.
+            var wave1 = group;
+            pendingWave = new List<GameObject>();
+            if (Cells.w * Cells.h >= 4 && group.Count >= 4)
+            {
+                int first = Mathf.CeilToInt(group.Count * 0.6f);
+                wave1 = group.GetRange(0, first);
+                pendingWave = group.GetRange(first, group.Count - first);
+            }
+
+            int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
+            bool elite = ForceElite || rng.NextDouble() < 0.05 + 0.02 * floorIndex;
+            int eliteIndex = -1;
+            if (elite)
+            {
+                eliteIndex = wave1.FindIndex(p => p.GetComponent<EnemyBase>() is EnemyBase b && b.Role != EnemyRole.Filler);
+                if (eliteIndex < 0) eliteIndex = 0;
+            }
+
+            if (PlaceGroup(wave1, playerPos, eliteIndex)) return;
+
+            // Fallback (no nav data): the template's fixed spawn points.
+            if (enemySpawns.Length == 0) return;
             var shuffled = new List<Transform>(enemySpawns);
             for (int i = shuffled.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(i + 1);
                 (shuffled[i], shuffled[j]) = (shuffled[j], shuffled[i]);
             }
+            for (int i = 0; i < Mathf.Min(wave1.Count, shuffled.Count); i++)
+                if (shuffled[i]) Track(Instantiate(wave1[i], shuffled[i].position, Quaternion.identity, transform));
+            pendingWave.Clear();
+        }
 
-            for (int i = 0; i < count; i++)
+        /// <summary>Pick enemies until the budget runs out, favoring roles and types the group doesn't have yet.</summary>
+        private List<GameObject> Compose(List<GameObject> pool, int budget)
+        {
+            var group = new List<GameObject>();
+            var counts = new Dictionary<GameObject, int>();
+            var roles = new HashSet<EnemyRole>();
+            for (int guard = 0; guard < 24 && budget > 0; guard++)
             {
-                if (shuffled[i] == null) continue;
-                GameObject prefab = enemies[rng.Next(enemies.Count)];
-                Track(Instantiate(prefab, shuffled[i].position, Quaternion.identity, transform));
+                var affordable = pool.Where(p => p && Cost(p) <= budget).ToList();
+                if (affordable.Count == 0) break;
+                float Weight(GameObject p)
+                {
+                    counts.TryGetValue(p, out int n);
+                    var b = p.GetComponent<EnemyBase>();
+                    float w = 1f / (1f + 1.5f * n);                       // diminishing repeats
+                    if (b && !roles.Contains(b.Role)) w *= 2f;              // a new role is welcome
+                    return w;
+                }
+                float total = affordable.Sum(Weight);
+                double roll = rng.NextDouble() * total;
+                GameObject pick = affordable[affordable.Count - 1];
+                foreach (var p in affordable) { roll -= Weight(p); if (roll <= 0) { pick = p; break; } }
+
+                group.Add(pick);
+                counts.TryGetValue(pick, out int c);
+                counts[pick] = c + 1;
+                if (pick.GetComponent<EnemyBase>() is EnemyBase eb) roles.Add(eb.Role);
+                budget -= Cost(pick);
             }
+            return group;
+        }
+
+        private static int Cost(GameObject prefab) => prefab.GetComponent<EnemyBase>() is EnemyBase b ? Mathf.Max(1, b.ThreatCost) : 2;
+
+        /// <summary>
+        /// Places enemies on the room's real surfaces via <see cref="SpawnPlanner"/> (by type preference, spread over the
+        /// whole room, away from the player, doors and drop lanes), each appearing after a short warning.
+        /// False if the room has no nav data.
+        /// </summary>
+        private bool PlaceGroup(List<GameObject> group, Vector2 playerPos, int eliteIndex)
+        {
+            NavGraph graph = navArea ? navArea.Graph : null;
+            if (graph == null || graph.Surfaces.Count == 0) return false;
+
+            var surfaces = new List<SpawnPlanner.Surface>();
+            foreach (var s in graph.Surfaces) surfaces.Add(new SpawnPlanner.Surface { xMin = s.xMin, xMax = s.xMax, y = s.y });
+
+            var doorCenters = new List<Vector2>();
+            var lanes = new List<Rect>();
+            var size = new Vector2Int(Cells.w, Cells.h);
+            foreach (var d in OpenDoors)
+            {
+                Rect o = DoorGeometry.Opening(d, size);
+                o.position += Bounds.min;
+                if (d.Side == Side.Left || d.Side == Side.Right) doorCenters.Add(o.center);
+                else if (d.Side == Side.Up) lanes.Add(new Rect(o.xMin - 1f, Bounds.yMin, o.width + 2f, Bounds.height));
+            }
+
+            int ground = LayerMask.GetMask("Ground");
+            bool Blocked(Vector2 p, bool air)
+            {
+                if (air) return Physics2D.OverlapCircle(p, 0.8f, ground) != null;
+                // don't start on thorns, sap or a bounce pad
+                foreach (var c in Physics2D.OverlapBoxAll(p + new Vector2(0f, 0.3f), new Vector2(1.6f, 0.8f), 0f))
+                    if (c.GetComponent<Hazard>() || c.GetComponent<BouncePad>() || c.GetComponent<SapSurface>()) return true;
+                return false;
+            }
+
+            var planner = new SpawnPlanner(surfaces, Bounds, playerPos, doorCenters, lanes, Blocked, rng);
+            if (planner.SpotCount == 0) return false;
+            foreach (var h in alive) if (h) planner.Reserve(h.transform.position); // second waves avoid the survivors
+
+            int placed = 0;
+            for (int i = 0; i < group.Count; i++)
+            {
+                GameObject prefab = group[i];
+                var brain = prefab.GetComponent<EnemyBase>();
+                SpawnPlanner.Spot? spot = planner.Take(brain ? brain.PreferredSpawn : SpawnSpot.Anywhere,
+                                                       brain ? brain.MinSpawnWidth : 2.5f);
+                if (spot == null) break;
+                Vector2 pos = spot.Value.Position;
+                if (!spot.Value.InAir) pos.y += FeetToPivot(prefab) + 0.05f; // stand the collider's bottom on the surface
+                GameObject enemy = Instantiate(prefab, pos, Quaternion.identity, transform);
+                enemy.SetActive(false);                                       // appears after the warning
+                Track(enemy);
+                StartCoroutine(SpawnIn(enemy, pos, i == eliteIndex));
+                placed++;
+            }
+            return placed > 0;
+        }
+
+        /// <summary>Warning effect where an enemy is about to appear, then the enemy itself.</summary>
+        private System.Collections.IEnumerator SpawnIn(GameObject enemy, Vector2 pos, bool elite)
+        {
+            bool trunk = config != null && config.useTrunkZones && !config.IsOutsideZone(Zone);
+            Color dust = trunk ? new Color(0.75f, 0.55f, 0.3f, 0.8f) : new Color(0.45f, 0.85f, 0.35f, 0.8f); // bark / leaves
+            if (elite) dust = new Color(1f, 0.8f, 0.3f, 0.9f);
+            Vector2 center = pos + Vector2.up * 0.4f;
+            float end = Time.time + SpawnTelegraph;
+            if (EnemyBase.IsOnScreen(center)) Sfx.Play("spawn", 0.5f);
+            while (Time.time < end)
+            {
+                FxSprite.Spawn(ProceduralSprites.Ring, center, Vector2.one * 2.2f, Vector2.one * 0.3f, dust, 0.25f);
+                Vector2 p = center + new Vector2((float)rng.NextDouble() * 1.6f - 0.8f, (float)rng.NextDouble() * 1.2f - 0.3f);
+                FxSprite.Spawn(ProceduralSprites.SoftCircle, p, Vector2.one * 0.35f, Vector2.one * 0.1f, dust, 0.3f);
+                yield return new WaitForSeconds(0.12f);
+            }
+            if (enemy == null) yield break;
+            enemy.SetActive(true);
+            FxSprite.Spawn(ProceduralSprites.SoftCircle, center, Vector2.one * 0.6f, Vector2.one * 2.2f,
+                           new Color(dust.r, dust.g, dust.b, 0.5f), 0.2f);
+            if (elite && enemy.GetComponent<EnemyBase>() is EnemyBase b) b.MakeElite();
+        }
+
+        /// <summary>Distance from a prefab's pivot down to the bottom of its body collider (world units).</summary>
+        private static float FeetToPivot(GameObject prefab)
+        {
+            var col = prefab.GetComponent<BoxCollider2D>();
+            float scaleY = Mathf.Abs(prefab.transform.localScale.y);
+            return col ? (col.size.y * 0.5f - col.offset.y) * scaleY : 0.5f;
+        }
+
+        // ================================================================== variants, traversal, secrets
+
+        /// <summary>
+        /// Variant layers (for hand-made rooms, also used by the placeholder builder). Children named
+        /// <c>Variant_&lt;Group&gt;_&lt;Option&gt;</c>: exactly one option per group stays on. Children named
+        /// <c>Optional_&lt;Name&gt;</c> are on half the time; <c>Optional70_&lt;Name&gt;</c> sets the percent.
+        /// Keep variant pieces non-essential: doors must stay reachable with any combination.
+        /// </summary>
+        private void ApplyVariants()
+        {
+            var groups = new Dictionary<string, List<GameObject>>();
+            foreach (Transform t in GetComponentsInChildren<Transform>(true))
+            {
+                string n = t.name;
+                if (n.StartsWith("Variant_"))
+                {
+                    string[] parts = n.Split('_');
+                    if (parts.Length < 3) continue;
+                    if (!groups.TryGetValue(parts[1], out var list)) groups[parts[1]] = list = new List<GameObject>();
+                    list.Add(t.gameObject);
+                }
+                else if (n.StartsWith("Optional"))
+                {
+                    int underscore = n.IndexOf('_');
+                    if (underscore < 0) continue;
+                    string digits = n.Substring(8, underscore - 8);
+                    float chance = int.TryParse(digits, out int pct) ? Mathf.Clamp01(pct / 100f) : 0.5f;
+                    t.gameObject.SetActive(rng.NextDouble() < chance);
+                }
+            }
+            foreach (var list in groups.Values)
+            {
+                int keep = rng.Next(list.Count);
+                for (int i = 0; i < list.Count; i++) list[i].SetActive(i == keep);
+            }
+        }
+
+        /// <summary>Traversal rooms: shinies on the highest surfaces (the reward for climbing).</summary>
+        public void SpawnTraversalShinies()
+        {
+            NavGraph graph = navArea ? navArea.Graph : null;
+            if (graph == null) return;
+            var spots = graph.Surfaces.Where(s => s.Width >= 1.5f && s.y < Bounds.yMax - 2.5f)
+                                      .OrderByDescending(s => s.y).ToList();
+            var placed = new List<Vector2>();
+            foreach (var s in spots)
+            {
+                if (placed.Count >= 6) break;
+                var p = new Vector2((s.xMin + s.xMax) * 0.5f, s.y + 0.8f);
+                if (placed.Any(q => Vector2.Distance(p, q) < 3f)) continue;
+                ShinyPickup.Spawn(p, transform, placed.Count == 0 ? 4 : 2); // the highest one is worth more
+                placed.Add(p);
+            }
+        }
+
+        /// <summary>Open a door that was hidden (secret wall broken).</summary>
+        public void RevealDoor(GameObject blocker)
+        {
+            for (int i = 0; i < doors.Count; i++)
+                if (doors[i].blocker == blocker) doors[i] = (blocker, true);
+            ApplyBlockers(sealAll: State == RoomState.Locked);
         }
 
         private void Track(GameObject enemy)
@@ -182,6 +411,15 @@ namespace Raccooninja
         private void OnEnemyDied(Health h)
         {
             alive.Remove(h);
+            // Second wave when the first is nearly gone.
+            if (pendingWave.Count > 0 && alive.Count <= 1 && State == RoomState.Locked)
+            {
+                var wave = pendingWave;
+                pendingWave = new List<GameObject>();
+                Sfx.Play("wave_horn", 1f, 0f);
+                DebugHUD.Message("Another wave!", 1.2f);
+                if (PlaceGroup(wave, lastPlayerPos, -1)) return;
+            }
             if (alive.Count == 0 && State == RoomState.Locked) Clear();
         }
 

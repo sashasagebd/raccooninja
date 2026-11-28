@@ -406,6 +406,22 @@ chambers. Outcrop halls are a long branch out into the open.
 3. **Scene-view overlays** on `RoomTemplate2`: blue drop lanes and floor-hole zones, orange door safe-zone circles,
    plus the existing cell grid, slots and doors.
 
+### Hand-made rooms: the beginner approach (agreed Nov 28)
+1. **Order:** 4 pockets (1×1) → 3 halls (2×1) → 3 shafts (1×2, 1×3) → 2 arenas (2×2). That's about 12 Canopy rooms.
+   Arenas are the hardest, so do them last.
+2. **One idea per room, written first** as one sentence ("a thorn pit with two pogo targets"). That's also its
+   `idea` tag.
+3. **Sketch on graph paper** (1 square = 1 unit; a cell is 24×16). Use the movement numbers: steps ≤ 3, gaps ≤ 5,
+   headroom ≥ 2.5, a ledge under every raised door, clear drop lanes under ceiling doors, the first ~6 units
+   past a door calm.
+4. **Greybox, play, fix:** paint about 10 minutes, play about 5, fix what felt bad. Run the validator every time.
+   Art comes later: the tiles skin themselves.
+5. **Then add variety** with `Variant_` / `Optional` layers (never on pieces needed to reach a door).
+6. **Steal structure:** screenshot a room you like (Hollow Knight, Dead Cells), work out its one idea, and rebuild it
+   as a greybox.
+7. **Avoid:** clutter (most of a room should be air), low ceilings, flat featureless floors, perfect symmetry everywhere,
+   platforms in drop lanes.
+
 ### Room templates (v1, current: how to author rooms cheaply)
 - All rooms on a floor are the same size (default **40×24 units**). The camera scrolls inside a room.
 - Every template has openings in **standard positions**:
@@ -421,6 +437,55 @@ chambers. Outcrop halls are a long branch out into the open.
 - Make variety with ~4 sub-layouts per biome (open arena, vertical shaft, platform gauntlet,
   spike corridor), then mirror them horizontally for free variety.
 
+### Enemy spawning (decided and built, Nov 28)
+Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not just the template's fixed points
+(`SpawnPlanner`, used by `Room`). The fixed points are kept as a fallback.
+- **Per-type preference** (`EnemyBase.PreferredSpawn`, `MinSpawnWidth`):
+  - **Caterpillar Crawler:** platforms, ≥ 3 wide (fills out the space).
+  - **Spore Puff:** platforms (overlooking the fight).
+  - **Bark Beetle:** the floor, a lane ≥ 8.
+  - **Crow Bomber:** in the air, 4 units above a surface.
+  - **Ronin Rat and Termite:** anywhere, leaning toward platforms.
+
+  If no spot fits, the preference relaxes (any ground spot, then anything free). Walkers are never placed mid-air.
+- **Spread:** each enemy takes the free spot farthest from the ones already placed, with a bonus for a new height and
+  some randomness. Enemies start at least 2.5 apart.
+- **Fairness:** no spawns within 7 units of the player (who just walked in), within 5 of an open side door, under a
+  ceiling opening (drop lane), or on thorns, sap or bounce pads.
+- **Tested** (2,000 seeded arenas): caterpillars 100% on platforms, about 25% of all enemies on the floor, 0 rule breaks.
+
+### Encounters (decided and built, Nov 28)
+- **Threat budget** instead of a flat count. Costs (`EnemyBase.ThreatCost`): Caterpillar 1; Rat, Crow, Spore Puff 2;
+  Termite, Beetle 3. Budget = (the floor's enemies-per-room roll + 1 per extra cell) × 2 × the room's pacing scale.
+- **Mixed groups:** picks favor roles the group lacks (`EnemyRole`: Melee = Rat, Beetle; Ranged = Termite, Crow, Puff;
+  Filler = Caterpillar) and repeats get rarer.
+- **Waves:** rooms of 2×2 or more with 4+ enemies hold back ~40% as a second wave. It arrives (with a horn) when 1 or
+  fewer of the first wave are left, placed away from the player and the survivors.
+- **Spawn-in warning:** every enemy appears after **0.6 s** of swirling leaves (Canopy), bark dust (Trunk) or gold
+  (elite). It can't act or be hurt until then.
+- **Elites:** 5% chance per room (+2% per floor), always in challenge rooms; never a Caterpillar. +80% HP, +0.3 knockback
+  resist, ×2+2 shinies, and a pulsing golden aura.
+
+### Floor pacing and room roles (decided and built, Nov 28)
+- **Main-path curve:** fight budgets ramp from **0.75×** after the start to **1.25×** at the exit, and every 3rd path
+  fight is a **0.5× breather**. Branch fights stay 1×.
+- **Traversal room** (~50% of floors): one middle main-path room with no enemies. Shinies sit on the highest
+  platforms (2 each, 4 for the top one). Uses combat templates.
+- **Challenge room** (~50%): its own side branch (bigger rooms preferred). 1.6× budget plus a guaranteed elite; clearing
+  it raises an item totem.
+- **Secret room** (~45%): its own side branch, walled off by a **cracked wall** (lighter tint, crack lines, bits
+  crumbling off). 3 slashes break it ("A hidden passage!"). Inside: 4 shinies, and half the time an item totem.
+  It's off the minimap until found. Uses treasure templates.
+- **Reserved branches:** shop, bath, secret and challenge each get their own dead end (`GenRoom.ReservedFor`), and
+  nothing else attaches to it. Treasure takes the deepest spare dead end; if none is left, an off-path combat room,
+  then a path room, then (rarely) the secret or challenge room.
+- **Variety:** a floor avoids reusing a template (weight ×0.15) or repeating a room's **idea** tag (×0.4).
+- **Variant layers** (`Room.ApplyVariants`, for hand-made rooms too): children named `Variant_<Group>_<Option>` keep
+  one option per group; `Optional_<Name>` children appear 50% of the time (`Optional70_<Name>` = 70%). The placeholder
+  builder uses them for the Trunk floor feature (mushroom / sap / none), arena perches (70%) and the arena pyramid (75%).
+- **Tested:** 10,000 layouts (shop and bath forced on every floor): 0 failures and 0 unsolvable layouts, every floor
+  has a treasure room. Secret 44%, challenge 50%, traversal 42–51%.
+
 ### Room catalog
 **Room types** (gameplay role, assigned by the generator)
 
@@ -432,10 +497,12 @@ chambers. Outcrop halls are a long branch out into the open.
 | **Treasure** | Deepest dead end (prefers outside/outcrop rooms) | An item totem: walk up, pick 1 of 3 cards | ✅ |
 | **Reward combat** | One random combat room per floor | A normal fight; an item totem rises when it's cleared | ✅ |
 | **Shop** | 1×1 dead end on shop floors (floors 2, 3, 5, 6) | 3 loot-table items priced by rarity (15 / 30 / 55) (later: rerolls) | ✅ |
+| **Traversal** | One middle main-path room (~50% of floors) | No enemies; shinies on the highest platforms. A breather that rewards climbing | ✅ |
+| **Challenge** | Its own side branch (~50% of floors) | 1.6× budget with a guaranteed elite; an item totem rises when cleared. Orange on the minimap until cleared | ✅ |
+| **Secret** | Its own side branch (~45%), behind a cracked wall (3 slashes) | 4 shinies, 50% an item totem. Hidden from the minimap until found | ✅ |
 | **Bath** | **Exactly one per level, on a random floor that is never the level's first** (Canopy: floor 2 or 3; Trunk: 5 or 6). A 1×1 dead end, like the shop | A steaming hot spring. Stand in it and press **Up** to pay **10 shinies** and heal **half your missing masks, rounded up** (5 max with 2 left → heals 2). One soak per bath; it won't charge you at full health | ✅ |
 | **Exit** | Last room on the main path, bottom row | Hole in the floor drops you to the next floor | ✅ |
 | **Boss** | Boss floors: Start → Boss → Exit | Spawns the floor's boss | ✅ code, 📝 no boss yet |
-| Secret / Challenge | Behind breakable walls, or a no-hit challenge | Rewards | 📝 later |
 
 **Zones (decided):** with trunk zones on, the middle grid columns are **inside** the trunk and
 the outer columns are **outside** (leafy outcrops). The main path always stays inside. Each zone
@@ -862,9 +929,16 @@ Rules:
 **Current items by rarity (27, built)**
 - **Common (10):** Sharp Claws, Quick Paws, Heavy Paws, Trash-Lid Armor, Whetstone, Thick Fur, Fleet Feet, Acorn Cap,
   Keen Eyes, Inner Ki
-- **Uncommon (14):** Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Momentum, Counter-Slash,
+- **Uncommon (16):** Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Momentum, Counter-Slash,
   Exploit Weakness (a *conditional* multiplier, like Risk of Rain's Crowbar, so not Legendary), Scavenger, Thorn Mantle,
-  Wall Slam, Shadow Riposte, Static Whiskers, Ember Claws
+  Wall Slam, Shadow Riposte, Static Whiskers, Ember Claws, **Claw Wave**, **Temple Bell**
+
+**Added Nov 28 (user request):**
+| Item | Rarity | Build | First copy | Each extra copy |
+|---|---|---|---|---|
+| **Claw Wave** | Uncommon | General | Every slash flings a crescent wave in the slash direction (6 units, passes through enemies, stops at walls): 20% slash per enemy | +10% |
+| **Temple Bell** | Uncommon | Riposte | A successful parry rings out: 120% slash to every enemy within 3 units (the parried attacker is staggered, so it takes ×2) | +40%, +0.5 radius |
+New hook: `UpgradeEffect.OnSlash(direction)` (every slash, hit or miss).
 - **Legendary (3):** Lucky Bottle Cap, Ringtail Talisman, Ripple Charm
 
 **Item list approved (Nov 28)**, with one flag: **Lucky Bottle Cap and Ringtail Talisman need rework and may be
@@ -1194,7 +1268,7 @@ from source at `~/src/aseprite/build/bin/aseprite` (personal use).
 - "Scene has been modified" prompts are usually the Pixel Perfect Camera recalculating. **Save** is safe.
 - **Rooms only exist in Play mode** (generated per floor). To inspect a room, open its prefab.
 
-**Dev tools:** **F1** = infinite health in any scene (hits still land). The **Dev Sandbox** panel (Tab) has items +/−,
+**Dev tools:** **F1** or **`** (backquote, for laptops where F1 is a media key) = infinite health in any scene (hits still land). The minimap (top right) is always on. The **Dev Sandbox** panel (Tab) has items +/−,
 god mode, infinite Ki, slash hitbox overlay, enemy AI toggle, respawn, time scale, enemy path drawing,
 build/effect status. RunManager **Start Floor** jumps to a floor (3 = first Trunk floor).
 
@@ -1220,6 +1294,15 @@ straight into the project. Hand-made files with the same names replace them.
 4. **Phase 4, Canopy polish:** hand-painted Tilemap rooms (generation v2 step 4), parallax backgrounds, lit sprites, a
    playtest with about 5 people.
 5. **Phase 5:** movement abilities and gated arenas, Trunk art and boss, parked builds, meta progression.
+
+**Room generation plan (agreed Nov 28):**
+1. Encounters (built).
+2. Variant layers and idea tags (built).
+3. Floor pacing plus traversal, challenge and secret rooms (built).
+4. **Next:** Tilemap room tools (the "New V2 Room" menu, door markers, validator), then the user hand-paints rooms
+   (beginner approach in the room design guide).
+5. Readability: landmarks, exit cues, minimap reveal (the minimap already shows only visited rooms).
+6. Biome mechanics (Canopy: wind, swaying branches, bounce leaves; Trunk: sap, mushrooms, breakable bark floors).
 
 **Open decisions:** rework or remove Lucky Bottle Cap and Ringtail Talisman (flagged)? Boss 1 choice? Run length (currently 2 levels × 3 floors)?
 

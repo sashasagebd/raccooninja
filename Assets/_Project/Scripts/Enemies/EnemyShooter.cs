@@ -16,6 +16,9 @@ namespace Raccooninja
     /// </summary>
     public class EnemyShooter : EnemyBase, IParryable
     {
+        public override int ThreatCost => 3;
+        public override EnemyRole Role => EnemyRole.Ranged;
+
         private enum State { Patrol, Notice, Engage }
         private enum Charge { None, Windup, Charging, Recover }
 

@@ -37,6 +37,9 @@ namespace Raccooninja
         public virtual void OnDashTick(EffectContext ctx, int stacks) { }
         public virtual void OnDashEnded(EffectContext ctx, int stacks) { }
 
+        /// <summary>The player started a slash (hit or miss).</summary>
+        public virtual void OnSlash(EffectContext ctx, int stacks, AttackDirection direction) { }
+
         /// <summary>A down-slash bounced the player.</summary>
         public virtual void OnPogo(EffectContext ctx, int stacks, Vector2 position) { }
         public virtual void OnLanded(EffectContext ctx, int stacks, float fallSpeed) { }

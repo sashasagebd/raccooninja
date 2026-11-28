@@ -9,6 +9,9 @@ namespace Raccooninja
     /// </summary>
     public class EnemyCrow : EnemyBase
     {
+        public override SpawnSpot PreferredSpawn => SpawnSpot.Air;
+        public override EnemyRole Role => EnemyRole.Ranged;
+
         private enum State { Patrol, Track, Windup }
 
         [Header("Flight")]

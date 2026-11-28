@@ -8,6 +8,11 @@ namespace Raccooninja
     /// </summary>
     public class EnemyCrawler : EnemyBase
     {
+        public override SpawnSpot PreferredSpawn => SpawnSpot.Platform; // fills out the platforms
+        public override float MinSpawnWidth => 3f;
+        public override int ThreatCost => 1;
+        public override EnemyRole Role => EnemyRole.Filler;
+
         [Header("Crawler")]
         [SerializeField] private float speed = 1.6f;
         [Tooltip("How far ahead to check for a ledge.")]

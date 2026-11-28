@@ -475,6 +475,8 @@ namespace Raccooninja.EditorTools
             var lucky = CreateOrLoad<LuckyBottleCapEffect>($"{EffectDir}/Effect_LuckyBottleCap.asset");
             var ringtail = CreateOrLoad<RingtailTalismanEffect>($"{EffectDir}/Effect_RingtailTalisman.asset");
             var ripple = CreateOrLoad<RippleCharmEffect>($"{EffectDir}/Effect_RippleCharm.asset");
+            var clawWave = CreateOrLoad<ClawWaveEffect>($"{EffectDir}/Effect_ClawWave.asset");
+            var bell = CreateOrLoad<TempleBellEffect>($"{EffectDir}/Effect_TempleBell.asset");
 
             const Rarity C = Rarity.Common, U = Rarity.Uncommon, L = Rarity.Legendary;
             var none = new StatModifier[0];
@@ -545,6 +547,12 @@ namespace Raccooninja.EditorTools
                 ("EmberClaws", "Ember Claws", "15% chance on hit to ignite: 4 burn ticks of 15% over 2 s (+2 ticks per stack)",
                     new Color(1f, 0.55f, 0.2f), BuildTag.None, U, none, none, ember),
 
+                // ---- Slash / parry payoffs
+                ("ClawWave", "Claw Wave", "Every slash flings a small wave that passes through enemies for 20% (+10% per stack)",
+                    new Color(0.8f, 0.95f, 1f), BuildTag.None, U, none, none, clawWave),
+                ("TempleBell", "Temple Bell", "Parrying rings a bell: 120% damage to enemies within 3 (+40%, +0.5 radius per stack)",
+                    new Color(1f, 0.85f, 0.4f), BuildTag.Riposte, U, none, none, bell),
+
                 // ---- Legendary (build-wide multipliers)
                 ("LuckyBottleCap", "Lucky Bottle Cap", "Every chance-based item rolls one extra time and keeps the best (+1 roll per stack)",
                     new Color(1f, 0.85f, 0.25f), BuildTag.None, L, none, none, lucky),
@@ -589,6 +597,8 @@ namespace Raccooninja.EditorTools
                 ("ThornMantle", new[] { "ThickFur", "CounterSlash", "Whetstone" }),
                 ("StaticWhiskers", new[] { "LuckyBottleCap", "RippleCharm", "Whetstone" }),
                 ("EmberClaws", new[] { "LuckyBottleCap", "RippleCharm", "Whetstone" }),
+                ("ClawWave", new[] { "QuickPaws", "SharpClaws", "Whetstone", "RippleCharm" }),
+                ("TempleBell", new[] { "CounterSlash", "KeenEyes", "ExploitWeakness", "Whetstone", "ShadowRiposte" }),
                 ("RingtailTalisman", new[] { "SmokeTrail", "Shockwave", "StaticWhiskers", "EmberClaws", "WallSlam", "CounterSlash" }),
             };
             foreach (var u in list) u.synergies = new List<Upgrade>();
@@ -1618,6 +1628,12 @@ namespace Raccooninja.EditorTools
             var template = root.AddComponent<RoomTemplate2>();
             template.sizeInCells = spec.Size;
             template.allowedTypes = RoomTypeMask.All;
+            template.idea = kind switch
+            {
+                RoomKind.Pocket => "pocket", RoomKind.Hall => "pogo pit", RoomKind.ShortShaft => "catch ledge",
+                RoomKind.DeepShaft => "long fall", _ => "bridge",
+            };
+            var optionalPieces = new List<(string group, GameObject go, Rect rect)>(); // become Optional_ layers at the end
             Geo("Background", root.transform, new Rect(0, 0, W, H), skin?.background, spec.Background, 0, false, -20);
 
             // ================= doors (2 of 3 slots per edge cell, so any two rooms can connect)
@@ -1865,7 +1881,10 @@ namespace Raccooninja.EditorTools
                     // High perches over the two ends (reachable from the 7-high bridge pieces): a third tier.
                     if (bridge.Count >= 4)
                         foreach (var end in new[] { bridge[0], bridge[bridge.Count - 1] })
-                            TryPlatform(new Rect(end.center.x - 3f, FloorTop + 9f - Thin, 6f, Thin), 1f);
+                        {
+                            var perch = new Rect(end.center.x - 3f, FloorTop + 9f - Thin, 6f, Thin);
+                            if (!InLane(perch) && !Clashes(perch, 1f)) optionalPieces.Add(("Optional70_Perches", Place(perch), perch));
+                        }
 
                     // Upper middle, stacked like bricks so it stays orderly: a platform over each inner gap of the
                     // bridge (one jump up from the higher neighbor), then one over each bridge piece that has upper
@@ -1873,7 +1892,7 @@ namespace Raccooninja.EditorTools
                     void UpperTier(Rect r)
                     {
                         // ≥ 6 wide, so allowed over drop lanes as a catch ledge (like the bridge)
-                        if (r.yMax <= H - wl - 2.5f && !Clashes(r, 1f)) Place(r);
+                        if (r.yMax <= H - wl - 2.5f && !Clashes(r, 1f)) optionalPieces.Add(("Optional75_Pyramid", Place(r), r));
                     }
                     if (bridge.Count == n)
                     {
@@ -1903,17 +1922,17 @@ namespace Raccooninja.EditorTools
                 var spot = new Rect(x - 1.2f, FloorTop, 2.5f, 0.5f);
                 if (!InLane(spot) && !Clashes(spot, 1f))
                 {
-                    if (rnd.NextDouble() < 0.5)
-                    {
-                        GameObject pad = Box("Mushroom", interior, spot.position, spot.size, sq, new Color(0.3f, 0.95f, 0.9f), groundLayer, true, 2);
-                        pad.AddComponent<BouncePad>();
-                    }
-                    else
-                    {
-                        GameObject sap = Box("Sap", interior, spot.position, new Vector2(2.4f, 0.6f), sq, new Color(0.75f, 0.55f, 0.2f, 0.6f), 0, true, 2);
-                        sap.GetComponent<BoxCollider2D>().isTrigger = true;
-                        sap.AddComponent<SapSurface>();
-                    }
+                    // Variant layer: each time the room is used, it gets a mushroom, a sap puddle, or nothing here.
+                    var mushroomGroup = new GameObject("Variant_Feature_Mushroom").transform;
+                    mushroomGroup.SetParent(interior, false);
+                    GameObject pad = Box("Mushroom", mushroomGroup, spot.position, spot.size, sq, new Color(0.3f, 0.95f, 0.9f), groundLayer, true, 2);
+                    pad.AddComponent<BouncePad>();
+                    var sapGroup = new GameObject("Variant_Feature_Sap").transform;
+                    sapGroup.SetParent(interior, false);
+                    GameObject sap = Box("Sap", sapGroup, spot.position, new Vector2(2.4f, 0.6f), sq, new Color(0.75f, 0.55f, 0.2f, 0.6f), 0, true, 2);
+                    sap.GetComponent<BoxCollider2D>().isTrigger = true;
+                    sap.AddComponent<SapSurface>();
+                    new GameObject("Variant_Feature_None").transform.SetParent(interior, false);
                 }
                 var decor = new GameObject("Decor").transform;
                 decor.SetParent(root.transform, false);
@@ -1921,6 +1940,15 @@ namespace Raccooninja.EditorTools
                     Box($"Fungus_{i}", decor, new Vector2(1.5f + (float)rnd.NextDouble() * (W - 3f), 1f + (float)rnd.NextDouble() * (H - 3f)),
                         new Vector2(0.6f, 0.6f), sq, Fungus, 0, false, -10);
             }
+            // Optional layers: group the non-essential pieces so each use of the room may leave them out.
+            foreach (var groupName in optionalPieces.Select(o => o.group).Distinct().ToList())
+            {
+                var group = new GameObject(groupName).transform;
+                group.SetParent(interior, false);
+                foreach (var o in optionalPieces.Where(o => o.group == groupName)) o.go.transform.SetParent(group, true);
+            }
+            // decor (nests) only on platforms that are always there
+            platforms = platforms.Where(p => !optionalPieces.Any(o => o.rect == p)).ToList();
             if (skin != null) AddSkinDecorV2(root.transform, spec.Name, W, H, platforms,
                 doors.Where(d => d.side == Side.Up).Select(Open).ToList(), skin);
 

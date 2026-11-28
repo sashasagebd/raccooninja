@@ -7,7 +7,23 @@ using Random = System.Random;
 namespace Raccooninja
 {
     /// <summary>(Append new types at the end: templates store their allowed types as bits.)</summary>
-    public enum RoomType { Start, Combat, Treasure, Shop, Exit, Boss, Shaft, Bath }
+    public enum RoomType { Start, Combat, Treasure, Shop, Exit, Boss, Shaft, Bath, Traversal, Challenge, Secret }
+
+    public static class RoomTypes
+    {
+        /// <summary>
+        /// Which template type a room type borrows: newer types reuse existing templates, so old room prefabs (which
+        /// store their allowed types as bits) keep working. Bath → shop nooks; Traversal/Challenge → combat rooms;
+        /// Secret → treasure rooms.
+        /// </summary>
+        public static RoomType TemplateType(RoomType t) => t switch
+        {
+            RoomType.Bath => RoomType.Shop,
+            RoomType.Traversal or RoomType.Challenge => RoomType.Combat,
+            RoomType.Secret => RoomType.Treasure,
+            _ => t,
+        };
+    }
 
     [Flags]
     public enum RoomTypeMask
@@ -21,7 +37,10 @@ namespace Raccooninja
         Boss = 1 << (int)RoomType.Boss,
         Shaft = 1 << (int)RoomType.Shaft,
         Bath = 1 << (int)RoomType.Bath,
-        All = Start | Combat | Treasure | Shop | Exit | Boss | Shaft | Bath,
+        Traversal = 1 << (int)RoomType.Traversal,
+        Challenge = 1 << (int)RoomType.Challenge,
+        Secret = 1 << (int)RoomType.Secret,
+        All = Start | Combat | Treasure | Shop | Exit | Boss | Shaft | Bath | Traversal | Challenge | Secret,
     }
 
     /// <summary>Inside = within the trunk columns (or everywhere when zones are off). Outside = leafy exterior.</summary>

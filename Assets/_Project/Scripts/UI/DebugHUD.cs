@@ -41,10 +41,11 @@ namespace Raccooninja
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             var kb = Keyboard.current;
-            if (kb != null && kb.f1Key.wasPressedThisFrame)
+            // F1, or ` (backquote) for laptops where F1 is a media key
+            if (kb != null && (kb.f1Key.wasPressedThisFrame || kb.backquoteKey.wasPressedThisFrame))
             {
                 DevSettings.InfiniteHealth = !DevSettings.InfiniteHealth;
-                Message(DevSettings.InfiniteHealth ? "Infinite health ON (F1)" : "Infinite health OFF (F1)", 1.5f);
+                Message(DevSettings.InfiniteHealth ? "Infinite health ON (F1 / `)" : "Infinite health OFF (F1 / `)", 1.5f);
             }
 #endif
             if (health) health.InfiniteHealth = DevSettings.InfiniteHealth;
@@ -78,7 +79,7 @@ namespace Raccooninja
                 GUILayout.Space(8);
             }
             if (DevSettings.InfiniteHealth)
-                GUILayout.Label("<size=13><color=#7fffb0>INFINITE HEALTH (F1)</color></size>", style);
+                GUILayout.Label("<size=13><color=#7fffb0>INFINITE HEALTH (F1 / `)</color></size>", style);
             if (run)
                 GUILayout.Label($"Floor {run.FloorIndex + 1}/{run.FloorCount}   Shinies {run.Shinies}   Seed {run.Seed}", style);
             if (stats && stats.Owned.Count > 0)
@@ -125,6 +126,9 @@ namespace Raccooninja
                     RoomType.Treasure => new Color(1f, 0.85f, 0.2f),
                     RoomType.Shop => new Color(0.4f, 0.7f, 1f),
                     RoomType.Bath => new Color(0.55f, 0.95f, 0.9f),
+                    RoomType.Challenge when room.State != Room.RoomState.Cleared => new Color(1f, 0.45f, 0.15f),
+                    RoomType.Traversal => new Color(0.75f, 0.65f, 0.35f),
+                    RoomType.Secret => new Color(0.85f, 0.6f, 1f),
                     RoomType.Boss => new Color(0.8f, 0.2f, 0.8f),
                     RoomType.Shaft when room.State != Room.RoomState.Cleared => new Color(0.85f, 0.5f, 0.25f),
                     _ => room.State == Room.RoomState.Cleared ? new Color(0.35f, 0.35f, 0.4f) : new Color(0.8f, 0.3f, 0.3f),

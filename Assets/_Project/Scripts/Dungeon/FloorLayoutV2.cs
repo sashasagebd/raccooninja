@@ -45,9 +45,11 @@ namespace Raccooninja
         public List<DoorInfo> Doors = new();
         /// <summary>Whatever the caller wants back (the prefab).</summary>
         public object Source;
+        /// <summary>The room's one idea ("bridge", "pogo pit", "sap pool"…). A floor avoids repeating ideas.</summary>
+        public string Idea = "";
 
-        /// <summary>Bath rooms use shop rooms (calm 1×1 nooks), so existing templates needn't list Bath.</summary>
-        public bool Allows(RoomType t) => (Allowed & (RoomTypeMask)(1 << (int)(t == RoomType.Bath ? RoomType.Shop : t))) != 0;
+        /// <summary>Newer room types borrow an existing type's templates (see <see cref="RoomTypes.TemplateType"/>).</summary>
+        public bool Allows(RoomType t) => (Allowed & (RoomTypeMask)(1 << (int)RoomTypes.TemplateType(t))) != 0;
 
         public IEnumerable<int> Slots(Vector2Int localCell, Side side, bool reachableOnly) =>
             Doors.Where(d => d.Cell == localCell && d.Side == side && (!reachableOnly || d.Reachable)).Select(d => d.Slot).Distinct();
@@ -84,6 +86,10 @@ namespace Raccooninja
         /// <summary>Exit room only: the bottom-edge door you drop through to the next floor.</summary>
         public Vector2Int ExitCell;
         public int ExitSlot = -1;
+        /// <summary>Kept as a dead end for a special room (shop, bath, secret, challenge): nothing else attaches to it.</summary>
+        public bool Reserved => ReservedFor.HasValue;
+        /// <summary>The special room type this branch was made for.</summary>
+        public RoomType? ReservedFor;
     }
 
     public class LayoutV2
@@ -91,6 +97,8 @@ namespace Raccooninja
         public int Width, Height;
         public readonly List<GenRoom> Rooms = new();
         public GenRoom Start, Exit;
+        /// <summary>Rolled while laying out (each gets an extra side branch); used when assigning room types.</summary>
+        public bool WantSecret, WantChallenge;
         private GenRoom[,] grid;
 
         public LayoutV2(int w, int h) { Width = w; Height = h; grid = new GenRoom[w, h]; }
@@ -130,6 +138,12 @@ namespace Raccooninja
         public int InsideMin, InsideMax;
         public float OutsideBranchChance;
         public bool MarkShafts;
+        /// <summary>Chance a spare dead end becomes a challenge room (elite fight, item totem).</summary>
+        public float ChallengeChance;
+        /// <summary>Chance a spare dead end becomes a secret room behind a breakable wall.</summary>
+        public float SecretChance;
+        /// <summary>Chance one main-path room becomes a traversal room (no enemies, shinies up high): a breather.</summary>
+        public float TraversalChance;
     }
 
     public static class FloorLayoutGeneratorV2
@@ -221,6 +235,7 @@ namespace Raccooninja
             int reserve = (s.IncludeShop ? 1 : 0) + (s.IncludeBath ? 1 : 0);
             for (int k = 0; k < reserve; k++)
             {
+                RoomType nookType = k == 0 && s.IncludeShop ? RoomType.Shop : RoomType.Bath;
                 var one = new List<Vector2Int> { Vector2Int.one };
                 var options = new List<(GenRoom parent, CellRect rect, Side side, int row)>();
                 if (insideShapes.Contains(Vector2Int.one)) options.AddRange(BranchOptions(L, one, InsideCols));
@@ -230,8 +245,26 @@ namespace Raccooninja
                     var (parent, rect, side, row) = options[rng.Next(options.Count)];
                     GenRoom b = L.Add(rect);
                     b.Zone = s.UseZones && OutsideCols(rect) ? RoomZone.Outside : RoomZone.Inside;
+                    b.ReservedFor = nookType;
                     ConnectSide(parent, b, side, row);
                 }
+            }
+
+            // --- optional roles decided now, so each gets its own extra side branch (any size; bigger suits the challenge)
+            L.WantSecret = rng.NextDouble() < s.SecretChance;
+            L.WantChallenge = rng.NextDouble() < s.ChallengeChance;
+            int roleBranches = (L.WantSecret ? 1 : 0) + (L.WantChallenge ? 1 : 0);
+            for (int k = 0; k < roleBranches; k++)
+            {
+                RoomType role = k == 0 && L.WantSecret ? RoomType.Secret : RoomType.Challenge;
+                var options = BranchOptions(L, insideShapes, InsideCols);
+                if (s.UseZones) options.AddRange(BranchOptions(L, outsideShapes, OutsideCols));
+                if (options.Count == 0) break;
+                var (parent, rect, side, row) = options[rng.Next(options.Count)];
+                GenRoom b = L.Add(rect);
+                b.Zone = s.UseZones && OutsideCols(rect) ? RoomZone.Outside : RoomZone.Inside;
+                b.ReservedFor = role;
+                ConnectSide(parent, b, side, row);
             }
 
             // --- side branches (dead ends), zone rolled first like v1
@@ -318,7 +351,7 @@ namespace Raccooninja
             var list = new List<(GenRoom, CellRect, Side, int)>();
             foreach (var parent in L.Rooms)
             {
-                if (parent == L.Exit) continue;
+                if (parent == L.Exit || parent.Reserved) continue;
                 foreach (int dir in new[] { -1, 1 })
                 foreach (var sh in shapes.Distinct())
                 {
@@ -382,13 +415,60 @@ namespace Raccooninja
                                       .OrderBy(r => r.OnCriticalPath).ThenBy(_ => rng.Next()).FirstOrDefault();
                 if (nook != null) { nook.Type = type; deadEnds.Remove(nook); }
             }
-            if (s.IncludeShop) PlaceNook(RoomType.Shop);
-            if (s.IncludeBath) PlaceNook(RoomType.Bath); // the bath works the same way: a calm 1×1 dead end
+            // Branches made for a role get it (if they're still dead ends).
+            foreach (var r in L.Rooms.Where(r => r.ReservedFor.HasValue && deadEnds.Contains(r)).ToList())
+            {
+                r.Type = r.ReservedFor.Value;
+                deadEnds.Remove(r);
+            }
+            bool Has(RoomType t) => L.Rooms.Any(r => r.Type == t);
+            if (s.IncludeShop && !Has(RoomType.Shop)) PlaceNook(RoomType.Shop);
+            if (s.IncludeBath && !Has(RoomType.Bath)) PlaceNook(RoomType.Bath); // the bath works the same way: a calm 1×1 dead end
+            AssignOptionalRoles(L, s, deadEnds, rng);
             if (deadEnds.Count > 0) { deadEnds[0].Type = RoomType.Treasure; deadEnds.RemoveAt(0); }
             else
             {
-                var mid = L.Rooms.Where(r => r.Type == RoomType.Combat).ToList();
-                if (mid.Count > 0) mid[rng.Next(mid.Count)].Type = RoomType.Treasure;
+                // No spare dead end: an off-path combat room, then one on the main path (as before), and only if there
+                // are none, an optional room (treasure outranks secret/challenge).
+                GenRoom pick = L.Rooms.Where(r => r.Type == RoomType.Combat && !r.OnCriticalPath).OrderBy(_ => rng.Next()).FirstOrDefault()
+                            ?? L.Rooms.Where(r => r.Type == RoomType.Combat || r.Type == RoomType.Traversal).OrderBy(_ => rng.Next()).FirstOrDefault()
+                            ?? L.Rooms.FirstOrDefault(r => r.Type == RoomType.Secret)
+                            ?? L.Rooms.FirstOrDefault(r => r.Type == RoomType.Challenge);
+                if (pick != null) pick.Type = RoomType.Treasure;
+            }
+        }
+
+        /// <summary>
+        /// Pacing roles (after treasure/shop/bath have their rooms): spare dead ends may become a CHALLENGE (elite
+        /// fight, totem reward) or a SECRET (hidden behind a breakable wall). One room in the middle of the main path
+        /// may become a TRAVERSAL breather (no enemies, shinies up high).
+        /// </summary>
+        private static void AssignOptionalRoles(LayoutV2 L, LayoutSettingsV2 s, List<GenRoom> deadEnds, Random rng)
+        {
+            // treasure takes deadEnds[0] after this method; leave it alone
+            var spare = deadEnds.Skip(1).Where(r => r.Type == RoomType.Combat).ToList();
+            bool Has(RoomType t) => L.Rooms.Any(r => r.Type == t);
+            if (spare.Count > 0 && L.WantSecret && !Has(RoomType.Secret))
+            {
+                var secret = spare[rng.Next(spare.Count)];
+                secret.Type = RoomType.Secret;
+                spare.Remove(secret);
+                deadEnds.Remove(secret);
+            }
+            if (spare.Count > 0 && L.WantChallenge && !Has(RoomType.Challenge))
+            {
+                // prefer bigger rooms for the elite fight
+                var challenge = spare.OrderByDescending(r => r.Rect.w * r.Rect.h).ThenBy(_ => rng.Next()).First();
+                challenge.Type = RoomType.Challenge;
+                deadEnds.Remove(challenge);
+            }
+            if (rng.NextDouble() < s.TraversalChance)
+            {
+                // a main-path combat room from the middle third of the path (not next to start or exit)
+                var path = new List<GenRoom>();
+                for (GenRoom r = L.Start; r != null && path.Count < 100; r = r.NextOnPath?.Other(r)) { path.Add(r); if (r == L.Exit) break; }
+                var middle = path.Where((r, i) => i >= 2 && i <= path.Count - 3 && r.Type == RoomType.Combat).ToList();
+                if (middle.Count > 0) middle[rng.Next(middle.Count)].Type = RoomType.Traversal;
             }
         }
 
@@ -413,6 +493,8 @@ namespace Raccooninja
 
             // BFS order from the start so neighbors are mostly assigned before a room picks its template.
             var order = L.Rooms.OrderBy(r => r.Depth).ToList();
+            var usedTemplates = new HashSet<object>();
+            var usedIdeas = new HashSet<string>();
             foreach (var room in order)
             {
                 IList<TemplateInfo> pool = room.Zone == RoomZone.Outside ? outside : inside;
@@ -420,7 +502,12 @@ namespace Raccooninja
                 if (candidates.Count == 0 && room.Type == RoomType.Shaft) candidates = Candidates(room, pool, RoomType.Combat).ToList();
                 if (candidates.Count == 0) return false;
 
-                room.Template = PickWeighted(candidates, rng);
+                // Variety: avoid reusing a template, or repeating a room's idea, on the same floor.
+                room.Template = PickWeighted(candidates, rng, t =>
+                    t.Weight * (usedTemplates.Contains(t.Source) ? 0.15f : 1f) *
+                    (!string.IsNullOrEmpty(t.Idea) && usedIdeas.Contains(t.Idea) ? 0.4f : 1f));
+                usedTemplates.Add(room.Template.Source);
+                if (!string.IsNullOrEmpty(room.Template.Idea)) usedIdeas.Add(room.Template.Idea);
 
                 // Fix slots for links to already-assigned neighbors.
                 foreach (var c in room.Connections)
@@ -471,13 +558,13 @@ namespace Raccooninja
             r.Template.Slots(c.LocalCellOf(r), c.SideOf(r), NeedsReach(r, c))
              .Intersect(o.Template.Slots(c.LocalCellOf(o), c.SideOf(o), NeedsReach(o, c)));
 
-        private static TemplateInfo PickWeighted(List<TemplateInfo> list, Random rng)
+        private static TemplateInfo PickWeighted(List<TemplateInfo> list, Random rng, Func<TemplateInfo, float> weight)
         {
-            float total = list.Sum(t => Mathf.Max(0.01f, t.Weight));
+            float total = list.Sum(t => Mathf.Max(0.01f, weight(t)));
             double roll = rng.NextDouble() * total;
             foreach (var t in list)
             {
-                roll -= Mathf.Max(0.01f, t.Weight);
+                roll -= Mathf.Max(0.01f, weight(t));
                 if (roll <= 0) return t;
             }
             return list[^1];

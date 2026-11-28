@@ -45,6 +45,7 @@ namespace Raccooninja
             if (combat)
             {
                 combat.Pogoed += OnPogo;
+                combat.AttackStarted += OnSlash;
                 combat.ParrySucceeded += OnParry;
                 combat.HitLanded += OnHitLanded;
                 combat.OutgoingDamageModifier = SlashModifier;
@@ -65,6 +66,7 @@ namespace Raccooninja
             if (combat)
             {
                 combat.Pogoed -= OnPogo;
+                combat.AttackStarted -= OnSlash;
                 combat.ParrySucceeded -= OnParry;
                 combat.HitLanded -= OnHitLanded;
                 if (combat.OutgoingDamageModifier == SlashModifier) combat.OutgoingDamageModifier = null;
@@ -127,6 +129,7 @@ namespace Raccooninja
         private void OnDashEnded() { foreach (var e in snapshot) e.OnDashEnded(Context, stacks[e]); }
         private void OnLanded(float speed) { foreach (var e in snapshot) e.OnLanded(Context, stacks[e], speed); }
         private void OnPogo(Vector2 pos) { foreach (var e in snapshot) e.OnPogo(Context, stacks[e], pos); }
+        private void OnSlash(AttackDirection dir) { foreach (var e in snapshot) e.OnSlash(Context, stacks[e], dir); }
         private void OnParry(DamageInfo info) { foreach (var e in snapshot) e.OnParry(Context, stacks[e], info); }
 
         private void OnHitLanded(Health target)

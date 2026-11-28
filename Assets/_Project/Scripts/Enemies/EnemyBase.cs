@@ -158,6 +158,41 @@ namespace Raccooninja
             }
         }
 
+        // ---------------------------------------------------------------- spawning
+
+        /// <summary>Where this enemy likes to be placed when a room fills (read from the prefab by SpawnPlanner).</summary>
+        public virtual SpawnSpot PreferredSpawn => SpawnSpot.Anywhere;
+        /// <summary>Narrowest surface it can be placed on (patrollers need room to walk).</summary>
+        public virtual float MinSpawnWidth => 2.5f;
+        /// <summary>How much of a room's threat budget it uses (Caterpillar 1 … Beetle/Termite 3).</summary>
+        public virtual int ThreatCost => 2;
+        /// <summary>Its job in a group, so encounters mix roles instead of stacking one kind.</summary>
+        public virtual EnemyRole Role => EnemyRole.Melee;
+
+        // ---------------------------------------------------------------- elites
+
+        public bool IsElite { get; private set; }
+
+        /// <summary>
+        /// Elite version: +80% HP, much harder to knock around, more shinies, and a golden aura so it's readable.
+        /// Call after the enemy is active.
+        /// </summary>
+        public void MakeElite()
+        {
+            if (IsElite || IsDead) return;
+            IsElite = true;
+            health.SetMax(Mathf.RoundToInt(health.Max * 1.8f), fill: true);
+            hitKnockbackResist = Mathf.Min(0.9f, hitKnockbackResist + 0.3f);
+            shinyDrop = shinyDrop * 2 + 2;
+            var aura = new GameObject("EliteAura");
+            aura.transform.SetParent(transform, false);
+            aura.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+            var sr = aura.AddComponent<SpriteRenderer>();
+            sr.sprite = ProceduralSprites.SoftCircle;
+            sr.sortingOrder = 3;
+            aura.AddComponent<EliteAura>();
+        }
+
         /// <summary>Play a sound effect, only if this enemy is on (or near) the screen.</summary>
         protected void Sound(string name, float volume = 1f, float pitch = 1f)
         {

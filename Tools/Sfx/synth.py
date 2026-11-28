@@ -118,6 +118,13 @@ S['totem_rise'] = (mix(lowpass(voice('noise', 0.5, 300, 600, 0.9, attack=0.05, d
 S['bath'] = (mix(lowpass(voice('noise', 0.5, 1500, 300, 0.7, attack=0.02, decay=1.0), 1800),
                  seq(voice('sine', 0.15, 523, None, 0.3), voice('sine', 0.15, 659, None, 0.3), voice('sine', 0.4, 784, None, 0.35, decay=1.0)),
                  offsets=[0, 0.15]), 0.65)
+S['wave'] = (highpass(voice('noise', 0.12, 10000, 4000, 0.7, attack=0.01, decay=1.6), 2000), 0.45)
+S['bell'] = (mix(voice('sine', 1.0, 880, 878, 0.4, decay=1.4), voice('sine', 1.0, 1320, 1318, 0.25, decay=1.8),
+                 voice('sine', 0.9, 2214, 2210, 0.15, decay=2.2), voice('tri', 0.08, 440, 300, 0.4)), 0.7)
+S['spawn'] = (lowpass(voice('noise', 0.45, 600, 1800, 0.6, attack=0.3, decay=0.6), 2200), 0.4)
+S['wave_horn'] = (mix(voice('saw', 0.7, 110, 104, 0.35, attack=0.08, decay=0.8), voice('saw', 0.7, 165, 156, 0.25, attack=0.08, decay=0.8)), 0.7)
+S['shiny'] = (seq(voice('square', 0.04, 1568, None, 0.25, duty=0.25), voice('square', 0.1, 2093, None, 0.25, duty=0.25, decay=1.5)), 0.45)
+S['break'] = (mix(lowpass(voice('noise', 0.5, 900, 120, 1.0, decay=1.1), 1400), voice('square', 0.3, 120, 50, 0.4, decay=1.2)), 0.9)
 # ---------------- UI
 S['ui_open'] = (seq(voice('tri', 0.05, 660, None, 0.4), voice('tri', 0.1, 990, None, 0.4)), 0.5)
 S['ui_close'] = (seq(voice('tri', 0.05, 990, None, 0.4), voice('tri', 0.1, 660, None, 0.4)), 0.5)

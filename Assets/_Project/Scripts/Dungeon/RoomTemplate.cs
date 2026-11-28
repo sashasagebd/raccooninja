@@ -29,8 +29,7 @@ namespace Raccooninja
         public Transform rewardSpawn;
         public Transform[] enemySpawnPoints = Array.Empty<Transform>();
 
-        public bool Allows(RoomType type) =>
-            (allowedTypes & (RoomTypeMask)(1 << (int)(type == RoomType.Bath ? RoomType.Shop : type))) != 0;
+        public bool Allows(RoomType type) => (allowedTypes & (RoomTypeMask)(1 << (int)RoomTypes.TemplateType(type))) != 0;
         public bool Supports(Side required) => (supportedSides & required) == required;
 
         public GameObject Blocker(Side s) => s switch

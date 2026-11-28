@@ -10,6 +10,10 @@ namespace Raccooninja
     /// </summary>
     public class EnemyBeetle : EnemyBase
     {
+        public override SpawnSpot PreferredSpawn => SpawnSpot.Floor; // needs a long lane to charge down
+        public override float MinSpawnWidth => 8f;
+        public override int ThreatCost => 3;
+
         private enum State { Patrol, Windup, Charge, Stunned, Recover }
 
         [Header("Patrol & detection")]

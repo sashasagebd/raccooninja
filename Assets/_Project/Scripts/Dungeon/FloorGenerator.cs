@@ -39,6 +39,8 @@ namespace Raccooninja
         private Transform player;
         private bool justBuilt;
         private bool includeBath;
+        private readonly Dictionary<GenRoom, Room> genToRoom = new();
+        private readonly List<(Room room, GameObject blocker, Room other, GameObject otherBlocker)> secretDoors = new();
         private Vector2 cellSize;
 
         /// <summary>Destroys the previous floor and builds a new one. Returns the player spawn position.</summary>
@@ -58,6 +60,7 @@ namespace Raccooninja
             bool v2 = config.generation == GenerationVersion.V2_VariedRooms && !config.isBossFloor;
             Room start = v2 ? BuildV2(rng) : BuildV1(rng);
 
+            Physics2D.SyncTransforms(); // rooms were just placed; their colliders feed the nav graphs used below
             int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
             PlayerStats owner = playerTransform ? playerTransform.GetComponent<PlayerStats>() : null;
             foreach (Room room in allRooms)
@@ -69,6 +72,25 @@ namespace Raccooninja
                         break;
                     case RoomType.Shop: SpawnShop(room, owner, floorIndex, upgradePool, pickupPrefab, rng); break;
                     case RoomType.Bath: BathSpring.Spawn(RewardPoint(room) + Vector2.right * 3.5f, room.transform); break;
+                    case RoomType.Traversal: room.SpawnTraversalShinies(); break;
+                    case RoomType.Challenge:
+                    {
+                        room.BudgetScale = 1.6f;
+                        room.ForceElite = true;
+                        int challengeSeed = rng.Next();
+                        room.Cleared += r =>
+                            ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, challengeSeed, floorIndex, "Challenge", rise: true);
+                        break;
+                    }
+                    case RoomType.Secret:
+                    {
+                        Vector2 at = RewardPoint(room);
+                        if (rng.NextDouble() < 0.5)
+                            ItemTotem.Spawn(at, room.transform, upgradePool, rng.Next(), floorIndex, "Secret");
+                        for (int i = 0; i < 4; i++)
+                            ShinyPickup.Spawn(at + new Vector2(3f + i * 1.2f, -0.4f), room.transform, 2);
+                        break;
+                    }
                 }
             }
 
@@ -194,6 +216,9 @@ namespace Raccooninja
             GridHeight = LayoutV2.Height;
 
             Room start = null;
+            genToRoom.Clear();
+            secretDoors.Clear();
+            var pendingSecret = new List<(GenRoom gen, GenConnection link, GameObject blocker)>();
             foreach (GenRoom gen in LayoutV2.Rooms)
             {
                 var prefab = (RoomTemplate2)gen.Template.Source;
@@ -209,8 +234,15 @@ namespace Raccooninja
                 Vector2 exitPoint = default;
                 foreach (var d in instance.doors)
                 {
-                    bool connected = gen.Connections.Any(c =>
+                    GenConnection link = gen.Connections.FirstOrDefault(c =>
                         c.LocalCellOf(gen) == d.cell && c.SideOf(gen) == d.side && c.Slot == d.slot);
+                    bool connected = link != null;
+                    // A secret room's doorway stays walled up until the wall is broken.
+                    if (link != null && (gen.Type == RoomType.Secret || link.Other(gen).Type == RoomType.Secret))
+                    {
+                        pendingSecret.Add((gen, link, d.blocker));
+                        connected = false;
+                    }
                     bool isExit = gen == LayoutV2.Exit && d.side == Side.Down && d.slot == gen.ExitSlot &&
                                   d.cell == gen.ExitCell - new Vector2Int(r.x, r.y);
                     if (isExit)
@@ -238,11 +270,47 @@ namespace Raccooninja
                     ExitDoor = exitDoor,
                 }, config, new Random(rng.Next()));
                 Register(room);
+                genToRoom[gen] = room;
 
                 if (gen == LayoutV2.Start) start = room;
                 if (gen == LayoutV2.Exit) CreateExit(room, exitPoint, DoorGeometry.VerticalDoorWidth + 2f);
             }
+
+            // Secret doorways: the non-secret side gets a breakable, cracked wall; breaking it opens both sides.
+            foreach (var (gen, link, blocker) in pendingSecret)
+            {
+                if (gen.Type == RoomType.Secret) continue; // handled from the other side
+                GenRoom secretGen = link.Other(gen);
+                var partner = pendingSecret.FirstOrDefault(p => p.gen == secretGen && p.link == link);
+                Room outer = genToRoom[gen], secret = genToRoom[secretGen];
+                secret.Hidden = true;
+                if (blocker) BreakableWall.Attach(blocker, () =>
+                {
+                    outer.RevealDoor(blocker);
+                    if (partner.blocker) secret.RevealDoor(partner.blocker);
+                });
+            }
+            ApplyPacing();
             return start;
+        }
+
+        /// <summary>
+        /// Shape the fights along the main path: budgets ramp from 0.75× near the start to 1.25× by the exit, with a
+        /// lighter "breather" fight every third room (never two big fights back to back for long). Branch fights stay 1×.
+        /// </summary>
+        private void ApplyPacing()
+        {
+            var path = new List<Room>();
+            for (GenRoom g = LayoutV2.Start; g != null && path.Count < 200; g = g.NextOnPath?.Other(g))
+            {
+                if (genToRoom.TryGetValue(g, out Room r) && (r.Type == RoomType.Combat || r.Type == RoomType.Shaft)) path.Add(r);
+                if (g == LayoutV2.Exit) break;
+            }
+            for (int k = 0; k < path.Count; k++)
+            {
+                float t = path.Count > 1 ? k / (float)(path.Count - 1) : 0f;
+                path[k].BudgetScale = (k % 3 == 2 && k < path.Count - 1) ? 0.5f : Mathf.Lerp(0.75f, 1.25f, t);
+            }
         }
 
         // ================================================================== shared
