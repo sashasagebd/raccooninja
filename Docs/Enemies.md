@@ -22,8 +22,11 @@ Threat cost, spawn spot and max per room are in each enemy's script.
   along the path; challenge rooms 1.6×). Enemies are bought from it.
 - **Hits to kill** lines: plain slashes at 0 / 1 / 2 / 3 / 4 / 5 Sharp Claws (10 / 13 / 15 / 18 / 20 / 23 damage).
 
-**Canopy unlocks (Nov 28):** floor 1 = Rat, Caterpillar, Crow, Pillbug · floor 2 = + Mantis, Puff, Beetle · floor 3 =
-+ Spider, Brute, Nest, Termite. Rooms only use what the floor has unlocked.
+**Canopy unlocks (Nov 28):** floor 1 = Rat, Caterpillar, Crow · floor 2 = + Mantis, Puff, Beetle · floor 3 =
++ Spider, Brute, Nest, Termite. Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
+
+**Mushroom pads bounce walking enemies too** (straight up, drifting toward you at 5), so one knocked into a mushroom
+pit isn't stuck there. Thorns and sap still only affect you.
 
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ needs changes
 
@@ -74,7 +77,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
-| 40 | 0.15 | 2 | 3 | Anywhere (leans toward platforms) | Drops; jumps 3.2 up, 4.5 gaps |
+| 40 | 0.15 | 2 | 3 | Anywhere (leans toward platforms) | Drops; jumps 4 up, 6 gaps |
 
 - **Behavior:** patrols at 2, chases at 4.5 (detect range 9). Investigates where it last saw you.
 - **Slash:** at range 2.4: yellow tell 0.45 s → lunge at 11 for 0.2 s → recovers 0.6 s. **Parryable** → 1.2 s stagger.
@@ -109,7 +112,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
-| 50 | 0.7 | 3 | 4 | Floor (lane ≥ 8) | Drops only |
+| 50 | 0.7 | 3 | 4 | Floor (lane ≥ 8) | Drops; hops 2.5 up, 4.5 gaps |
 
 - **Behavior:** patrols at 1.2. Charges when it sees you on its level (within 1.5 height, range 10).
 - **Charge:** **red** tell 0.6 s (rears back) → charges at 13 for up to 1.4 s, knockback 14. **Unparryable**, can't be
@@ -123,7 +126,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
-| 60 | 0.6 | 3 | 5 | Anywhere | Drops only (follows you down, never up) |
+| 60 | 0.6 | 3 | 5 | Anywhere | Drops; hops 2.5 up, 4.5 gaps (low cover and gaps) |
 
 - **Behavior:** keeps 4–8 away, moves at 3 (detect range 11).
 - **Bolt:** red tell 0.3 s, every 1.5 s. Level shots only (when you're within 2 of its height), speed 9, knockback 7.
@@ -140,7 +143,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
-| 160 | 0.9 | 5 (max 1 per room) | 7 | Floor (lane ≥ 7, with headroom) | Drops only (too heavy to jump) |
+| 160 | 0.9 | 5 (max 1 per room) | 7 | Floor (lane ≥ 7, with headroom) | Drops; heavy hop 2 up, 4 gaps (not over 3-tall stumps) |
 
 - **Size:** twice the raccoon's height (hitbox 2.6 × 2.4, art about 3 tall).
 - **Behavior:** plods at 1.8 (detect range 13). **Super armor** while scraping, charging or bristling.
@@ -161,7 +164,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
-| 50 | 0.2 | 3 | 4 | Anywhere (≥ 2.5 wide) | Drops; jumps 2.5 up, 3.5 gaps |
+| 50 | 0.2 | 3 | 4 | Anywhere (≥ 2.5 wide) | Drops; jumps 3.5 up, 5.5 gaps |
 
 - **Size:** as tall as the raccoon, thin (hitbox 0.9 × 1.5).
 - **Hidden:** stands still like a leaf until you're within 5 (and in sight), then a 0.3 s notice beat.
@@ -178,11 +181,11 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Hits to kill:** 5 · 4 · 4 · 3 · 3 · 3 · staggered 3 · elite 90 HP: 9 hits
 
 ## Pillbug Roller
-**Canopy floor 1+; Trunk inside · Melee · 🧪 new**
+**Trunk inside only (out of the Canopy Nov 28) · Melee · 🧪 new**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
-| 45 | 0.5 (none while rolling) | 2 | 3 | Anywhere (≥ 4 wide) | Drops |
+| 45 | 0.5 (none while rolling) | 2 | 3 | Anywhere (≥ 4 wide) | Drops; jumps 2.5 up, 4.5 gaps |
 
 - **Size:** low and long (hitbox 1.4 × 0.8).
 - **Armored front:** slashes from the side it faces **clang off** (no damage, you're pushed back 9). It turns to keep
@@ -199,7 +202,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 
 | | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|---|
-| **Nest** | 40 | 1 (hangs still) | 3 (max 1 per room) | 4 | An air spot with a ceiling within 12 above; snaps up to it | None |
+| **Nest** | 40 | 1 (hangs still) | 3 (max 1 per room) | 4 | Its room marker (snaps up to the ceiling above, ≤12), or a random air spot with a ceiling **≤3** above it, so it's always within slashing reach | None |
 | **Wasp** | 8 | 0 | — (never in spawn lists) | 0 | Released by the nest | Flies at 4.5 |
 
 - **Nest:** wakes when you're within 13. Every 3 s it **buzzes (red, 0.5 s)** and releases a wasp, up to **4 alive**.
@@ -227,6 +230,12 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Nov 28 (following):** walkers jump close to the player (≈4 up, ≈6 across): Rat 4/6 (was 3.2/4.5), Spider 5/7,
+  Mantis 3.5/5.5 (was 2.5/3.5), Termite, Beetle and Pillbug 2.5/4.5 (were drop-only), Brute 2/4 (was drop-only; still
+  can't hop 3-tall stumps). Jumps now arc over whatever is in the way instead of bumping into it.
+- **Nov 28 (room pass):** Pillbug Roller is Trunk-only. Mushroom pads bounce walking enemies. Random Wasp Nests only
+  spawn under a low ceiling (≤3 above the spot) so they can be slashed; rooms skip an enemy that doesn't fit instead
+  of dropping the rest of the group.
 - **Nov 28:** list created. Added the Quill Brute and the Weaver Spider (untested first values). Reorganized into one
   section per enemy. Added the Leaf Mantis, Pillbug Roller and Wasp Nest + Wasp (untested first values). Canopy enemies now unlock
   floor by floor (spiders on floor 3).

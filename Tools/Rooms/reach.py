@@ -1,5 +1,5 @@
 """Approximate reachability checker for room layouts (y up). Base moves only: run, jump (rise 4 onto solid, 3 onto
-planks; gaps up to 6), drops, ropes, updrafts, mushrooms (rise ≈4.5, 5 with a mantle), pogo orbs."""
+planks; gaps up to 6), drops, ropes (≈3 past the top), updrafts (land ≤2 rows above the top), mushrooms (rise ≈4.5, 5 with a mantle), pogo orbs (≈2.2 rise: land ≤3 rows above the orb)."""
 SOLID = set('#=^BWLT-M')
 PLANK = set('_+')
 ROPE = set('|+')
@@ -34,7 +34,9 @@ def check(room, opening):
             if cell(x, y) == 'A':
                 y0 = y
                 while y < H and cell(x, y) == 'A': y += 1
-                winds.append((x, y0, y - 1 + 3))   # lifts you ~3 past the top
+                # an updraft carries you up at 9 u/s; past its top you coast ≈1.1 more, +0.9 mantle: so you can land
+                # at most 2 rows above its top cell (the same reach the rope rule below allows past r1)
+                winds.append((x, y0, y - 1))
             else: y += 1
     orbs = [(x, y) for y in range(H) for x in range(W) if cell(x, y) == 'O']
 
@@ -58,11 +60,13 @@ def check(room, opening):
                 for t in S:
                     tx, ty = t
                     if abs(tx - rx) <= 4 and ty <= top + 2 and ty >= min(r0, sy) - 12: out.add(t)
+        # pogo orbs (Cuphead-style: touch one in the air, press Jump): the spring is 12.5 u/s against the jump's gravity
+        # (3.8 high, 0.46 s to apex) = only ≈2.2 tiles of rise, from as high as the orb's top. So you land at most 3
+        # rows above the orb's row.
         for (ox, oy) in orbs:
-            if abs(ox - sx) <= 6 and sy - 6 <= oy <= sy + 2:
-                vy = oy + 1
+            if abs(ox - sx) <= 6 and sy - 6 <= oy <= sy + 3:
                 for t in S:
-                    if abs(t[0] - ox) <= 6 and t[1] - vy <= 4: out.add(t)
+                    if abs(t[0] - ox) <= 4 and t[1] - oy <= 3: out.add(t)
         return out
 
     def reach(start):
@@ -94,6 +98,7 @@ def check(room, opening):
                 while y > 0 and not standing(x, y): y -= 1
                 if y <= 0 or cell(x, y) == 'X': issues.append(f'{d}: dropping in at x={x} lands badly (y={y})')
                 elif (x, y) not in R: issues.append(f'{d}: landing ({x},{y}) not connected to the spawn')
+                elif P not in reach((x, y)): issues.append(f'{d}: dropping in at x={x}, you can\'t get from the landing ({x},{y}) to the rest of the room')
         else:  # Down: walk into the hole
             xs = [x for x, _ in cells]
             near = [(x, 1) for x in (min(xs) - 1, max(xs) + 1)]
@@ -106,4 +111,9 @@ def check(room, opening):
     for (letter, x, y, ch) in room.spawns:
         if letter == 'k' or letter == 'n': continue
         if (x, y) not in S: issues.append(f'marker {letter} at ({x},{y}) not on a surface')
+        elif (x, y) not in R: issues.append(f'marker {letter} at ({x},{y}) not reachable from the spawn (a locked fight '
+                                            f'could need a double jump)')
+    # any surface a walker could be placed on but you can't reach (enemies can be spawned on any standing spot)
+    lost = sorted(S - R)
+    if lost: issues.append(f'{len(lost)} standing spots unreachable, e.g. {lost[:4]}')
     return issues

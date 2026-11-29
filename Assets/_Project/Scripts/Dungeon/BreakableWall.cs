@@ -18,6 +18,35 @@ namespace Raccooninja
 
         private Collider2D hitBox;
 
+        /// <summary>Every unbroken secret wall (Lantern Moth looks for them).</summary>
+        public static readonly System.Collections.Generic.List<BreakableWall> All = new();
+        /// <summary>A secret wall broke, at this position (Raccoon's Rummage finds something in the rubble).</summary>
+        public static event Action<Vector2> AnyBroken;
+        private SpriteRenderer glow;
+        private float revealUntil;
+
+        public Vector2 Center => hitBox ? (Vector2)hitBox.bounds.center : (Vector2)transform.position;
+
+        private void OnEnable() => All.Add(this);
+        private void OnDisable() => All.Remove(this);
+
+        /// <summary>Glow for a moment (refreshed every frame something is revealing it).</summary>
+        public void Reveal()
+        {
+            revealUntil = Time.time + 0.3f;
+            if (glow || hitBox == null) return;
+            var g = new GameObject("RevealGlow");
+            g.transform.SetParent(transform, false);
+            g.transform.position = hitBox.bounds.center;
+            Vector3 ls = transform.lossyScale;
+            g.transform.localScale = new Vector3(hitBox.bounds.size.x / Mathf.Max(0.0001f, Mathf.Abs(ls.x)),
+                                                 hitBox.bounds.size.y / Mathf.Max(0.0001f, Mathf.Abs(ls.y)), 1f);
+            glow = g.AddComponent<SpriteRenderer>();
+            glow.sprite = ProceduralSprites.SoftCircle;
+            glow.sortingOrder = 3;
+            glow.color = new Color(1f, 0.85f, 0.45f, 0f);
+        }
+
         public static BreakableWall Attach(GameObject blocker, Action onBroken)
         {
             Physics2D.SyncTransforms(); // the room was just placed
@@ -72,6 +101,14 @@ namespace Raccooninja
 
         private void Update()
         {
+            if (glow)
+            {
+                // warm lantern-light pulse while revealed, fading out after
+                float target = Time.time < revealUntil ? 0.35f + 0.15f * Mathf.Sin(Time.time * 5f) : 0f;
+                var c = glow.color;
+                c.a = Mathf.MoveTowards(c.a, target, Time.deltaTime * 1.5f);
+                glow.color = c;
+            }
             if (broken || Time.time < nextCrumble || !EnemyBase.IsOnScreen(transform.position)) return;
             nextCrumble = Time.time + UnityEngine.Random.Range(1.2f, 2.4f);
             if (hitBox == null) return;
@@ -104,6 +141,7 @@ namespace Raccooninja
             }
             DebugHUD.Message("A hidden passage!", 2f);
             onBroken?.Invoke();
+            AnyBroken?.Invoke(c);
             Destroy(gameObject);
         }
     }

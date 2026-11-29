@@ -28,17 +28,24 @@ damage. Effect damage never triggers on-hit items (except through Ripple Charm).
 | Shop | 3 items for shinies (Common 15, Uncommon 30, Legendary 55); one you've since picked up can't be bought | The floor's odds |
 | Boss (planned) | Choose 1 of 3, Legendary-leaning | — |
 
+**Active items (Nov 29):** an active item sits in your one **item slot** and is used with **E / B / gamepad left
+shoulder**. It recharges by **winning fights** (pips at the bottom left; new ones arrive charged). Picking up a second
+active item **swaps**: the old one is dropped where you stand (walk off and back over it to swap again). In the Dev
+Sandbox (no rooms) it recharges one pip every 4 s.
+
 Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon the rest.
 
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ flagged · ❌ cut
 
-**Contents** (35 items)
+**Contents** (43 items)
 - Common (14): Sharp Claws, Bottle Shard, Long Claws, Quick Paws, Coffee Bean, Heavy Paws, Trash-Lid Armor, Ripe Persimmon,
   Whetstone, Thick Fur, Fleet Feet, Acorn Cap, Keen Eyes, Inner Ki
-- Uncommon (17): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Springy Tail, Counter-Slash,
+- Uncommon (23): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Springy Tail, Counter-Slash,
   Exploit Weakness, Scavenger, Thorn Mantle, Wall Slam, Shadow Riposte, Static Whiskers, Ember Claws, Claw Wave,
-  Temple Bell, Sap Claws
-- Legendary (4): Thousand Claws, Moon Mirror, Bamboo Spear, Ripple Charm
+  Temple Bell, Sap Claws, Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps, Tail Whip,
+  **Smoke Bomb Pouch (active)**
+- Legendary (6): Thousand Claws, Moon Mirror, Bamboo Spear, Ripple Charm, Nine Tails, Cursed Mask
+- Planned, not built: Thunder Acorn (Legendary, Pogo), Trash Panda Pact (Legendary, economy); see the end
 - Cut (Nov 28): Lucky Bottle Cap, Ringtail Talisman, Momentum (relied on long pogo chains)
 
 ---
@@ -229,6 +236,54 @@ can't stack.*
   A new hit refreshes it. Attack windups aren't slowed (only movement).
 - **Works with:** Bamboo Spear, Claw Wave, Thousand Claws, Long Claws
 
+## Raccoon's Rummage *(new)*
+**Uncommon · General (loot) · 🧪**
+- **Effect:** winning a fight has a **25% chance** to turn up a **find**: 3 shinies (1–2 each) 65% of the time, otherwise a
+  **Ki orb (+20 Ki)**. Breaking a **secret wall** always turns one up.
+- **Trash pile:** once per floor, the **first fight you win** leaves a trash pile instead. Stand in it and press **Up** to
+  dig out a **random Common item you don't own** (touch it to take it). Nothing left? 8 shinies instead.
+- **Works with:** Scavenger, Inner Ki
+- **Notes:** the first item about what you find, not how you fight.
+
+## Lantern Moth *(new)*
+**Uncommon · General (companion) · 🧪**
+- **Effect:** a glowing moth follows you and lights the area (a warm 2D point light). Every **2 s** it zaps the nearest
+  enemy within **6** for **20% slash** (effect damage).
+- **Secret walls** within **9** of you **glow gold**, and the moth flies over to hover above the nearest one.
+- **Works with:** Whetstone, Ripple Charm (its zaps can trigger on-hit items), Static Whiskers, Ember Claws
+- **Notes:** the pitch's "enemies outline a beat early before spawning" part isn't built yet.
+
+## Ki Burst *(new)*
+**Uncommon · Riposte (Ki spender) · 🧪**
+- **Effect:** **in the air at full Ki**, press **Focus**: spend **all your Ki** on a shockwave: **250% slash** in radius
+  **3.5**, knockback 18, **stagger 1 s**, and a small hover. Holding Focus on the ground still heals, so Ki is a choice.
+- **Tell:** at full Ki, blue sparks drift off you now and then (a burst is ready).
+- **Works with:** Inner Ki, Scavenger, Cursed Mask (Ki per kill), Exploit Weakness, Whetstone, Cloud Step
+- **Notes:** the pitch said "hold Focus at full Ki"; moved to the air so it never blocks a heal.
+
+## Wall Runner's Wraps *(new)*
+**Uncommon · Shadow (movement) · 🧪**
+- **Effect:** in the air next to a wall: **hold toward it while falling to slide** (max 3 down), **press Jump to wall
+  jump** (kick 9.5 away, 13.5 up; restores your double jump; 0.15 s before you can steer back). **Touching a new wall
+  refreshes your dash.** Planks and enemies don't count as walls.
+- **Works with:** Shadow Dash, Smoke Trail, Phantom Step, Nine Tails, Cloud Step
+- **Notes:** rooms stay beatable without it (the room checker never assumes wall jumps).
+
+## Tail Whip *(new)*
+**Uncommon · Pogo (attack change) · 🧪**
+- **Effect:** your **air down-slash** becomes a **spinning tail whip**: a 3.4 × 2.8 hitbox **centered on you** (hits all
+  around). It pogos off anything it touches as usual, and **also off walls and platforms** (75% of a normal pogo).
+- **Works with:** Shockwave, Springy Tail, Acorn Cap, Long Claws (a bigger spin), Cloud Step
+
+## Smoke Bomb Pouch *(new)*
+**Uncommon · Shadow · ACTIVE · 🧪**
+- **Effect:** **[E]** throw a smoke bomb in an arc ahead of you. It bursts on the first thing it hits (or after 1.6 s)
+  into a **smoke cloud (radius 3) for 3 s**. Enemies caught in the burst **lose track of you for the whole 3 s** (they
+  go to where they last saw you); anything that walks in is lost while inside and a beat after. Enemies in the smoke
+  take **+50% damage** (all your damage).
+- **Recharge:** 2 fights won.
+- **Works with:** Exploit Weakness, Nine Tails, Phantom Step, Smoke Trail
+
 ---
 
 # Legendary
@@ -267,7 +322,32 @@ and Moon Mirror).*
 - **Works with:** Claw Wave, Ember Claws, Shockwave, Smoke Trail, Static Whiskers, Thousand Claws
 - **Notes:** was +0.25 coefficient per extra copy; with one copy it stays at 0.5.
 
+## Nine Tails *(new)*
+**Legendary · Shadow · 🧪**
+- **Effect:** every **dash leaves a shadow clone** where it started. The clone **copies your next 2 attacks** from where
+  it stands (same direction and reach, **70% slash each**, knockback 10), then fades. Up to **3 clones**; each lasts **3 s**.
+- **Works with:** Shadow Dash, Smoke Trail, Phantom Step, Shadow Riposte, Quick Paws, Long Claws, Wall Runner's Wraps
+- **Notes:** a Legendary for the Shadow build. Clone damage is effect damage (Whetstone, Exploit Weakness apply).
+
+## Cursed Mask *(new)*
+**Legendary · General (risk/reward) · 🧪**
+- **Effect:** **max masks capped at 2** for the rest of the run (whatever else you own), **slash damage ×2** (multiplies
+  everything else), **+10 Ki per kill**.
+- **Slash damage:** 10 → 20 (with Sharp Claws: 27).
+- **Works with:** Sharp Claws, Bottle Shard, Thick Fur, Shadow Dash, Scavenger, Ki Burst; the bath and Focus become
+  survival tools
+- **Notes:** the first item with a real cost. Mask items still add masks but can't go past 2.
+
 ---
+
+## Planned items (not built yet)
+- **Thunder Acorn** (Legendary · Pogo): after 3 pogos in a row without touching the ground (enemies, orbs, mushrooms),
+  your next down-slash calls lightning: 300% slash in a column below you, chaining to nearby enemies. A Pogo Legendary
+  that rewards chaining orbs and mushrooms (enemy pogos are limited). Works with Springy Tail, Acorn Cap, Static Whiskers.
+- **Trash Panda Pact** (Legendary · economy): shops stock one extra Legendary, but every purchase costs 1 max mask
+  instead of shinies (never below 1); shinies you pick up become Ki instead. Pairs with Cursed Mask for a very risky
+  run, or with mask items to afford it.
+- **More active items** (now that the slot exists): caltrops, a grappling hook, a decoy.
 
 ## Open balance questions
 - Hits-to-kill pass (tune enemy HP to breakpoints, see Enemies.md): next after the Isaac-style switch is tested.
@@ -279,6 +359,9 @@ and Moon Mirror).*
 *(add notes here as you test: item, what felt off, idea)*
 
 ## Change log
+- **Nov 29:** 8 new items: Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps, Tail Whip, Smoke Bomb Pouch
+  (first **active item**: new item button E/B/LB, one slot, recharges on fights won), Nine Tails, Cursed Mask. 43 items.
+  Thunder Acorn and Trash Panda Pact kept as planned.
 - **Nov 28:** list created from the current build (29 items). Reorganized into one section per item.
 - **Nov 28:** **Isaac-style items:** one of each per run (leaves the pool once taken, for now), no stacking; treasure
   rooms hold one item, challenge/secret/spoils offer a choice with better odds for challenge and secret. Stat items

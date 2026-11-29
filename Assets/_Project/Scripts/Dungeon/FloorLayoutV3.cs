@@ -48,7 +48,11 @@ namespace Raccooninja
         public List<ExitV3> Exits = new();
         public object Source;
 
-        public bool Allows(RoomType t) => (Allowed & (RoomTypeMask)(1 << (int)RoomTypes.TemplateType(t))) != 0;
+        /// <summary>True if the room may be used as this type: its own bit, or the type it borrows templates from
+        /// (old rooms only store e.g. Shop, which baths borrow).</summary>
+        public bool Allows(RoomType t) => (Allowed & (RoomTypes.Bit(t) | RoomTypes.Bit(RoomTypes.TemplateType(t)))) != 0;
+        /// <summary>Made for exactly this one type (e.g. the bath room): always preferred for it, never used for others.</summary>
+        public bool DedicatedTo(RoomType t) => Allowed == RoomTypes.Bit(t);
         /// <summary>Shop/bath-sized (a 1×1 nook or a tall 16×24 one).</summary>
         public bool IsSmall => W * H <= 24 * 24;
     }
@@ -228,6 +232,9 @@ namespace Raccooninja
         private static RoomV3 PlaceLinked(Ctx c, RoomV3 parent, RoomType role, bool pathMode, IList<TemplateV3> pool)
         {
             var candidates = pool.Where(t => t.Allows(role) && Suits(t, role)).ToList();
+            // rooms made just for this role (e.g. the bath room) win over rooms that merely allow it
+            var dedicated = candidates.Where(t => t.DedicatedTo(role)).ToList();
+            if (dedicated.Count > 0) candidates = dedicated;
             for (int tries = 0; tries < 10 && candidates.Count > 0; tries++)
             {
                 TemplateV3 t = Pick(c, candidates);
@@ -364,7 +371,8 @@ namespace Raccooninja
             int cFloor = pFloor + dy;
             int x = right ? pWallX + len : pWallX - len - t.W;
             int y = cFloor - ce.A;
-            var cor = new CorridorV3 { Kind = kind, ExitA = pe, ExitB = ce, Length = len, TwoWay = !pathMode };
+            // every side-to-side corridor works both ways (main-path shafts used to be drop-only; Nov 28: you can always go back)
+            var cor = new CorridorV3 { Kind = kind, ExitA = pe, ExitB = ce, Length = len, TwoWay = true };
 
             // corridor interior, laid out left → right between the two rooms' walls
             int xl = right ? pWallX : x + t.W;                 // left end (inclusive)
@@ -396,11 +404,10 @@ namespace Raccooninja
                     cor.Interior.Add(new IRect(xl, fl, sxL - xl, TunnelHeight));
                     cor.Interior.Add(new IRect(sxL, low, ShaftWidth, top - low));
                     cor.Interior.Add(new IRect(sxL + ShaftWidth, fr, xr - sxL - ShaftWidth, TunnelHeight));
-                    // rope: branches (walk back) and any shaft you'd have to climb. It runs up through a jump-through
+                    // rope: every shaft, so you can always climb back (main-path ones too). It runs up through a jump-through
                     // plank level with the upper tunnel's floor, so at the top you climb onto the plank and walk off
                     // (a rope ending in open air left you stuck: fixed Nov 28). Coming down: Down drops through it or
                     // grabs the rope.
-                    if (cor.TwoWay || dy > 0)
                     {
                         int high = Math.Max(fl, fr);
                         cor.Planks.Add(new IRect(sxL, high - 1, ShaftWidth, 1));

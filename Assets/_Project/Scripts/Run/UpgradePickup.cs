@@ -15,6 +15,8 @@ namespace Raccooninja
 
         private float startY;
         private float nextDeniedMessage;
+        /// <summary>Not collectable before this time (so a dropped item isn't picked straight back up).</summary>
+        public float ignoreUntil;
 
         private void Awake()
         {
@@ -45,6 +47,7 @@ namespace Raccooninja
         {
             var stats = other.GetComponentInParent<PlayerStats>();
             if (stats == null || upgrade == null) return;
+            if (Time.time < ignoreUntil) return; // just dropped here (a swapped active item): walk off and back
 
             var run = RunManager.Instance;
             // shop items: one of each per run (you may have picked this one up elsewhere since the shop was stocked)

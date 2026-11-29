@@ -52,7 +52,13 @@ PLANK = [
 "................", "................", "................", "................",
 "................", "................", "................", "................",
 ]
-PAL.update({'r': ('#b08850', 255), 'R': ('#7a5a30', 255), 'b': ('#d9b47a', 255), 'B': ('#a07a46', 255), 'h': ('#f3dca8', 255), 'k': ('#6b4a28', 255)})
+# Dark outline on both sides so the rope reads against the light parallax backgrounds (and isn't mistaken for a
+# background vine): o r R r o, the twist kept.
+def outlined(row):
+    i, j = row.index('r'), len(row.rstrip('.')) - 1      # first and last rope pixel
+    return row[:i - 1] + 'o' + row[i:j + 1] + 'o' + row[j + 2:]
+ROPE = [outlined(r) for r in ROPE]
+PAL.update({'o': ('#2a1a0e', 255), 'r': ('#d4a868', 255), 'R': ('#8a6234', 255), 'b': ('#d9b47a', 255), 'B': ('#a07a46', 255), 'h': ('#f3dca8', 255), 'k': ('#6b4a28', 255)})
 png(os.path.join(out, 'Room_Rope.png'), build(ROPE), 16, 16)
 png(os.path.join(out, 'Room_Plank.png'), build(PLANK), 16, 16)
 

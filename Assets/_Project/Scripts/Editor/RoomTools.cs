@@ -610,7 +610,8 @@ namespace Raccooninja.EditorTools
                 if (view is SceneView sv) sv.ShowNotification(new GUIContent(issues.Count == 0 ? "Baked ✓" : $"Baked ({issues.Count} note(s), see Inspector)"), 1.5f);
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
             Register(prefab.GetComponent<RoomTemplate2>(), hand.biome);
-            if (issues.Count == 0) Debug.Log($"{Path.GetFileNameWithoutExtension(assetPath)}: baked, passes the room guide, added to the {hand.biome} floors.", prefab);
+            if (hand.shelved) Debug.Log($"{Path.GetFileNameWithoutExtension(assetPath)}: baked; shelved, so it's not on any floor.", prefab);
+            else if (issues.Count == 0) Debug.Log($"{Path.GetFileNameWithoutExtension(assetPath)}: baked, passes the room guide, added to the {hand.biome} floors.", prefab);
             else Debug.LogWarning($"{Path.GetFileNameWithoutExtension(assetPath)}: baked with {issues.Count} issue(s) (still added to the floors):\n• " +
                                   string.Join("\n• ", issues), prefab);
             return issues;
@@ -669,6 +670,10 @@ namespace Raccooninja.EditorTools
         // ================================================================== floors
 
         /// <summary>Put a baked room in its biome's floor lists (and take it out of the others).</summary>
+        /// <summary>A shelved room stays in the project but is left off every floor.</summary>
+        public static bool IsShelved(RoomTemplate2 room) => room && room.GetComponent<HandRoom>() is HandRoom h && h.shelved;
+
+        /// <summary>Puts the room on the floors of its biome (or takes it off them all if it's shelved).</summary>
         public static void Register(RoomTemplate2 room, RoomBiome biome)
         {
             foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { GreyboxSetup.FloorDir }))
@@ -680,7 +685,7 @@ namespace Raccooninja.EditorTools
                 f.v2Templates.RemoveAll(t => t == null);        // rooms deleted or rebuilt since
                 f.v2OutsideTemplates.RemoveAll(t => t == null);
                 bool wants = biome == RoomBiome.Canopy ? !f.useTrunkZones : f.useTrunkZones;
-                if (wants)
+                if (wants && !IsShelved(room))
                 {
                     var list = biome == RoomBiome.TrunkOutcrop ? f.v2OutsideTemplates : f.v2Templates;
                     if (!list.Contains(room)) list.Add(room);
@@ -700,6 +705,7 @@ namespace Raccooninja.EditorTools
                 var hand = go ? go.GetComponent<HandRoom>() : null;
                 var room = go ? go.GetComponent<RoomTemplate2>() : null;
                 if (hand == null || room == null || !hand.baked) continue;
+                if (hand.shelved) { f.v2Templates.Remove(room); f.v2OutsideTemplates.Remove(room); continue; }
                 bool wants = hand.biome == RoomBiome.Canopy ? !f.useTrunkZones : f.useTrunkZones;
                 if (!wants) continue;
                 var list = hand.biome == RoomBiome.TrunkOutcrop ? f.v2OutsideTemplates : f.v2Templates;

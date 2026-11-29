@@ -108,6 +108,21 @@ class P {
           }
           if (!Meets(c.A,c.ExitA) || !Meets(c.B,c.ExitB)) err="corridor doesn't meet its exits";
           if (c.Kind==CorridorKind.Hazard) { var it=c.Interior[0]; foreach (var t in c.Thorns) if (t.x-it.x<FloorLayoutGeneratorV3.HazardSafeTiles || it.xMax-t.xMax<FloorLayoutGeneratorV3.HazardSafeTiles) err="thorns too close to a door"; }
+          // every side-to-side corridor must work both ways (Nov 28): shafts have a rope from the low floor up to a plank
+          // at the high floor; stepped tunnels step at most 3 (a jump + mantle); hazard tunnels are flat
+          if (c.Kind!=CorridorKind.Drop) {
+            int fa=c.A.Y+c.ExitA.A, fb=c.B.Y+c.ExitB.A, lo=Math.Min(fa,fb), hi=Math.Max(fa,fb);
+            if (!c.TwoWay) err="side corridor one-way";
+            if (c.Kind==CorridorKind.Shaft) {
+              if (c.Ropes.Count==0) err="shaft without rope";
+              foreach (var rp in c.Ropes) {
+                if (rp.y!=lo) err="shaft rope doesn't start at the low floor";
+                if (!c.Planks.Any(pk => pk.y + 1 == rp.yMax && pk.y + 1 == hi && rp.x >= pk.x && rp.x < pk.xMax)) err="shaft rope doesn't reach a plank at the high floor";
+              }
+            }
+            if (c.Kind==CorridorKind.Tunnel && hi-lo>3) err=$"tunnel step {hi-lo} too tall to climb back";
+            if (c.Kind==CorridorKind.Hazard && hi!=lo) err="hazard tunnel not flat";
+          }
           if (c.B.OnPath && c.A.OnPath) {
             if (c.Kind!=CorridorKind.Drop) { int fa=c.A.Y+c.ExitA.A, fb=c.B.Y+c.ExitB.A; if (fb>fa) err="main path goes up"; }
           } else {

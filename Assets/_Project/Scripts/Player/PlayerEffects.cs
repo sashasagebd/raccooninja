@@ -117,6 +117,12 @@ namespace Raccooninja
             snapshot = active.ToArray();
         }
 
+        private void Update()
+        {
+            if (Time.timeScale == 0f || (health && health.IsDead)) return;
+            foreach (var e in snapshot) e.OnUpdate(Context, stacks[e]);
+        }
+
         private void FixedUpdate()
         {
             if (controller == null || !controller.IsDashing) return;

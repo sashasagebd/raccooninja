@@ -92,7 +92,7 @@ namespace Raccooninja
             }
             if (showControls)
                 GUILayout.Label("<size=13><color=#aaaaaa>Move WASD/Arrows · Jump Space/Z · Attack J/X/LMB · " +
-                                "Dash Shift/C · Parry K/V/RMB · Focus (hold) F/Q\n" +
+                                "Dash Shift/C · Parry K/V/RMB · Focus (hold) F/Q · Item E/B\n" +
                                 "Down+Attack in air = pogo. Parry white-flash attacks; dodge red ones.</color></size>", style);
             GUILayout.EndArea();
 

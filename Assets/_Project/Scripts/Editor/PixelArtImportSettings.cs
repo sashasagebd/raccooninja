@@ -52,14 +52,15 @@ namespace Raccooninja.EditorTools
             tex.mipmapEnabled = false;
             tex.textureCompression = TextureImporterCompression.Uncompressed;
 
-            // Level tiles/decor: centered and full-rect (needed for tiled drawing). Characters: pivot at the feet.
-            bool levelArt = assetPath.Contains("/Tiles/") || assetPath.Contains("/Decor/");
+            // Level tiles/decor/backgrounds: centered and full-rect (needed for tiled drawing). Characters: pivot at the feet.
+            bool tiled = assetPath.Contains("/Tiles/") || assetPath.Contains("/Backgrounds/");
+            bool levelArt = tiled || assetPath.Contains("/Decor/");
             var settings = new TextureImporterSettings();
             tex.ReadTextureSettings(settings);
             settings.spriteAlignment = (int)(levelArt ? SpriteAlignment.Center : SpriteAlignment.BottomCenter);
             if (levelArt) settings.spriteMeshType = SpriteMeshType.FullRect;
             tex.SetTextureSettings(settings);
-            if (levelArt && assetPath.Contains("/Tiles/")) tex.wrapMode = TextureWrapMode.Repeat;
+            if (tiled) tex.wrapMode = TextureWrapMode.Repeat;
         }
     }
 }

@@ -477,6 +477,12 @@ namespace Raccooninja.EditorTools
             var ripple = CreateOrLoad<RippleCharmEffect>($"{EffectDir}/Effect_RippleCharm.asset");
             var clawWave = CreateOrLoad<ClawWaveEffect>($"{EffectDir}/Effect_ClawWave.asset");
             var bell = CreateOrLoad<TempleBellEffect>($"{EffectDir}/Effect_TempleBell.asset");
+            var rummage = CreateOrLoad<RummageEffect>($"{EffectDir}/Effect_Rummage.asset");
+            var moth = CreateOrLoad<LanternMothEffect>($"{EffectDir}/Effect_LanternMoth.asset");
+            var kiBurst = CreateOrLoad<KiBurstEffect>($"{EffectDir}/Effect_KiBurst.asset");
+            var nineTails = CreateOrLoad<NineTailsEffect>($"{EffectDir}/Effect_NineTails.asset");
+            var smokeBomb = CreateOrLoad<SmokeBombEffect>($"{EffectDir}/Effect_SmokeBomb.asset");
+            var cursed = CreateOrLoad<CursedMaskEffect>($"{EffectDir}/Effect_CursedMask.asset");
 
             const Rarity C = Rarity.Common, U = Rarity.Uncommon, L = Rarity.Legendary;
             var none = new StatModifier[0];
@@ -563,6 +569,20 @@ namespace Raccooninja.EditorTools
                 ("TempleBell", "Temple Bell", "Parrying rings a bell: 120% damage to enemies within 3 (+40%, +0.5 radius per stack)",
                     new Color(1f, 0.85f, 0.4f), BuildTag.Riposte, U, none, none, bell),
 
+                // ---- Nov 29 batch: loot, companion, Ki spender, movement, attack change, active item
+                ("Rummage", "Raccoon's Rummage", "Fights won can turn up a find (shinies or Ki); secret walls always do. Once per floor a trash pile hides a Common item [Up]",
+                    new Color(0.7f, 0.6f, 0.45f), BuildTag.None, U, none, none, rummage),
+                ("LanternMoth", "Lantern Moth", "A glowing moth follows you: zaps the nearest enemy every 2 s for 20%, and makes nearby secret walls glow",
+                    new Color(1f, 0.85f, 0.45f), BuildTag.None, U, none, none, moth),
+                ("KiBurst", "Ki Burst", "In the air at full Ki, press Focus: spend it all on a 250% shockwave that staggers 1 s",
+                    new Color(0.45f, 0.85f, 1f), BuildTag.Riposte, U, none, none, kiBurst),
+                ("WallRunnerWraps", "Wall Runner's Wraps", "Slide down walls and wall jump off them; touching a wall refreshes your dash",
+                    new Color(0.85f, 0.75f, 0.6f), BuildTag.Shadow, U, new[] { Mod(StatType.WallRunner, 1f) }, none, null),
+                ("TailWhip", "Tail Whip", "Your air down-slash becomes a spinning tail whip: hits all around you and bounces off walls too",
+                    new Color(0.75f, 0.7f, 0.85f), BuildTag.Pogo, U, new[] { Mod(StatType.TailWhip, 1f) }, none, null),
+                ("SmokeBombPouch", "Smoke Bomb Pouch", "ACTIVE [E]: throw a smoke bomb. Enemies in the smoke lose track of you and take +50% damage. Recharges after 2 fights",
+                    new Color(0.6f, 0.6f, 0.68f), BuildTag.Shadow, U, none, none, smokeBomb),
+
                 // ---- Legendary (build-wide multipliers)
                 ("ThousandClaws", "Thousand Claws", "Every 4th slash hit bursts into a ring of 8 claw waves (40% each)",
                     new Color(1f, 0.85f, 0.45f), BuildTag.None, L, none, none, thousand),
@@ -570,6 +590,10 @@ namespace Raccooninja.EditorTools
                     new Color(0.6f, 0.8f, 0.4f), BuildTag.None, L, new[] { Mod(StatType.SpearMode, 1f) }, none, null),
                 ("MoonMirror", "Moon Mirror", "Parrying hits every enemy on screen for 150% and staggers them 0.8 s",
                     new Color(0.75f, 0.85f, 1f), BuildTag.Riposte, L, none, none, moon),
+                ("NineTails", "Nine Tails", "Each dash leaves a shadow clone that copies your next 2 attacks (70% each)",
+                    new Color(0.62f, 0.45f, 1f), BuildTag.Shadow, L, none, none, nineTails),
+                ("CursedMask", "Cursed Mask", "Max masks are capped at 2, but slash damage is doubled and every kill restores Ki",
+                    new Color(0.55f, 0.2f, 0.7f), BuildTag.None, L, new[] { Mod(StatType.CursedMask, 1f) }, none, cursed),
                 ("RippleCharm", "Ripple Charm", "Item effect damage can trigger on-hit items at 50% chance (+25% per stack, max 100%)",
                     new Color(0.4f, 0.7f, 1f), BuildTag.None, L, none, none, ripple),
             };
@@ -616,6 +640,14 @@ namespace Raccooninja.EditorTools
                 ("BottleShard", new[] { "ClawWave" }),
                 ("BambooSpear", new[] { "LongClaws", "SapClaws", "SharpClaws", "BottleShard", "ExploitWeakness", "HeavyPaws" }),
                 ("SapClaws", new[] { "ClawWave", "ThousandClaws", "LongClaws" }),
+                ("KiBurst", new[] { "InnerKi", "Scavenger", "ExploitWeakness", "Whetstone", "CloudStep", "CursedMask" }),
+                ("LanternMoth", new[] { "Whetstone", "RippleCharm", "StaticWhiskers", "EmberClaws" }),
+                ("Rummage", new[] { "Scavenger", "InnerKi" }),
+                ("WallRunnerWraps", new[] { "ShadowDash", "SmokeTrail", "PhantomStep", "NineTails", "CloudStep" }),
+                ("TailWhip", new[] { "Shockwave", "SpringyTail", "AcornCap", "LongClaws", "CloudStep" }),
+                ("SmokeBombPouch", new[] { "ExploitWeakness", "NineTails", "PhantomStep", "SmokeTrail" }),
+                ("NineTails", new[] { "ShadowDash", "SmokeTrail", "PhantomStep", "ShadowRiposte", "QuickPaws", "LongClaws" }),
+                ("CursedMask", new[] { "SharpClaws", "BottleShard", "ThickFur", "ShadowDash", "Scavenger" }),
             };
             foreach (var u in list) u.synergies = new List<Upgrade>();
             foreach (var (item, with) in synergies)
@@ -684,6 +716,7 @@ namespace Raccooninja.EditorTools
                 f.enemyPrefabs = new List<GameObject> { enemy };
                 f.enemiesPerRoom = d.enemies;
                 f.backgroundTint = d.bg;
+                f.background = BackgroundSetup.Canopy(); // layered parallax (null if the art isn't generated)
                 EditorUtility.SetDirty(f);
                 list.Add(f);
             }
@@ -1335,7 +1368,7 @@ namespace Raccooninja.EditorTools
         }
 
         /// <summary>
-        /// Canopy floors (unlocked floor by floor): 1 = Ronin Rat, Caterpillar, Crow, Pillbug; 2 = + Leaf Mantis, Spore Puff,
+        /// Canopy floors (unlocked floor by floor): 1 = Ronin Rat, Caterpillar, Crow (Pillbug is Trunk only); 2 = + Leaf Mantis, Spore Puff,
         /// Bark Beetle; 3 = + Weaver Spider, Quill Brute, Wasp Nest, Termite Soldier. Rooms only use unlocked types.
         /// Trunk floors: inside = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis,
         ///               Pillbug, Wasp Nest; outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider,
@@ -1365,7 +1398,7 @@ namespace Raccooninja.EditorTools
                     // Canopy: enemies unlock floor by floor (spiders last: the hardest so far)
                     var m = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
                     int n = m.Success ? int.Parse(m.Groups[1].Value) : 3;
-                    var pool = L(ronin, crawler, crow, pillbug);                       // floor 1
+                    var pool = L(ronin, crawler, crow);                                // floor 1 (Pillbug: Trunk only)
                     if (n >= 2) pool.AddRange(L(mantis, puff, beetle));               // floor 2
                     if (n >= 3) pool.AddRange(L(spider, brute, nest, termite));       // floor 3
                     f.enemyPrefabs = pool;
@@ -1379,7 +1412,7 @@ namespace Raccooninja.EditorTools
         private const string RaccoonArtPath = "Assets/_Project/Art/Characters/Raccoon.aseprite";
 
         /// <summary>
-        /// Pixel-art setup: Pixel Perfect Camera (16 PPU, 384×216: same zoom as the original camera) in the Tower and Dev Sandbox scenes,
+        /// Pixel-art setup: Pixel Perfect Camera (16 PPU, 480×270) in the Tower and Dev Sandbox scenes,
         /// and a PlayerAnimator on the Player prefab with the raccoon art plugged in.
         /// Edits the prefab with PrefabUtility.LoadPrefabContents (safe with your Inspector values).
         /// </summary>
@@ -1434,7 +1467,7 @@ namespace Raccooninja.EditorTools
                                  "Player ▸ Player Animator ▸ Art Source later.");
         }
 
-        /// <summary>Pixel Perfect Camera (16 PPU, 384×216, Stretch Fill) on the camera of each given scene. Saves them.</summary>
+        /// <summary>Pixel Perfect Camera (16 PPU, 480×270, Stretch Fill) on the camera of each given scene. Saves them.</summary>
         internal static void ApplyPixelCamera(params string[] scenePaths)
         {
             foreach (string scenePath in scenePaths)
@@ -1446,8 +1479,8 @@ namespace Raccooninja.EditorTools
                 var ppc = cam.GetComponent<UnityEngine.Rendering.Universal.PixelPerfectCamera>();
                 if (ppc == null) ppc = cam.gameObject.AddComponent<UnityEngine.Rendering.Universal.PixelPerfectCamera>();
                 ppc.assetsPPU = PixelArtImportSettings.PixelsPerUnit;
-                ppc.refResolutionX = 384;
-                ppc.refResolutionY = 216;
+                ppc.refResolutionX = 480;
+                ppc.refResolutionY = 270;
                 ppc.gridSnapping = UnityEngine.Rendering.Universal.PixelPerfectCamera.GridSnapping.None;
                 // Always show exactly the reference resolution, scaled to fill the window (same zoom at any size).
                 ppc.cropFrame = UnityEngine.Rendering.Universal.PixelPerfectCamera.CropFrame.StretchFill;
@@ -2231,14 +2264,16 @@ namespace Raccooninja.EditorTools
         /// <summary>Movement abilities per enemy (see the AI v2 table in Docs/GameDesign.md §4).</summary>
         private static readonly Dictionary<string, NavProfile> AIProfiles = new()
         {
-            ["RoninRat"] = new NavProfile { canDrop = true, maxJumpUp = 3.2f, maxJumpGap = 4.5f },
-            ["TermiteSoldier"] = new NavProfile { canDrop = true }, // drops, never jumps: a moving turret
-            ["BarkBeetle"] = new NavProfile { canDrop = true },
-            ["CaterpillarCrawler"] = new NavProfile(),
-            ["QuillBrute"] = new NavProfile { canDrop = true },                             // too heavy to jump
-            ["WeaverSpider"] = new NavProfile { canDrop = true, maxJumpUp = 5f, maxJumpGap = 7f }, // agile
-            ["LeafMantis"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 3.5f },
-            ["PillbugRoller"] = new NavProfile { canDrop = true },
+            // Nov 28: walkers jump close to what the player can (≈4 up, ≈6 across) so they can follow you;
+            // jumps also have to clear whatever stands in the way (NavEdge.Climb).
+            ["RoninRat"] = new NavProfile { canDrop = true, maxJumpUp = 4.0f, maxJumpGap = 6.0f }, // agile duelist: follows you anywhere you can jump
+            ["TermiteSoldier"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.5f }, // hops low cover and gaps; still mostly a moving turret
+            ["BarkBeetle"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.5f }, // hops low obstacles between charges
+            ["QuillBrute"] = new NavProfile { canDrop = true, maxJumpUp = 2.0f, maxJumpGap = 4.0f }, // heavy hop: clears low posts, not the 3-tall stumps it slams into
+            ["WeaverSpider"] = new NavProfile { canDrop = true, maxJumpUp = 5.0f, maxJumpGap = 7.0f }, // agile: out-jumps you
+            ["LeafMantis"] = new NavProfile { canDrop = true, maxJumpUp = 3.5f, maxJumpGap = 5.5f }, // stalks you up ledges
+            ["PillbugRoller"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.5f }, // hops low obstacles
+            ["CaterpillarCrawler"] = new NavProfile(), // patrols its own surface
         };
 
         [MenuItem("Raccooninja/Apply Enemy AI Profiles")]

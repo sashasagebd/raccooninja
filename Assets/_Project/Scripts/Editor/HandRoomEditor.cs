@@ -58,6 +58,19 @@ namespace Raccooninja.EditorTools
                 EditorUtility.SetDirty(hand);
                 EditorUtility.SetDirty(room);
             }
+            bool shelved = EditorGUILayout.Toggle(new GUIContent("Shelved",
+                "Keep the room in the project but leave it off every floor. Untick to put it back in the rotation."), hand.shelved);
+            if (shelved != hand.shelved)
+            {
+                Undo.RecordObject(hand, "Shelve room");
+                hand.shelved = shelved;
+                EditorUtility.SetDirty(hand);
+                // editing the prefab asset directly: update the floors now (in prefab mode it applies on the next Bake)
+                if (PrefabStageUtility.GetCurrentPrefabStage() == null && EditorUtility.IsPersistent(hand))
+                    RoomTools.Register(room, hand.biome);
+            }
+            if (hand.shelved) EditorGUILayout.HelpBox("Shelved: not used on any floor." +
+                (PrefabStageUtility.GetCurrentPrefabStage() != null ? " (Bake & Validate to apply.)" : ""), MessageType.Info);
             EditorGUILayout.LabelField("Size", $"{room.SizeInUnits.x}×{room.SizeInUnits.y} tiles");
             DoorList(hand, room);
             EnemySection(hand, room);

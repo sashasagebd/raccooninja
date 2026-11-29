@@ -34,6 +34,9 @@ namespace Raccooninja
         public float Rise;
         /// <summary>Horizontal distance covered in the air.</summary>
         public float Gap;
+        /// <summary>How high above the takeoff surface the jump has to get: the rise, or the top of anything in the way
+        /// (a stump, a post, a ledge corner) if that's higher. A profile can only use jumps it can climb this high.</summary>
+        public float Climb;
     }
 
     /// <summary>What an enemy is able to do. Edges outside its abilities are ignored when it plans a path.</summary>
@@ -49,7 +52,7 @@ namespace Raccooninja
 
         public bool Allows(NavEdge e) => e.Kind == NavEdgeKind.Drop
             ? canDrop && -e.Rise <= (maxDrop > 0f ? maxDrop : float.MaxValue)
-            : maxJumpUp > 0f && e.Rise <= maxJumpUp && e.Gap <= maxJumpGap;
+            : maxJumpUp > 0f && Math.Max(e.Rise, e.Climb) <= maxJumpUp && e.Gap <= maxJumpGap;
     }
 
     /// <summary>
@@ -197,8 +200,10 @@ namespace Raccooninja
                                 !(Math.Abs(s.yMax - B.y) < 0.05f && s.xMin <= B.xMin + 0.05f && s.xMax >= B.xMax - 0.05f))
                             { blocked = true; break; }
                         if (blocked) continue;
+                        float over = ObstacleTop(solids, takeoff, land, Math.Max(A.y, B.y));
                         var e = new NavEdge { From = A.Id, To = B.Id, Kind = NavEdgeKind.Jump, TakeoffX = takeoff, LandingX = land,
-                                              Rise = rise, Gap = Math.Abs(land - takeoff) };
+                                              Rise = rise, Gap = Math.Abs(land - takeoff),
+                                              Climb = Math.Max(rise, over - A.y) };
                         if (best == null || e.Gap < best.Gap) best = e;
                     }
                     if (best != null) Add(best);
@@ -209,12 +214,39 @@ namespace Raccooninja
                     bool right = B.xMin > A.xMax;
                     float takeoff = right ? A.xMax - 0.3f : A.xMin + 0.3f;
                     float land = right ? B.xMin + LandingInset : B.xMax - LandingInset;
+                    // Something sticking up in between (a stump or post between two floor pieces): hop over it, taking
+                    // off further back so the body has room to rise before it reaches it.
+                    float over = ObstacleTop(solids, takeoff, land, Math.Max(A.y, B.y));
+                    if (over > float.NegativeInfinity)
+                    {
+                        takeoff = right ? Math.Max(A.xMin + 0.3f, A.xMax - JumpClearance) : Math.Min(A.xMax - 0.3f, A.xMin + JumpClearance);
+                        land = right ? Math.Min(B.xMax - 0.3f, B.xMin + JumpClearance) : Math.Max(B.xMin + 0.3f, B.xMax - JumpClearance);
+                    }
                     float gap = Math.Abs(land - takeoff);
-                    if (rise < -0.3f && gap <= DropReach) continue; // a plain drop covers it
+                    if (rise < -0.3f && gap <= DropReach && over == float.NegativeInfinity) continue; // a plain drop covers it
                     Add(new NavEdge { From = A.Id, To = B.Id, Kind = NavEdgeKind.Jump, TakeoffX = takeoff, LandingX = land,
-                                      Rise = rise, Gap = gap });
+                                      Rise = rise, Gap = gap, Climb = Math.Max(rise, over - A.y) });
                 }
             }
+        }
+
+        /// <summary>
+        /// Top of the highest thing standing in the way between two x's (rooted at or just above <paramref name="baseY"/>,
+        /// sticking up past it), or -∞ if the way is clear. Things floating well above (platforms overhead) don't count.
+        /// A wall up to the ceiling gives a huge top, so no profile can make that jump.
+        /// </summary>
+        private static float ObstacleTop(IList<NavBox> solids, float x0, float x1, float baseY)
+        {
+            float lo = Math.Min(x0, x1) + 0.05f, hi = Math.Max(x0, x1) - 0.05f;
+            float top = float.NegativeInfinity;
+            for (int i = 0; i < solids.Count; i++)
+            {
+                NavBox s = solids[i];
+                if (s.xMax <= lo || s.xMin >= hi) continue;
+                if (s.yMax <= baseY + 0.05f || s.yMin > baseY + 1.5f) continue;
+                if (s.yMax > top) top = s.yMax;
+            }
+            return top;
         }
 
         private static float Clamp(float v, float a, float b) => v < a ? a : v > b ? b : v;

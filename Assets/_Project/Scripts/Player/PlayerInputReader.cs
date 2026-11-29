@@ -10,11 +10,13 @@ namespace Raccooninja
     /// </summary>
     public class PlayerInputReader : MonoBehaviour
     {
-        private InputAction move, jump, attack, dash, parry, focus;
+        private InputAction move, jump, attack, dash, parry, focus, item;
         private float jumpPressed = float.NegativeInfinity;
         private float attackPressed = float.NegativeInfinity;
         private float dashPressed = float.NegativeInfinity;
         private float parryPressed = float.NegativeInfinity;
+        private float focusPressed = float.NegativeInfinity;
+        private float itemPressed = float.NegativeInfinity;
 
         public Vector2 Move { get; private set; }
         public bool JumpHeld => jump.IsPressed();
@@ -38,6 +40,7 @@ namespace Raccooninja
             dash = Button("Dash", "<Keyboard>/leftShift", "<Keyboard>/c", "<Gamepad>/rightTrigger");
             parry = Button("Parry", "<Keyboard>/k", "<Keyboard>/v", "<Mouse>/rightButton", "<Gamepad>/rightShoulder");
             focus = Button("Focus", "<Keyboard>/f", "<Keyboard>/q", "<Gamepad>/buttonNorth");
+            item = Button("Item", "<Keyboard>/e", "<Keyboard>/b", "<Gamepad>/leftShoulder"); // active item
         }
 
         private static InputAction Button(string name, params string[] paths)
@@ -49,19 +52,19 @@ namespace Raccooninja
 
         private void OnEnable()
         {
-            move.Enable(); jump.Enable(); attack.Enable(); dash.Enable(); parry.Enable(); focus.Enable();
+            move.Enable(); jump.Enable(); attack.Enable(); dash.Enable(); parry.Enable(); focus.Enable(); item.Enable();
         }
 
         private void OnDisable()
         {
             Move = Vector2.zero;
-            jumpPressed = attackPressed = dashPressed = parryPressed = float.NegativeInfinity;
-            move.Disable(); jump.Disable(); attack.Disable(); dash.Disable(); parry.Disable(); focus.Disable();
+            jumpPressed = attackPressed = dashPressed = parryPressed = focusPressed = itemPressed = float.NegativeInfinity;
+            move.Disable(); jump.Disable(); attack.Disable(); dash.Disable(); parry.Disable(); focus.Disable(); item.Disable();
         }
 
         private void OnDestroy()
         {
-            move.Dispose(); jump.Dispose(); attack.Dispose(); dash.Dispose(); parry.Dispose(); focus.Dispose();
+            move.Dispose(); jump.Dispose(); attack.Dispose(); dash.Dispose(); parry.Dispose(); focus.Dispose(); item.Dispose();
         }
 
         private void Update()
@@ -76,6 +79,8 @@ namespace Raccooninja
             if (attack.WasPressedThisFrame()) attackPressed = now;
             if (dash.WasPressedThisFrame()) dashPressed = now;
             if (parry.WasPressedThisFrame()) parryPressed = now;
+            if (focus.WasPressedThisFrame()) focusPressed = now;
+            if (item.WasPressedThisFrame()) itemPressed = now;
         }
 
         public bool JumpBuffered(float buffer) => Time.unscaledTime - jumpPressed <= buffer;
@@ -85,6 +90,10 @@ namespace Raccooninja
 
         public bool ConsumeAttack(float buffer) => Consume(ref attackPressed, buffer);
         public bool ConsumeParry(float buffer) => Consume(ref parryPressed, buffer);
+        /// <summary>A fresh press of Focus (Ki Burst uses it in the air; holding Focus on the ground still heals).</summary>
+        public bool ConsumeFocusPress(float buffer) => Consume(ref focusPressed, buffer);
+        /// <summary>The active-item button (E / B / left shoulder).</summary>
+        public bool ConsumeItem(float buffer) => Consume(ref itemPressed, buffer);
 
         private static bool Consume(ref float pressedAt, float buffer)
         {

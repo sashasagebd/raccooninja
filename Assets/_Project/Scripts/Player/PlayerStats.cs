@@ -24,6 +24,9 @@ namespace Raccooninja
         EnemyPogos,         // additive: extra pogos off enemies before you land (Springy Tail); the base is 1
         AttackRange,        // multiplier bonus on attack hitbox size/reach (Long Claws)
         SpearMode,          // > 0: side attacks become a charge-up spear thrust (Bamboo Spear)
+        WallRunner,         // > 0: wall slide + wall jump, touching a wall refreshes the dash (Wall Runner's Wraps)
+        TailWhip,           // > 0: the air down-slash is a spinning tail whip that hits all around (Tail Whip)
+        CursedMask,         // > 0: max masks capped at 2, slash damage ×2 (Cursed Mask)
     }
 
     /// <summary>
@@ -50,6 +53,7 @@ namespace Raccooninja
             health = GetComponent<Health>();
             // Effects runtime lives next to the stats; added automatically so existing prefabs work.
             if (GetComponent<PlayerEffects>() == null) gameObject.AddComponent<PlayerEffects>();
+            if (GetComponent<PlayerActiveItem>() == null) gameObject.AddComponent<PlayerActiveItem>(); // the item button
         }
         private void Start() { if (health) baseMaxHealth = health.Max; }
 
@@ -111,12 +115,16 @@ namespace Raccooninja
             Changed?.Invoke();
         }
 
-        /// <summary>Max masks = base + MaxHealth stat. Gaining masks also heals them.</summary>
+        /// <summary>Cursed Mask: max masks can't go above this, whatever else you own.</summary>
+        public const int CursedMaxMasks = 2;
+
+        /// <summary>Max masks = base + MaxHealth stat (Cursed Mask caps it). Gaining masks also heals them.</summary>
         private void ApplyMaxHealth()
         {
             if (health == null) return;
             if (baseMaxHealth < 0) baseMaxHealth = health.Max;
             int target = Mathf.Max(1, baseMaxHealth + Mathf.RoundToInt(Get(StatType.MaxHealth)));
+            if (Get(StatType.CursedMask) > 0f) target = Mathf.Min(target, CursedMaxMasks); // Cursed Mask
             if (target == health.Max) return;
             int gained = target - health.Max;
             health.SetMax(target, fill: false);

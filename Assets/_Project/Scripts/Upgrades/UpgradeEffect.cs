@@ -32,6 +32,9 @@ namespace Raccooninja
         /// <summary>Stack count changed (0 → n when gained, n → 0 when lost). Clean up here.</summary>
         public virtual void OnStacksChanged(EffectContext ctx, int oldStacks, int newStacks) { }
 
+        /// <summary>Every frame while owned (not while paused or dead). For items that watch input or run timers.</summary>
+        public virtual void OnUpdate(EffectContext ctx, int stacks) { }
+
         public virtual void OnDashStarted(EffectContext ctx, int stacks, int direction) { }
         /// <summary>Every physics step while dashing (before the physics step moves the player).</summary>
         public virtual void OnDashTick(EffectContext ctx, int stacks) { }

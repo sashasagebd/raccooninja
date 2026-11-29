@@ -60,6 +60,8 @@ namespace Raccooninja
         public DoorInfo ExitDoor { get; private set; }
 
         public event Action<Room> Cleared;
+        /// <summary>Any room's fight was won (active items recharge on it; Rummage looks for finds).</summary>
+        public static event Action<Room> AnyCleared;
 
         private FloorConfig config;
         private Random rng;
@@ -300,6 +302,9 @@ namespace Raccooninja
         /// whole room, away from the player, doors and drop lanes), each appearing after a short warning.
         /// False if the room has no nav data.
         /// </summary>
+        /// <summary>A hanging enemy (Wasp Nest) only spawns where a ceiling is at most this far above its flyer spot.</summary>
+        private const float MaxHangReach = 3f;
+
         private bool PlaceGroup(List<GameObject> group, Vector2 playerPos, int eliteIndex, List<Vector2> reserved = null)
         {
             NavGraph graph = navArea ? navArea.Graph : null;
@@ -342,13 +347,15 @@ namespace Raccooninja
                 var brain = prefab.GetComponent<EnemyBase>();
                 Vector2 bodySize = prefab.GetComponent<BoxCollider2D>() is BoxCollider2D bc ? bc.size : Vector2.one;
                 bool hangs = brain && brain.HangsFromCeiling;
-                bool Headroom(SpawnPlanner.Spot s) => hangs ? s.InAir && Physics2D.Raycast(s.Position, Vector2.up, 12f, ground) :
+                // hangers need a ceiling close above the spot (flyer spots are 4 above a surface), so the nest ends up
+                // within slashing reach of that surface, not up at the top of a tall room
+                bool Headroom(SpawnPlanner.Spot s) => hangs ? s.InAir && Physics2D.Raycast(s.Position, Vector2.up, MaxHangReach, ground) :
                     s.InAir || bodySize.y < 1.6f ||
                     !Physics2D.OverlapBox(s.Position + Vector2.up * (bodySize.y * 0.5f + 0.15f),
                                           new Vector2(bodySize.x * 0.9f, bodySize.y), 0f, ground);
                 SpawnPlanner.Spot? spot = planner.Take(brain ? brain.PreferredSpawn : SpawnSpot.Anywhere,
                                                        brain ? brain.MinSpawnWidth : 2.5f, Headroom);
-                if (spot == null) break;
+                if (spot == null) continue; // this one doesn't fit the room (e.g. no low ceiling for a nest); try the rest
                 Vector2 pos = spot.Value.Position;
                 if (!spot.Value.InAir) pos.y += FeetToPivot(prefab) + 0.05f; // stand the collider's bottom on the surface
                 SpawnOne(prefab, pos, i == eliteIndex);
@@ -503,6 +510,7 @@ namespace Raccooninja
             State = RoomState.Cleared;
             ApplyBlockers(sealAll: false);
             Cleared?.Invoke(this);
+            AnyCleared?.Invoke(this);
         }
 
         private void ApplyBlockers(bool sealAll)

@@ -410,8 +410,16 @@ namespace Raccooninja
         /// <summary>True while the enemy is actively after the player (subclasses report their chase states).</summary>
         protected virtual bool IsHunting => false;
 
+        private float blindUntil;
+        /// <summary>Lost in smoke: can't see or track the player for a while (heads for where it last saw them).</summary>
+        public bool IsBlind => Time.time < blindUntil;
+
+        /// <summary>Smoke Bomb: lose track of the player for this long.</summary>
+        public void Blind(float seconds) => blindUntil = Mathf.Max(blindUntil, Time.time + seconds);
+
         private void UpdatePerception()
         {
+            if (IsBlind) { Sees = false; return; } // keeps lastSeenPos: it goes to look where you were
             Sees = player && DistanceToPlayer < DetectRange && (CanSeePlayer() || CanSeePoint(player.position + Vector3.up * 0.6f));
             // Once hunting, it keeps track of you nearby even without line of sight (standing on the platform above it
             // blocks the view, but it still knows where you are).
@@ -555,6 +563,8 @@ namespace Raccooninja
             float feetOffset = from.y - Feet.y;
             var to = new Vector2(e.LandingX, g.Surfaces[e.To].y + feetOffset + 0.05f);
             float apex = Mathf.Max(from.y, to.y) + 1.5f; // high enough to clear the target platform's corner
+            // ...and whatever stands in the way (the edge's Climb is measured from the takeoff surface, i.e. the feet)
+            apex = Mathf.Max(apex, from.y + e.Climb + 0.8f);
             float vy = Mathf.Sqrt(2f * gravity * (apex - from.y));
             float t = vy / gravity + Mathf.Sqrt(2f * Mathf.Max(0.01f, apex - to.y) / gravity);
             float vx = (to.x - from.x) / Mathf.Max(0.1f, t);
@@ -663,6 +673,18 @@ namespace Raccooninja
         }
 
         /// <summary>Call when applying knockback so wall-slam detection resets.</summary>
+        /// <summary>
+        /// Thrown by the level (a mushroom pad): physics owns the velocity for a moment. Not a hit, so no Wall Slam.
+        /// Flyers ignore it.
+        /// </summary>
+        public void Launch(Vector2 velocity, float hold = 0.3f)
+        {
+            if (!rb || rb.gravityScale == 0f) return;
+            rb.linearVelocity = velocity;
+            knockbackUntil = Mathf.Max(knockbackUntil, Time.time + hold);
+            slammedThisKnockback = true;
+        }
+
         protected void StartKnockback()
         {
             knockbackUntil = Time.time + knockbackStunTime;

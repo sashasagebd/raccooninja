@@ -79,6 +79,9 @@ namespace Raccooninja
             }
             else
             {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (run && !victory) items.Add(new Item { Label = () => "Revive here (dev)", Confirm = ReviveHere });
+#endif
                 items.Add(new Item { Label = () => "Try again", Confirm = () => Restart(false) });
                 if (run) items.Add(new Item { Label = () => "Same seed again", Confirm = () => Restart(true) });
                 items.Add(new Item { Label = () => "Quit game", Confirm = Quit });
@@ -103,6 +106,16 @@ namespace Raccooninja
             var run = RunManager.Instance;
             if (on && run && run.RunOver) return; // dead: keep input off
             reader.enabled = on;
+        }
+
+        /// <summary>Dev: back into the run at full health where you died (see RunManager.ReviveHere).</summary>
+        private void ReviveHere()
+        {
+            screen = Screen.None;
+            HitStop.SetPaused(false);
+            RunManager.Instance.ReviveHere();
+            SetPlayerInput(true);
+            Sfx.Play("ui_close", 1f, 0f);
         }
 
         private void Restart(bool sameSeed)

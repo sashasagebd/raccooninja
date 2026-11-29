@@ -79,6 +79,8 @@ namespace Raccooninja
 
         [Header("Look")]
         public Color backgroundTint = new(0.08f, 0.08f, 0.12f);
+        [Tooltip("Layered parallax background for this floor (overrides Background Tint). Empty = flat color.")]
+        public BiomeBackground background;
         [Tooltip("Tint the scene's Global Light 2D on this floor (e.g. warm amber in the trunk).")]
         public bool overrideGlobalLight;
         public Color globalLightColor = Color.white;

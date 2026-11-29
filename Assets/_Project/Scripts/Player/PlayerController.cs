@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Raccooninja
 {
-    public enum MoveState { Idle, Run, Jump, Fall, Dash, Hurt, Climb }
+    public enum MoveState { Idle, Run, Jump, Fall, Dash, Hurt, Climb, WallSlide }
 
     /// <summary>
     /// Hollow Knight-style platforming: near-instant accel, custom gravity (heavier falling),
@@ -45,6 +45,13 @@ namespace Raccooninja
         [SerializeField] private float dashCooldown = 0.45f;
         [SerializeField] private float dashBuffer = 0.1f;
 
+        [Header("Wall Runner's Wraps (item: wall slide + wall jump)")]
+        [SerializeField] private float wallSlideSpeed = 3f;
+        [Tooltip("Kick-off speed: x away from the wall, y up.")]
+        [SerializeField] private Vector2 wallJumpVelocity = new(9.5f, 13.5f);
+        [Tooltip("After a wall jump, horizontal input is ignored this long so you actually leave the wall.")]
+        [SerializeField] private float wallJumpLock = 0.15f;
+
         [Header("Ground Check")]
         [SerializeField] private LayerMask groundMask;
         [SerializeField] private float groundCheckDepth = 0.08f;
@@ -56,6 +63,11 @@ namespace Raccooninja
         [SerializeField] private Transform visual;
 
         public bool IsGrounded { get; private set; }
+        /// <summary>Wall Runner's Wraps: sliding down a wall (holding toward it while falling).</summary>
+        public bool IsWallSliding { get; private set; }
+        /// <summary>The wall you're touching in the air with Wall Runner's Wraps: -1 left, 1 right, 0 none.</summary>
+        public int WallSide { get; private set; }
+        public event Action WallJumped;
         public int Facing { get; private set; } = 1;
         public bool IsDashing { get; private set; }
         public Vector2 Velocity => rb.linearVelocity;
@@ -155,6 +167,9 @@ namespace Raccooninja
         private bool wasGrounded = true;
         private float lastFallSpeed;
         private float nextDashMultiplier = 1f;
+        private int lastWallTouch;
+        private float wallJumpLockUntil;
+        private readonly Collider2D[] wallHits = new Collider2D[4];
         private float nextDashBonusUntil;
 
         private void Awake()
@@ -250,8 +265,11 @@ namespace Raccooninja
             float moveX = (controlLocked || Rooted) ? 0f : input.Move.x;
             Vector2 wind = WindAt();
 
+            // --- Wall Runner's Wraps: touching a wall in the air (slide, wall jump, dash refresh) ---
+            UpdateWall(moveX);
+
             // --- Horizontal ---
-            if (!controlLocked)
+            if (!controlLocked && now >= wallJumpLockUntil)
             {
                 float speedBonus = stats ? Mathf.Min(stats.Get(StatType.MoveSpeed), maxMoveSpeedBonus) : 0f;
                 float target = moveX * maxSpeed * (1f + speedBonus) * surfaceSpeedMultiplier + wind.x;
@@ -264,7 +282,8 @@ namespace Raccooninja
                 v.x = Mathf.MoveTowards(v.x, target, rate * dt);
             }
 
-            if (moveX != 0f && !FacingLocked) SetFacing((int)Mathf.Sign(moveX));
+            if (IsWallSliding && !FacingLocked) SetFacing(-WallSide); // face away from the wall while sliding
+            else if (moveX != 0f && !FacingLocked && now >= wallJumpLockUntil) SetFacing((int)Mathf.Sign(moveX));
 
             // --- Jump ---
             if (!controlLocked && !Rooted && input.JumpBuffered(jumpBuffer))
@@ -279,6 +298,20 @@ namespace Raccooninja
                     jumpWasCut = false;
                     input.ClearJump();
                     Jumped?.Invoke(false);
+                }
+                else if (WallSide != 0)
+                {
+                    // wall jump: kick away from the wall; refreshes the double jump
+                    v = new Vector2(-WallSide * wallJumpVelocity.x, wallJumpVelocity.y);
+                    SetFacing(-WallSide);
+                    wallJumpLockUntil = now + wallJumpLock;
+                    airJumpsUsed = 0;
+                    isJumping = true;
+                    jumpWasCut = false;
+                    IsWallSliding = false;
+                    input.ClearJump();
+                    WallJumped?.Invoke();
+                    Jumped?.Invoke(true);
                 }
                 else if (PogoOrb.TryJumpOff(col.bounds, out float orbVelocity))
                 {
@@ -318,6 +351,7 @@ namespace Raccooninja
             bool apexHang = !IsGrounded && !jumpWasCut && input.JumpHeld && Mathf.Abs(v.y) < apexHangSpeed;
             if (apexHang) g = gravity * apexGravityMultiplier;
             v.y = Mathf.Max(v.y + g * dt, -maxFallSpeed);
+            if (IsWallSliding) v.y = Mathf.Max(v.y, -wallSlideSpeed);
             // air currents: up-currents cancel gravity and carry you toward their speed; down-currents push you down
             if (wind.y > 0f) v.y = Mathf.MoveTowards(v.y, wind.y, (-g + windAcceleration) * dt);
             else if (wind.y < 0f) v.y = Mathf.MoveTowards(v.y, wind.y - 4f, windAcceleration * dt);
@@ -591,6 +625,7 @@ namespace Raccooninja
         private void UpdateState(Vector2 v)
         {
             if (hurtLock) State = MoveState.Hurt;
+            else if (IsWallSliding) State = MoveState.WallSlide;
             else if (IsGrounded) State = Mathf.Abs(v.x) > 0.1f ? MoveState.Run : MoveState.Idle;
             else State = v.y > 0f ? MoveState.Jump : MoveState.Fall;
         }
@@ -638,6 +673,35 @@ namespace Raccooninja
                 s.x = Mathf.Abs(s.x) * Facing;
                 visual.localScale = s;
             }
+        }
+
+        /// <summary>
+        /// Wall Runner's Wraps: in the air next to a wall (not a jump-through plank, not an enemy) you can wall jump;
+        /// holding toward it while falling slides you down slowly; touching a new wall refreshes the dash.
+        /// </summary>
+        private void UpdateWall(float moveX)
+        {
+            IsWallSliding = false;
+            WallSide = 0;
+            bool owned = stats && stats.Get(StatType.WallRunner) > 0f;
+            if (!owned || IsGrounded || IsClimbing || IsDashing) { lastWallTouch = 0; return; }
+            if (TouchingWall(1)) WallSide = 1;
+            else if (TouchingWall(-1)) WallSide = -1;
+            if (WallSide != 0 && WallSide != lastWallTouch) RefreshDash();
+            lastWallTouch = WallSide;
+            bool pressing = moveX != 0f && (int)Mathf.Sign(moveX) == WallSide;
+            IsWallSliding = WallSide != 0 && pressing && rb.linearVelocity.y < 0f && !Rooted;
+        }
+
+        private bool TouchingWall(int dir)
+        {
+            Bounds b = col.bounds;
+            var center = new Vector2(b.center.x + dir * (b.extents.x + 0.06f), b.center.y + 0.1f);
+            var filter = new ContactFilter2D { useLayerMask = true, layerMask = LayerMask.GetMask("Ground"), useTriggers = false };
+            int n = Physics2D.OverlapBox(center, new Vector2(0.1f, b.size.y * 0.6f), 0f, filter, wallHits);
+            for (int i = 0; i < n; i++)
+                if (wallHits[i] && !wallHits[i].usedByEffector) return true; // planks don't count as walls
+            return false;
         }
 
         /// <summary>Make the dash available right now (cooldown and air dash reset).</summary>

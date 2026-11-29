@@ -1,4 +1,5 @@
 import json
+from rooms2 import SHELVED  # rooms kept but left off the floors
 R=json.load(open('rooms.json'))+json.load(open('rooms2.json'))
 specs=[]
 for r in R:
@@ -7,13 +8,15 @@ for r in R:
     types=', '.join('"%s"'%t for t in r['types'])
     sp=sorted(r['spawns'], key=lambda t:(-t[2], t[1]))
     spawns=', '.join("('%s', %sf)"%(t[0],t[3]) for t in sp)
+    shelf='\n                Shelved = true,' if r['name'] in SHELVED else ''
+    mask=('\n                Types = ' + ' | '.join('RoomTypeMask.' + t for t in r['allowed']) + ',') if r.get('allowed') else ''
     specs.append(f'''            new Spec
             {{
                 Name = "{r['name']}", Cells = new Vector2Int({r['cells'][0]}, {r['cells'][1]}), Biome = RoomBiome.{r['biome']},
                 Idea = "{r['idea']}",
-                EnemyTypes = new[] {{ {types} }},
-                Doors = new[] {{ {doors} }},
-                Chances = new[] {{ {spawns} }},
+                EnemyTypes = {('new[] { ' + types + ' }') if types else 'System.Array.Empty<string>()'},
+                Doors = new[] {{ {doors} }},{shelf}{mask}
+                Chances = {('new[] { ' + spawns + ' }') if spawns else 'System.Array.Empty<(char, float)>()'},
                 Rows = new[]
                 {{
 {rows},

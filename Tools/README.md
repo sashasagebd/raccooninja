@@ -38,6 +38,11 @@ Code plays enemy tags by name (`EnemyBase.PlayAnim`), so a missing tag just keep
 `python3 Tools/Art/Props/totem.py Assets/_Project/Art/Resources/Props` writes the item totem, `ItemTotem.png` and
 `ItemTotem_Spent.png` (dark eyes). It's loaded at runtime from Resources, so no prefab is needed.
 
+## Backgrounds: `Art/Backgrounds/canopy_background.py`
+Generates the Canopy's six parallax layers (seamless tiles) straight into `Assets/_Project/Art/Canopy/Backgrounds/`,
+plus `bg_preview.png` (delete it from Assets, or pass an output folder: `python3 canopy_background.py <out> <preview_dir>`).
+No dependencies (pure Python). Then in Unity: *Raccooninja ▸ Build Canopy Background*.
+
 ## Generation tests: `Tests/LayoutV3/`
 Stress test for the V3 (corridor) generator, run outside Unity:
 `cd Tools/Tests/LayoutV3 && DOTNET_ROLL_FORWARD=Major dotnet run -c Release`. It builds 10,000 floors per profile and checks
@@ -56,11 +61,20 @@ rooms end floors. The file lists each room as `T <name> <width> <height>` follow
 leftmost tile for top/bottom doors).
 
 ## Mock-up rooms: `Rooms/`
-The 20 mock-up room layouts (`rooms.py` = the first 5, `rooms2.py` = the other 15) and an approximate reachability
+The 15 mock-up room layouts (`rooms.py` = the first 4, `rooms2.py` = the other 11; 5 were deleted Nov 28) and an approximate reachability
 checker (`reach.py`: run, jump 4 onto solid / 3 onto planks, gaps up to 6, drops, ropes, updrafts, mushrooms ≈4.5,
 pogo orbs). Run from a scratch folder:
 - `python3 <project>/Tools/Rooms/rooms.py` writes `rooms.json` (+ preview PNGs of the first 5);
-- `python3 <project>/Tools/Rooms/rooms2.py` checks all 20 (doors reachable from the spawn and back, safe drop-ins,
+- `python3 <project>/Tools/Rooms/rooms2.py` checks them all (doors reachable from the spawn and back, safe drop-ins,
   floor exits, markers on surfaces), prints enemy coverage and writes `rooms2.json`;
+- Run from `Tools/Rooms/`: `rooms.py` first (writes `rooms.json`, and preview PNGs you can delete), then `rooms2.py`. The
+  checker also flags **standing spots you can't reach** (enemies can be spawned on any surface, so a fight could
+  need a double jump).
+- **Shelved** rooms (`SHELVED` in `rooms2.py`) are still built and checked but marked *Shelved*, so they're left off
+  every floor.
+- `enemy_fit.py` checks each mock-up room's enemy types and markers against what those enemies need (surface
+  width, headroom, charge lanes, stalks a walker can't cross, Wasp Nest in slashing reach). `--map` prints layouts.
+- `hand_rooms.py` (from `Tools/Rooms/`) runs the same check on your **hand-painted** rooms, read straight from the
+  prefabs (`--map` prints the grid): it reports surfaces you can't reach without a double jump.
 - `python3 <project>/Tools/Rooms/gen_cs.py` writes the layouts into `Assets/_Project/Scripts/Editor/RoomMockups.cs`.
 Then in Unity: *Room Tools ▸ Build Mockup Rooms* (missing ones) or *Rebuild All Mockup Rooms*.

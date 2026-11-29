@@ -1,4 +1,4 @@
-# The first 5 mock-up rooms as grids (x right, y up). Run rooms2.py to check all 20; gen_cs.py writes them into
+# The first 5 mock-up rooms as grids (x right, y up). Run rooms2.py to check them all; gen_cs.py writes them into
 # Assets/_Project/Scripts/Editor/RoomMockups.cs. See Tools/README.md (Rooms).
 import json, sys
 import os
@@ -11,6 +11,8 @@ class Room:
         s.W, s.H = cells[0] * 24, cells[1] * 16
         s.g = [[' '] * s.W for _ in range(s.H)]
         s.spawns = []  # (letter, x, y, chance)
+        s.shelved = False  # kept, but left off every floor (see SHELVED)
+        s.allowed = None   # room types it may be used as (C# RoomTypeMask names); None = all
         for x in range(s.W): s.g[0][x] = '='; s.g[s.H - 1][x] = '^'
         for y in range(1, s.H - 1): s.g[y][0] = '#'; s.g[y][s.W - 1] = '#'
     def fill(s, x0, x1, y0, y1, c):
@@ -61,21 +63,6 @@ r.fill(10, 13, 0, 0, 'T')                            # spike traps in the ring's
 r.fill(9, 14, 5, 5, '-')                             # center perch (top 6)
 r.put(3, 3, 'P'); r.put(11, 6, 'R')
 r.spawn('r', 19, 3); r.spawn('r', 4, 3, 0.5)
-R.append(r)
-
-# 4. Thorn Garden — 2x2, Crawlers + Crows (pogo room)
-r = Room('Mock_ThornGarden', (2, 2), 'Canopy',
-         'thorn garden: hop crawler platforms over a thorn floor, ropes to the upper ledges, pogo orbs as a shortcut',
-         ['CaterpillarCrawler', 'CrowBomber'],
-         [('Left', 0, 1, 0), ('Right', 1, 1, 0), ('Left', 0, 0, 1), ('Right', 1, 0, 1), ('Up', 0, 0, 0), ('Up', 1, 0, 2)])
-r.fill(10, 37, 1, 1, 'X')                            # thorn floor
-r.fill(12, 16, 4, 4, '-'); r.fill(21, 26, 6, 6, '-'); r.fill(31, 35, 4, 4, '-')   # low crossing
-r.fill(1, 10, 21, 21, '_'); r.rope(5, 1, 21)         # left upper ledge + rope
-r.fill(37, 46, 21, 21, '_'); r.rope(42, 1, 21)       # right upper ledge + rope
-r.fill(19, 28, 16, 16, '_'); r.rope(23, 7, 16)       # center plank, rope up from the middle platform
-r.put(15, 20, 'O'); r.put(32, 20, 'O')               # pogo orbs: center plank → upper ledges (skill route)
-r.put(3, 1, 'P'); r.put(24, 7, 'R')
-r.spawn('c', 14, 5); r.spawn('c', 33, 5, 0.7); r.spawn('c', 26, 17, 0.5); r.spawn('k', 24, 12)
 R.append(r)
 
 # 5. Termite Descent — 1x3, Trunk inside
@@ -129,4 +116,4 @@ if __name__ == '__main__':
         print(room.name, room.W, 'x', room.H)
         print('\n'.join(room.rows()))
     json.dump([dict(name=r.name, cells=r.cells, biome=r.biome, idea=r.idea, types=r.types, doors=r.doors,
-                    rows=r.rows(), spawns=r.spawns) for r in R], open('rooms.json', 'w'), indent=1)
+                    rows=r.rows(), spawns=r.spawns, shelved=r.shelved, allowed=r.allowed) for r in R], open('rooms.json', 'w'), indent=1)

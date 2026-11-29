@@ -28,6 +28,8 @@ namespace Raccooninja
         public List<DoorMarker> doorMarkers = new();
         [Tooltip("Set by Bake & Validate; cleared when you change doors.")]
         public bool baked;
+        [Tooltip("Kept in the project but not used on any floor (taken out of the rotation without deleting it).")]
+        public bool shelved;
         [Tooltip("Blue design-guide overlays in the Scene view (drop lanes under ceiling doors, keep-clear over floor holes).")]
         public bool showGuides = true;
     }

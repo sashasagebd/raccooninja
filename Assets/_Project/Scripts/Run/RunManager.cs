@@ -30,6 +30,10 @@ namespace Raccooninja
         public int FloorCount => floors.Count;
         public int Shinies { get; private set; }
         public bool RunOver { get; private set; }
+        /// <summary>Every item the run can offer (Raccoon's Rummage digs a Common out of it).</summary>
+        public IReadOnlyList<Upgrade> UpgradePool => upgradePool;
+        /// <summary>The item pickup prefab (a swapped-out active item is dropped as one).</summary>
+        public GameObject PickupPrefab => pickupPrefab;
         public bool Won { get; private set; }
         public int Kills { get; private set; }
         public int ShiniesEarned { get; private set; }
@@ -151,7 +155,11 @@ namespace Raccooninja
             Vector2 spawn = generator.Build(config, floorSeed, player.transform, upgradePool, pickupPrefab,
                                             includeBath: bathFloors.Contains(FloorIndex));
             player.Teleport(spawn);
-            if (Camera.main) Camera.main.backgroundColor = config.backgroundTint;
+            if (Camera.main)
+            {
+                Camera.main.backgroundColor = config.backgroundTint;
+                ParallaxBackground.For(Camera.main).Show(config.background); // sets its own clear color
+            }
             if (globalLight)
             {
                 globalLight.color = config.overrideGlobalLight ? config.globalLightColor : defaultLightColor;
@@ -198,6 +206,20 @@ namespace Raccooninja
         {
             yield return new WaitForSecondsRealtime(seconds);
             GameMenus.ShowRunEnd(victory: false);
+        }
+
+        /// <summary>
+        /// Dev testing: undo the death. Full health, back where you fell, same floor, items and shinies; the run
+        /// timer keeps going. A few seconds of invulnerability so whatever killed you can't do it again instantly.
+        /// </summary>
+        public void ReviveHere()
+        {
+            if (!RunOver || Won) return;
+            RunOver = false;
+            playerHealth.Revive();
+            playerHealth.GrantInvulnerability(2.5f);
+            player.GetComponent<PlayerInputReader>().enabled = true;
+            DebugHUD.Message("Revived (dev)");
         }
 
         /// <summary>Start over. sameSeed: the same floors again (practice a run).</summary>

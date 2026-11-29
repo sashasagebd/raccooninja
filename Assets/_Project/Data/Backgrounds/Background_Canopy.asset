@@ -1,0 +1,90 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7cdebacd28c8ad707b4bb7dc207cc192, type: 3}
+  m_Name: Background_Canopy
+  m_EditorClassIdentifier: Assembly-CSharp::Raccooninja.BiomeBackground
+  clearColor: {r: 0.39607844, g: 0.5882353, b: 0.47843137, a: 1}
+  hideRoomBackdrops: 1
+  material: {fileID: 0}
+  layers:
+  - name: Sky
+    sprite: {fileID: 21300000, guid: 5087818b000da2d8d9bb3b753717807a, type: 3}
+    parallax: {x: 0, y: 0}
+    fitToView: 1
+    tileX: 1
+    tileY: 1
+    drift: {x: 0, y: 0}
+    offset: {x: 0, y: 0}
+    sortingOrder: -100
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    pulse: 0
+    pulseSpeed: 0.4
+  - name: Far
+    sprite: {fileID: 21300000, guid: 70945103c1368ff0481db897cddcc5f9, type: 3}
+    parallax: {x: 0.1, y: 0.08}
+    fitToView: 0
+    tileX: 1
+    tileY: 1
+    drift: {x: 0, y: 0}
+    offset: {x: 0, y: 0}
+    sortingOrder: -90
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    pulse: 0
+    pulseSpeed: 0.4
+  - name: Mid
+    sprite: {fileID: 21300000, guid: dc99b0d48f55248349e117d476b19391, type: 3}
+    parallax: {x: 0.3, y: 0.25}
+    fitToView: 0
+    tileX: 1
+    tileY: 1
+    drift: {x: 0, y: 0}
+    offset: {x: 0, y: 0}
+    sortingOrder: -80
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    pulse: 0
+    pulseSpeed: 0.4
+  - name: Shafts
+    sprite: {fileID: 21300000, guid: 175f0b75eb8424721813fc3a31313d86, type: 3}
+    parallax: {x: 0.45, y: 0.4}
+    fitToView: 0
+    tileX: 1
+    tileY: 1
+    drift: {x: 0.15, y: 0}
+    offset: {x: 0, y: 0}
+    sortingOrder: -75
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    pulse: 0.35
+    pulseSpeed: 0.15
+  - name: Near
+    sprite: {fileID: 21300000, guid: c7c2de80c055a2223ac6c67ea01bf563, type: 3}
+    parallax: {x: 0.6, y: 0.55}
+    fitToView: 0
+    tileX: 1
+    tileY: 1
+    drift: {x: 0, y: 0}
+    offset: {x: 0, y: 0}
+    sortingOrder: -70
+    tint: {r: 1, g: 1, b: 1, a: 1}
+    pulse: 0
+    pulseSpeed: 0.4
+  - name: Front
+    sprite: {fileID: 21300000, guid: 142fb950d6197b9ceaa739eed8878d79, type: 3}
+    parallax: {x: 1.3, y: 1.3}
+    fitToView: 0
+    tileX: 1
+    tileY: 1
+    drift: {x: 0, y: 0}
+    offset: {x: 0, y: 0}
+    sortingOrder: 100
+    tint: {r: 1, g: 1, b: 1, a: 0.9}
+    pulse: 0
+    pulseSpeed: 0.4

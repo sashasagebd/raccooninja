@@ -16,6 +16,8 @@ namespace Raccooninja
         /// store their allowed types as bits) keep working. Bath → shop nooks; Traversal/Challenge → combat rooms;
         /// Secret → treasure rooms.
         /// </summary>
+        public static RoomTypeMask Bit(RoomType t) => (RoomTypeMask)(1 << (int)t);
+
         public static RoomType TemplateType(RoomType t) => t switch
         {
             RoomType.Bath => RoomType.Shop,

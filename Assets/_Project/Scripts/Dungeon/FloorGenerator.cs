@@ -75,7 +75,13 @@ namespace Raccooninja
                         ItemTotem.Spawn(RewardPoint(room), room.transform, upgradePool, rng.Next(), floorIndex, "Treasure", choices: 1);
                         break;
                     case RoomType.Shop: SpawnShop(room, owner, floorIndex, upgradePool, pickupPrefab, rng); break;
-                    case RoomType.Bath: BathSpring.Spawn(RewardPoint(room) + Vector2.right * 3.5f, room.transform); break;
+                    case RoomType.Bath:
+                    {
+                        // a room built for the bath has its basin at the reward marker; borrowed rooms put it beside it
+                        bool own = room.GetComponent<RoomTemplate2>() is RoomTemplate2 rt && rt.allowedTypes == RoomTypes.Bit(RoomType.Bath);
+                        BathSpring.Spawn(RewardPoint(room) + (own ? Vector2.zero : Vector2.right * 3.5f), room.transform);
+                        break;
+                    }
                     case RoomType.Traversal: room.SpawnTraversalShinies(); break;
                     case RoomType.Challenge:
                     {
@@ -343,6 +349,7 @@ namespace Raccooninja
                 var origin = new Vector2(gen.X, gen.Y);
                 RoomTemplate2 instance = Instantiate(prefab, origin, Quaternion.identity, floorRoot);
                 instance.name = $"{gen.Type} #{gen.Id} ({prefab.name})";
+                if (HidesBackdrops) HideRoomBackdrop(instance.transform);
 
                 var doors = new List<(GameObject, bool)>();
                 var openDoors = new List<DoorInfo>();
@@ -432,6 +439,16 @@ namespace Raccooninja
             return start;
         }
 
+        /// <summary>The floor has a parallax background, so rooms' flat fills and corridor backdrops are hidden.</summary>
+        private bool HidesBackdrops => config.background && config.background.hideRoomBackdrops;
+
+        /// <summary>Turns off the room's full-size "Background" fill (direct child of the room root).</summary>
+        private static void HideRoomBackdrop(Transform room)
+        {
+            var bg = room.Find("Background");
+            if (bg && bg.TryGetComponent(out SpriteRenderer sr)) sr.enabled = false;
+        }
+
         private CorridorV3 LinkTo(RoomV3 room, ExitV3 exit) =>
             LayoutV3.Corridors.FirstOrDefault(c => (c.A == room && c.ExitA == exit) || (c.B == room && c.ExitB == exit));
 
@@ -442,15 +459,20 @@ namespace Raccooninja
             go.transform.SetParent(floorRoot, false);
             int ground = LayerMask.NameToLayer("Ground"), enemyAttack = LayerMask.NameToLayer("EnemyAttack");
 
-            foreach (var r in cor.Interior)  // dark backdrop so the corridor isn't a window into the void
-                Piece(go.transform, "Backdrop", ToRect(r), null, config.corridorBackdrop, 0, false, false, -20);
+            if (!HidesBackdrops)
+                foreach (var r in cor.Interior)  // dark backdrop so the corridor isn't a window into the void
+                    Piece(go.transform, "Backdrop", ToRect(r), null, config.corridorBackdrop, 0, false, false, -20);
             foreach (var r in cor.Solids)
                 Piece(go.transform, "Wall", ToRect(r), config.corridorWall, config.corridorWallTint, ground, true, false, 0);
             foreach (var r in cor.Ropes)
             {
                 var rope = Piece(go.transform, "Rope", new Rect(r.x + 0.3f, r.y, 0.4f, r.h), config.corridorRope,
-                                 new Color(0.7f, 0.55f, 0.32f), 0, true, true, 1);
+                                 config.corridorRope ? Color.white : new Color(0.7f, 0.55f, 0.32f), 0, true, true, 1);
                 rope.AddComponent<Climbable>();
+                // draw the whole 1-tile-wide rope tile (the rope is in its middle), like ropes in rooms; only the
+                // climb trigger is 0.4 wide. Squeezed to 0.4 it showed just a sliver of the outline: a dotted line.
+                if (config.corridorRope && rope.TryGetComponent(out SpriteRenderer ropeArt))
+                    ropeArt.size = new Vector2(1f, r.h);
             }
             foreach (var r in cor.Planks) // jump-through: solid only from above (Down drops you through)
             {

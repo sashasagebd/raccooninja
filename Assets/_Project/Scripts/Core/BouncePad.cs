@@ -14,6 +14,8 @@ namespace Raccooninja
         [Tooltip("How far below the pad's top the player's feet may be and still count as landing on it.")]
         [SerializeField] private float topTolerance = 0.15f;
         [SerializeField] private float squashTime = 0.15f;
+        [Tooltip("Walking enemies are bounced too, drifting this fast toward the player (gets them out of pits).")]
+        [SerializeField] private float enemySideSpeed = 5f;
 
         private Collider2D col;
         private Vector3 baseScale;
@@ -30,13 +32,25 @@ namespace Raccooninja
 
         private void TryBounce(Collision2D collision)
         {
-            var player = collision.collider.GetComponentInParent<PlayerController>();
-            if (player == null || player.Velocity.y > 0.1f) return;
             if (collision.collider.bounds.min.y < col.bounds.max.y - topTolerance) return; // hit from the side/below
-
-            player.Pogo(launchVelocity);
+            var player = collision.collider.GetComponentInParent<PlayerController>();
+            if (player != null)
+            {
+                if (player.Velocity.y > 0.1f) return;
+                player.Pogo(launchVelocity);
+                squashUntil = Time.time + squashTime;
+                return;
+            }
+            // Walking enemies bounce too (toward the player), so one knocked into a mushroom pit isn't stuck there.
+            var enemy = collision.collider.GetComponentInParent<EnemyBase>();
+            if (enemy == null || !collision.rigidbody || collision.rigidbody.linearVelocity.y > 0.1f) return;
+            if (!target) target = FindAnyObjectByType<PlayerController>();
+            float dir = target ? Mathf.Sign(target.transform.position.x - enemy.transform.position.x) : 1f;
+            enemy.Launch(new Vector2(dir * enemySideSpeed, launchVelocity));
             squashUntil = Time.time + squashTime;
         }
+
+        private static PlayerController target;
 
         private void Update()
         {

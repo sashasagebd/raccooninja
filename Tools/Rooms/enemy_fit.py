@@ -1,0 +1,120 @@
+"""Do a room's enemies fit it? For each mock-up room (rooms.py + rooms2.py) lists its surfaces and checks every enemy
+type it can spawn against what that enemy needs (Assets/_Project/Scripts/Enemies + the AI profiles in GreyboxSetup):
+  surface width (MinSpawnWidth), headroom for tall bodies, a long lane for chargers, walls of reeds/stumps a walker
+  can't cross, and whether a Wasp Nest marker hangs where you can slash it.
+Run from Tools/Rooms:  python3 enemy_fit.py [room name ...] [--map]
+"""
+import sys
+from rooms import R as OLD, opening
+from rooms2 import N
+from reach import SOLID, PLANK
+
+# name: (letter, prefers, min surface width, body height in tiles, jump up (0 = can't), flies)
+ENEMIES = {
+    'QuillBrute':         ('q', 'Floor', 7, 2.6, 2.0, False),
+    'WeaverSpider':       ('w', 'Any', 3.5, 1.5, 5, False),
+    'RoninRat':           ('r', 'Any', 2.5, 1.5, 4.0, False),
+    'CaterpillarCrawler': ('c', 'Platform', 3, 1.0, 0, False),
+    'CrowBomber':         ('k', 'Air', 0, 1.0, 0, True),
+    'TermiteSoldier':     ('e', 'Any', 2.5, 1.5, 2.5, False),
+    'SporePuff':          ('p', 'Platform', 2, 1.0, 0, False),
+    'BarkBeetle':         ('b', 'Floor', 8, 1.0, 2.5, False),
+    'LeafMantis':         ('m', 'Any', 2.5, 1.5, 3.5, False),
+    'PillbugRoller':      ('u', 'Any', 4, 1.0, 0, False),
+    'WaspNest':           ('n', 'Air', 0, 1.5, 0, True),
+}
+BY_LETTER = {v[0]: k for k, v in ENEMIES.items()}
+TRUNK_ONLY = {'PillbugRoller'}
+
+
+def surfaces(room):
+    """Runs of standing cells: (y, x0, x1, headroom) with y = the row you stand in."""
+    g, W, H = room.g, room.W, room.H
+    doorcells = {c for d in room.doors for c in opening(room, *d)}
+    def cell(x, y): return ' ' if (x, y) in doorcells else (g[y][x] if 0 <= x < W and 0 <= y < H else '#')
+    def free(x, y): return cell(x, y) not in SOLID
+    def stand(x, y): return free(x, y) and free(x, y + 1) and (cell(x, y - 1) in SOLID or cell(x, y - 1) in PLANK) \
+        and cell(x, y - 1) not in 'XMT' and cell(x, y) != 'X'
+    out = []
+    for y in range(1, H - 1):
+        x = 1
+        while x < W - 1:
+            if not stand(x, y): x += 1; continue
+            x0 = x
+            while x < W - 1 and stand(x, y): x += 1
+            def head(c):
+                k = next((k for k in range(1, H) if not free(c, y + k)), H)
+                return k + (0.5 if cell(c, y + k) == '-' else 0)   # leaf platforms are solid in their top half only
+            out.append((y, x0, x - 1, min(head(c) for c in range(x0, x))))
+    return out
+
+
+def nest_reachable(room, S, x, y):
+    """The nest snaps up to the first ceiling above (≤12). Can you slash it from a surface, a mushroom bounce or a rope?"""
+    top = next((k for k in range(y + 1, min(room.H, y + 13)) if room.g[k][x] in SOLID or room.g[k][x] in PLANK), None)
+    if top is None: return None, 'no ceiling within 12 above'
+    bottom = top + (0.5 if room.g[top][x] == '-' else 0) - 1.5
+    froms = [(sy, a, b, 3.8) for sy, a, b, h in S]                                                    # jump
+    froms += [(yy + 1, xx, xx, 4.5) for yy in range(room.H) for xx in range(room.W) if room.g[yy][xx] == 'M']  # bounce
+    froms += [(yy, xx, xx, 3.0) for yy in range(room.H) for xx in range(room.W) if room.g[yy][xx] in '|+']     # rope
+    for sy, a, b, rise in froms:
+        if sy > bottom + 1: continue
+        dx = 0 if a <= x <= b else min(abs(x - a), abs(x - b))
+        body_top = sy + rise + 1.5
+        if (dx <= 7 and bottom <= body_top) or (dx <= 2 and bottom <= body_top + 1.5):   # side slash / up-slash
+            return bottom, None
+    return bottom, f'hangs at ≈{bottom:.1f}, out of reach'
+
+
+def analyse(room):
+    S = surfaces(room)
+    floor_y = min(s[0] for s in S)
+    notes = []
+    for letter, x, y, ch in room.spawns:
+        t = BY_LETTER.get(letter)
+        if t and t not in room.types: notes.append(f'marker {letter} ({t}) is not in the room\'s enemy list')
+    for t in room.types:
+        letter, pref, width, height, jump, flies = ENEMIES[t]
+        if t in TRUNK_ONLY: notes.append(f'{t} is Trunk-only')
+        if flies:
+            if t == 'WaspNest' and not any(l == 'n' for l, *_ in room.spawns):
+                notes.append('Wasp Nest without a marker: it only spawns where a ceiling is ≤3 above a flyer spot')
+            continue
+        fit = [s for s in S if s[2] - s[1] + 1 >= width and s[3] >= height]
+        if not fit: notes.append(f'{t}: NO surface fits (needs {width} wide, {height} tall)'); continue
+        if pref == 'Floor' and not [s for s in fit if s[0] == floor_y]:
+            notes.append(f'{t}: no floor lane {width}+ wide (would be placed on a platform)')
+        if jump == 0 and pref == 'Floor':
+            longest = max(s[2] - s[1] + 1 for s in S if s[0] == floor_y)
+            if longest < width: notes.append(f'{t}: the floor is chopped into short pieces (longest {longest})')
+        low = [s for s in S if s[3] < height]
+        if low and height >= 2.5:
+            notes.append(f'{t}: low ceiling at y={low[0][0]} x={low[0][1]}-{low[0][2]} (headroom {low[0][3]})')
+    for letter, x, y, ch in room.spawns:
+        if letter == 'n':
+            _, err = nest_reachable(room, S, x, y)
+            if err: notes.append(f'nest at ({x},{y}) {err}')
+            continue
+        t = BY_LETTER.get(letter)
+        if not t or ENEMIES[t][5]: continue
+        s = next((s for s in S if s[0] == y and s[1] <= x <= s[2]), None)
+        if s is None: notes.append(f'marker {letter} at ({x},{y}) is not on a surface'); continue
+        w = s[2] - s[1] + 1
+        if w < ENEMIES[t][2]: notes.append(f'marker {letter} ({t}) on a surface only {w} wide (needs {ENEMIES[t][2]})')
+        if s[3] < ENEMIES[t][3]: notes.append(f'marker {letter} ({t}) under a {s[3]}-tile ceiling (body {ENEMIES[t][3]})')
+    return S, notes
+
+
+if __name__ == '__main__':
+    want = [a for a in sys.argv[1:] if not a.startswith('--')]
+    bad = 0
+    for room in OLD + N:
+        if want and not any(w.lower() in room.name.lower() for w in want): continue
+        S, notes = analyse(room)
+        bad += len(notes)
+        print(('OK  ' if not notes else 'FIX ') + f'{room.name} {room.types}')
+        for n in notes: print('     !', n)
+        if '--map' in sys.argv:
+            print('     markers:', [(l, x, y, c) for l, x, y, c in room.spawns])
+            for r in room.rows(): print('     ' + r)
+    sys.exit(1 if bad else 0)

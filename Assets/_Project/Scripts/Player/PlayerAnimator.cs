@@ -40,6 +40,8 @@ namespace Raccooninja
         [SerializeField] private string focus = "focus";
         [SerializeField] private string death = "death";
         [SerializeField] private string climb = "climb";
+        [Header("Item animations (optional tags; missing ones fall back)")]
+        [SerializeField] private string wallSlide = "wall_slide";
 
         [Header("Timing")]
         [Tooltip("Used for one-shot animations (attacks, land…) when the clip length can't be read.")]
@@ -69,6 +71,9 @@ namespace Raccooninja
                 [fall] = jump, [jump] = idle, [land] = idle, [run] = idle, [dash] = run,
                 [attackUp] = attackSide, [attackDown] = attackSide, [attackSide] = idle,
                 [parrySuccess] = parry, [parry] = idle, [hurt] = idle, [focus] = idle, [death] = hurt, [climb] = jump,
+                // item animations: play your own tag if the raccoon .aseprite has it, otherwise the closest basic one
+                [wallSlide] = fall, ["wall_jump"] = jump, ["tail_whip"] = attackDown, ["ki_burst"] = focus,
+                ["throw"] = attackSide,
             };
 
             if (visual == null) return;
@@ -112,7 +117,7 @@ namespace Raccooninja
                 combat.AttackStarted += OnAttack;
                 combat.ParrySucceeded += OnParrySuccess;
             }
-            if (controller) controller.Landed += OnLanded;
+            if (controller) { controller.Landed += OnLanded; controller.WallJumped += OnWallJumped; }
         }
 
         private void OnDisable()
@@ -122,13 +127,15 @@ namespace Raccooninja
                 combat.AttackStarted -= OnAttack;
                 combat.ParrySucceeded -= OnParrySuccess;
             }
-            if (controller) controller.Landed -= OnLanded;
+            if (controller) { controller.Landed -= OnLanded; controller.WallJumped -= OnWallJumped; }
         }
+
+        private void OnWallJumped() => PlayOneShot("wall_jump");
 
         private void OnAttack(AttackDirection dir) => PlayOneShot(dir switch
         {
             AttackDirection.Up => attackUp,
-            AttackDirection.Down => attackDown,
+            AttackDirection.Down => combat.HasTailWhip ? "tail_whip" : attackDown,
             _ => attackSide,
         });
 
@@ -165,6 +172,7 @@ namespace Raccooninja
             string next = controller.State switch
             {
                 MoveState.Climb => climb,
+                MoveState.WallSlide => wallSlide,
                 MoveState.Dash => dash,
                 MoveState.Hurt => hurt,
                 MoveState.Jump => jump,
@@ -178,6 +186,10 @@ namespace Raccooninja
             // climbing: the cycle only plays while moving along the rope
             Animator.speed = controller.State == MoveState.Climb && Mathf.Abs(controller.ClimbSpeed) < 0.1f ? 0f : 1f;
         }
+
+        /// <summary>Play an action animation by tag once (items use this: "tail_whip", "ki_burst", "throw", "wall_jump").
+        /// Falls back to a basic animation when the tag doesn't exist yet.</summary>
+        public void PlayAction(string tag) => PlayOneShot(tag);
 
         private void PlayOneShot(string name)
         {

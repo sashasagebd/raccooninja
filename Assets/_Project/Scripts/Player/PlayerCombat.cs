@@ -43,6 +43,10 @@ namespace Raccooninja
         [SerializeField] private float spearFullChargeDamage = 2.5f;
         [Tooltip("Full charge lunges you forward at this speed.")]
         [SerializeField] private float spearLungeSpeed = 16f;
+        [Header("Tail Whip (item: the air down-slash spins and hits all around)")]
+        [SerializeField] private HitboxShape tailWhipHitbox = new() { offset = new Vector2(0f, -0.2f), size = new Vector2(3.4f, 2.8f) };
+        [Tooltip("Bouncing off a wall or platform with the whip is this fraction of a normal pogo's speed.")]
+        [SerializeField] private float tailWhipSurfacePogo = 0.75f;
         [SerializeField] private float hitStopOnHit = 0.04f;
         [SerializeField] private float hitStopOnKill = 0.09f;
 
@@ -86,7 +90,13 @@ namespace Raccooninja
         public Func<Health, AttackDirection, float> OutgoingDamageModifier;
 
         /// <summary>Base slash damage after stat upgrades (before per-target modifiers). Effects scale off this.</summary>
-        public float SlashDamage => baseDamage * (stats ? stats.Multiplier(StatType.Damage) : 1f);
+        public float SlashDamage => baseDamage * (stats ? stats.Multiplier(StatType.Damage) : 1f) * (IsCursed ? 2f : 1f);
+        /// <summary>Cursed Mask: slash damage ×2 (on top of everything else), max masks capped.</summary>
+        public bool IsCursed => stats && stats.Get(StatType.CursedMask) > 0f;
+        /// <summary>Tail Whip owned: the air down-slash is a spin that hits all around and bounces off surfaces.</summary>
+        public bool HasTailWhip => stats && stats.Get(StatType.TailWhip) > 0f;
+        /// <summary>The current swing is a tail whip.</summary>
+        public bool IsTailWhip => CurrentAttack == AttackDirection.Down && HasTailWhip;
         public event Action ParryStarted;
         public event Action<DamageInfo> ParrySucceeded;
         public event Action FocusStarted;
@@ -257,6 +267,13 @@ namespace Raccooninja
             pogoUsedThisSwing = false;
             recoilUsedThisSwing = false;
             AttackStarted?.Invoke(CurrentAttack);
+            if (IsTailWhip)
+            {
+                // spin: a ring sweeping out around you
+                Vector2 c = HitboxCenter(CurrentShape(), attackFacing);
+                FxSprite.Ring(c, CurrentShape().size.x * 0.55f, new Color(0.85f, 0.8f, 0.95f, 0.85f), 0.14f);
+                FxSprite.Ring(c, CurrentShape().size.x * 0.35f, new Color(1f, 1f, 1f, 0.6f), 0.1f);
+            }
             DoHitCheck(); // hit on the first frame
         }
 
@@ -265,7 +282,7 @@ namespace Raccooninja
             HitboxShape s = CurrentAttack switch
             {
                 AttackDirection.Up => upHitbox,
-                AttackDirection.Down => downHitbox,
+                AttackDirection.Down => HasTailWhip ? tailWhipHitbox : downHitbox,
                 _ => spearSwing ? spearHitbox : sideHitbox,
             };
             // Long Claws: longer reach in every direction (the hitbox grows away from you)
@@ -340,6 +357,15 @@ namespace Raccooninja
                 }
             }
 
+            // Tail Whip: the spin also bounces off walls and platforms it touches (a lower bounce)
+            bool surfacePogo = false;
+            if (IsTailWhip && !pogoFree && !pogoEnemy && !pogoUsedThisSwing &&
+                Physics2D.OverlapBox(center, shape.size * 0.8f, 0f, LayerMask.GetMask("Ground")))
+            {
+                pogoFree = true;
+                surfacePogo = true;
+            }
+
             // Pogo off enemies only MaxEnemyPogos times before you touch the ground again (decided Nov 28: pogo was
             // too strong against enemies). Orbs, spikes and everything else always bounce.
             bool enemyPogoAllowed = pogoEnemy && enemyPogosUsed < MaxEnemyPogos;
@@ -348,7 +374,8 @@ namespace Raccooninja
                 pogoUsedThisSwing = true;
                 if (!pogoFree) enemyPogosUsed++;
                 // Bounce height grows with velocity², so scale the velocity by √(height bonus).
-                controller.Pogo(pogoVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f));
+                controller.Pogo(pogoVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f) *
+                                (surfacePogo ? tailWhipSurfacePogo : 1f));
                 Pogoed?.Invoke(transform.position);
             }
         }
@@ -396,6 +423,14 @@ namespace Raccooninja
         }
 
         // ---------------- Ki / Focus ----------------
+
+        /// <summary>Spend Ki (Ki Burst). False if there isn't enough.</summary>
+        public bool SpendKi(float amount)
+        {
+            if (Ki < amount) return false;
+            Ki -= amount;
+            return true;
+        }
 
         public void AddKi(float amount)
         {
