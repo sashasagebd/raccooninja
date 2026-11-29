@@ -78,3 +78,8 @@ pogo orbs). Run from a scratch folder:
   prefabs (`--map` prints the grid): it reports surfaces you can't reach without a double jump.
 - `python3 <project>/Tools/Rooms/gen_cs.py` writes the layouts into `Assets/_Project/Scripts/Editor/RoomMockups.cs`.
 Then in Unity: *Room Tools ▸ Build Mockup Rooms* (missing ones) or *Rebuild All Mockup Rooms*.
+
+## Compile check: `compile_check.sh`
+`Tools/compile_check.sh` compiles `Assets/_Project/Scripts` offline with Unity's bundled Roslyn and prints `OK` or the
+errors. It needs `Tools/compile_refs.txt` (machine-specific `-r:` list of Unity's reference assemblies, gitignored).
+

@@ -36,13 +36,16 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 ---
 
 ## Caterpillar Crawler
-**Canopy floor 1+; Trunk outcrops · Filler · ✅**
+**Canopy floor 1+; Trunk outcrops · Filler · 🧪 (wall crawling new Nov 29)**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
-| 20 | 0 | 1 | 1 | Platforms (≥ 3 wide) | Patrols only; never drops or jumps |
+| 20 | 0 | 1 | 1 | Platforms (≥ 3 wide) | **Crawls on any surface**: floors, walls, ceilings |
 
-- **Behavior:** patrols at 1.6, turns at ledges and walls.
+- **Behavior:** crawls at 1.6 and **follows the surface**: curls around ledges onto the wall below, climbs walls onto
+  ceilings and keeps going (a crawlid loop). Its body turns with the surface (upside down on ceilings). A **hit knocks it
+  loose**: it falls and grabs the floor again where it lands (0.35 s later). On jump-through planks it only walks the top
+  and turns at the ends. If it stops making progress for 1.2 s it lets go and drops.
 - **Attacks:** contact damage only.
 - **Teaches:** pogo.
 - **Hits to kill:** 2 · 2 · 2 · 2 · 1 · 1 · staggered 1 · never elite
@@ -230,6 +233,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Nov 29:** Caterpillar Crawler crawls along walls and ceilings (knocked loose by hits).
 - **Nov 28 (following):** walkers jump close to the player (≈4 up, ≈6 across): Rat 4/6 (was 3.2/4.5), Spider 5/7,
   Mantis 3.5/5.5 (was 2.5/3.5), Termite, Beetle and Pillbug 2.5/4.5 (were drop-only), Brute 2/4 (was drop-only; still
   can't hop 3-tall stumps). Jumps now arc over whatever is in the way instead of bumping into it.

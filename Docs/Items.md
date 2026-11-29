@@ -126,7 +126,7 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 **Common · Riposte · 🧪**
 - **Effect:** +75% Ki gain
 - **Works with:** Scavenger (Ki orbs count as Ki gain)
-- **Notes:** Ki has few payoffs yet, so this may feel weak.
+- **Notes:** a heal now costs 66 Ki (Nov 29), and Ki Burst spends a full bar, so Ki gain matters more.
 
 ---
 
@@ -353,7 +353,7 @@ and Moon Mirror).*
 - Hits-to-kill pass (tune enemy HP to breakpoints, see Enemies.md): next after the Isaac-style switch is tested.
 - Effect items were tuned assuming copies could stack; some may need a stronger single value.
 - About 2–3 items per floor (treasure + spoils + sometimes challenge/secret + shop): is that enough with one copy each?
-- Ki has few payoffs yet, so Inner Ki and Scavenger may feel weak.
+- Ki: heals cost 66 now (Nov 29) and Ki Burst spends a full bar; re-check whether Inner Ki and Scavenger still feel weak.
 
 ## Testing notes
 *(add notes here as you test: item, what felt off, idea)*

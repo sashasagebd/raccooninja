@@ -68,7 +68,8 @@ namespace Raccooninja
         [SerializeField] private float maxKi = 99f;
         [SerializeField] private float kiPerHit = 11f;
         [SerializeField] private float kiPerParry = 20f;
-        [SerializeField] private float focusCost = 33f;
+        [Tooltip("Ki per mask healed (Nov 29: doubled from 33, so a full Ki bar is one heal with some to spare).")]
+        [SerializeField] private float focusCost = 66f;
         [SerializeField] private float focusDuration = 0.9f;
         [SerializeField] private int focusHeal = 1;
 

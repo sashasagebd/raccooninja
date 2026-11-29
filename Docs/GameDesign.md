@@ -109,7 +109,7 @@ Tuning numbers live in the Inspector on `PlayerController` / `PlayerCombat`.
 | Attack | J, X, LMB / X | Side, up, or **down (air only → pogo)**. Hits recoil you slightly |
 | Dash | Shift, C / RT | Short, fixed distance, 1 per airtime. I-frames are an *upgrade* |
 | Parry | K, V, RMB / RB | 0.20 s window. See below |
-| Focus (heal) | F, Q / Y | Hold ~0.9 s, costs 33 Ki, heals 1 mask. Rooted while channeling |
+| Focus (heal) | F, Q / Y | Hold ~0.9 s, costs **66 Ki** (doubled Nov 29, was 33), heals 1 mask. Rooted while channeling |
 
 ### What makes it feel like Hollow Knight
 - Gravity is stronger when falling than rising, with a hard max fall speed.
@@ -228,7 +228,7 @@ The validator already extracts these surfaces, so that code becomes shared.
 | Ronin Rat | ✔ | ✔ 4 up, gaps 6 | Agile chaser, the showcase: follows you anywhere you can jump (Nov 28: was 3.2 / 4.5) |
 | Termite Soldier | ✔ | ✔ 2.5 up, gaps 4.5 | Ranged "moving turret": hops low cover and gaps after you (Nov 28: was drop-only) |
 | Bark Beetle | ✔ (optional: a charge can carry it off a ledge) | ✔ 2.5 up, gaps 4.5 | A lane/charge enemy that hops low obstacles (Nov 28: was drop-only) |
-| Caterpillar Crawler | ✘ | ✘ | Simple patroller (pogo practice) |
+| Caterpillar Crawler | ✘ | ✘ | Crawls along floors, walls and ceilings (Nov 29); a hit knocks it loose (pogo practice) |
 | Crow / Spore Puff | n/a | n/a | Flying / stationary, unchanged |
 | Quill Brute | ✔ | ✔ 2 up, gaps 4 | A heavy hop: clears low posts, **not** the 3-tall stumps it slams into, so high ground stays safe from its charge (Nov 28: was drop-only) |
 | Weaver Spider | ✔ | ✔ 5 up, gaps 7 | The most agile walker: out-jumps you |
@@ -286,7 +286,7 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
 |---|---|---|---|---|---|
 | **Ronin Rat** (maybe Ronin Squirrel) | Canopy; Trunk outcrops | Patrols, chases, telegraphs, then a lunging slash | Reading telegraphs, dodge or parry | Slash ✔ | ✅ `Enemy_RoninRat` |
 | **Termite Soldier** | Trunk (inside) | **Moving turret (redesigned):** keeps 4–8 units away, fires a **level** bolt (straight ahead, no tracking) every **1.5 s** after a short red blink, only with line of sight and when you're within ~2 units of its height. **Drops down to follow but never jumps**, so high ground is safe from its feet but not its shots. Bolts can be slashed apart. **Charge (added so it can't camp under a platform):** while you're at its height and 2.5–12 away, it rolls every 0.5 s with a **rising chance** (+6% per miss, resets on a charge; about 2.5 s of eligible time on average, never more than 8.5 s), with a 3 s cooldown. It lowers its head (yellow blink, 0.45 s), then rams **9 units** at speed 12 and stops at ledges. **Parryable** (1.2 s stagger, ×2 damage). Ramming a wall stuns it for 0.8 s. Uses a melee slot. 60 HP, 60% knockback resist | Using cover and height; closing the gap; parrying the charge | Bolt ✘, Charge ✔ | ✅ `Enemy_TermiteSoldier` (`EnemyShooter`) |
-| **Caterpillar Crawler** | Canopy; Trunk outcrops | Slow patrol (turns at ledges and walls), contact damage only. 20 HP, no knockback resist | Pogo | n/a | ✅ `Enemy_CaterpillarCrawler` |
+| **Caterpillar Crawler** | Canopy; Trunk outcrops | Slow crawl along any surface (around ledges, up walls, across ceilings; knocked loose by hits), contact damage only. 20 HP, no knockback resist | Pogo | n/a | ✅ `Enemy_CaterpillarCrawler` |
 | **Crow Bomber** | Canopy; Trunk outcrops | Flies, hovers ~4.5 above you (under ceilings), red blink, then drops an acorn bomb every ~1.8 s. Bombs explode on ground/contact (radius 1.3). 20 HP, knocked back in any direction | Dash | Bomb ✘ | ✅ `Enemy_CrowBomber` |
 | **Bark Beetle** | Trunk (inside) | Sees you on its level → rears back (red blink) → straight charge at 13 speed that can't be knocked back. **Hitting a wall stuns it** (counts as staggered: ×2 damage, no contact damage). 50 HP, 70% knockback resist | Baiting into walls; jumping or pogoing over threats | Charge ✘ | ✅ `Enemy_BarkBeetle` |
 | **Quill Brute** (porcupine) | Canopy; Trunk (inside) | **Tank, twice the raccoon's height** (hitbox 2.6×2.4, art ≈3 tall). Plods after you (1.8 speed). When you're at its height 3–14 away: **paw-scrape tell (yellow, 0.75 s)**, then a **stampede**: 13 units at speed 11. It **skids past you** (0.45 s, dust), **turns and charges again** (shorter 0.35 s tell), up to **2 charges per rush**, then stands **panting for 1.4 s** (the punish window, slow grey pulse). **Parry** a charge: 2 s stun, ×2 damage. **Ramming a wall** (or a low ledge at head height): 1.6 s stun, ×2 damage. **Bristle (anti-hug):** spend 0.7 s within 2.6 units of it or on its back and it **bristles** (red, 0.5 s) and fires **7 quills** in a fan over its back (unparryable, slashable, short arcs); 3 s cooldown, never during a charge, and it waits until a stun/pant ends. **Super armor** during scrape, charge and bristle. 160 HP, 0.9 knockback resist, threat cost **5**, **max 1 per room**, spawns on the floor (lane ≥ 7) | Parrying a big attack; baiting into walls; not face-tanking | Charge ✔, Quills ✘ | ✅ `Enemy_QuillBrute` (`EnemyQuillBrute`) |
@@ -1712,6 +1712,9 @@ straight into the project. Hand-made files with the same names replace them.
   `OnUpdate`; enemies can be blinded (`EnemyBase.Blind`); secret walls can glow (`BreakableWall.Reveal`); new player
   animation tags (all optional, with fallbacks): `wall_slide`, `wall_jump`, `tail_whip`, `ki_burst`, `throw`.
   Thunder Acorn and Trash Panda Pact are planned (Items.md). **To apply:** *Raccooninja ▸ Build Upgrade Items*.
+- **Nov 29:** Caterpillars crawl along walls and ceilings (crawlid-style; hits knock them loose). **Focus heal costs
+  66 Ki** (was 33): a full bar (99) is one heal with change, so healing is a bigger decision (and Ki Burst competes for
+  the same bar).
 - **Next:** playtest these, then the plan below (balance pass next; Boss 1 choice and "Canopy-only prototype?" still
   open).
 
