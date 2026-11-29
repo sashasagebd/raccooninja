@@ -17,7 +17,7 @@ for i, lname in ipairs(order) do
   end
 end
 for f = 1, n do spr.frames[f].duration = durs[f] or 0.2 end
-for nm, a, b in string.gmatch(app.params["tags"], "(%a+):(%d+)-(%d+)") do local t = spr:newTag(tonumber(a), tonumber(b)); t.name = nm; if nm ~= "idle" and nm ~= "charge" then t.repeats = 1 end end
+for nm, a, b in string.gmatch(app.params["tags"], "(%a+):(%d+)-(%d+)") do local t = spr:newTag(tonumber(a), tonumber(b)); t.name = nm; if nm ~= "idle" and nm ~= "charge" and nm ~= "roll" then t.repeats = 1 end end
 
 local p = Palette(#pal + 1)
 p:setColor(0, Color{ r = 0, g = 0, b = 0, a = 0 })

@@ -1,0 +1,28 @@
+import json
+R=json.load(open('rooms.json'))+json.load(open('rooms2.json'))
+specs=[]
+for r in R:
+    rows=',\n'.join('                    "%s"'%row for row in r['rows'])
+    doors=', '.join('(Side.%s, %d, %d, %d)'%tuple(d) for d in r['doors'])
+    types=', '.join('"%s"'%t for t in r['types'])
+    sp=sorted(r['spawns'], key=lambda t:(-t[2], t[1]))
+    spawns=', '.join("('%s', %sf)"%(t[0],t[3]) for t in sp)
+    specs.append(f'''            new Spec
+            {{
+                Name = "{r['name']}", Cells = new Vector2Int({r['cells'][0]}, {r['cells'][1]}), Biome = RoomBiome.{r['biome']},
+                Idea = "{r['idea']}",
+                EnemyTypes = new[] {{ {types} }},
+                Doors = new[] {{ {doors} }},
+                Chances = new[] {{ {spawns} }},
+                Rows = new[]
+                {{
+{rows},
+                }},
+            }},''')
+import os
+p=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'Assets', '_Project', 'Scripts', 'Editor', 'RoomMockups.cs')
+s=open(p).read()
+head='        private static readonly Spec[] Specs =\n        {\n'
+a=s.index(head)+len(head); b=s.index('        };\n\n        [MenuItem')
+open(p,'w').write(s[:a]+'\n'.join(specs)+'\n'+s[b:])
+print(len(R),'rooms written')

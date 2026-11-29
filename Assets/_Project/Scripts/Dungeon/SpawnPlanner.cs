@@ -91,7 +91,8 @@ namespace Raccooninja
         public void Reserve(Vector2 p) => taken.Add(p);
 
         /// <summary>Best free spot for this enemy type, or null if the room has none left.</summary>
-        public Spot? Take(SpawnSpot preference, float minWidth)
+        /// <param name="fits">Optional extra test per spot for this enemy (e.g. headroom for tall bodies).</param>
+        public Spot? Take(SpawnSpot preference, float minWidth, System.Func<Spot, bool> fits = null)
         {
             Spot? best = null;
             float bestScore = float.MinValue;
@@ -102,6 +103,7 @@ namespace Raccooninja
                 {
                     if (!Free(s.Position)) continue;
                     if (!Fits(s, preference, minWidth, pass)) continue;
+                    if (fits != null && !fits(s)) continue;
                     float score = Score(s, preference);
                     if (score > bestScore) { bestScore = score; best = s; }
                 }

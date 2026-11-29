@@ -1,0 +1,225 @@
+# Enemies: running balance list
+
+One section per enemy with everything about it. Update an enemy's section whenever its values change, and add a line
+to the change log at the bottom. The AI rules stay in `GameDesign.md` §4.
+
+**Where the numbers live:** each `Assets/_Project/Prefabs/Enemy_*.prefab` (Inspector). HP and knockback resist are set
+by the builders in `GreyboxSetup.cs` (*Build Enemies*), so **re-running a builder resets that enemy's prefab**.
+Threat cost, spawn spot and max per room are in each enemy's script.
+
+**Baseline:** the raccoon has 5 masks and slashes for 10. Every enemy hit does **1 mask** unless noted.
+
+**Shared rules**
+- **Tells:** yellow/white blink = parryable, red = not.
+- **Stagger / stun:** can't act, no contact damage, takes ×2 damage.
+- **Knockback resist:** 0 = full push from your hits, 1 = immovable.
+- **Elites** (5% per room, +2% per floor, always in challenge rooms, never a Crawler): ×1.8 HP, +0.3 knockback resist
+  (max 0.9), shinies ×2 + 2, golden aura.
+- **Threat cost:** a room's budget is (the floor's enemies-per-room roll + 1 per extra cell) × 2 × pacing (0.75× → 1.25×
+  along the path; challenge rooms 1.6×). Enemies are bought from it.
+- **Hits to kill** lines: plain slashes at 0 / 1 / 2 / 3 / 4 / 5 Sharp Claws (10 / 13 / 15 / 18 / 20 / 23 damage).
+
+**Status:** ✅ fine so far · 🧪 needs testing · ⚠️ needs changes
+
+**Contents:** Caterpillar Crawler · Crow Bomber · Spore Puff · Ronin Rat · Weaver Spider · Bark Beetle ·
+Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp)
+
+---
+
+## Caterpillar Crawler
+**Canopy; Trunk outcrops · Filler · ✅**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 20 | 0 | 1 | 1 | Platforms (≥ 3 wide) | Patrols only; never drops or jumps |
+
+- **Behavior:** patrols at 1.6, turns at ledges and walls.
+- **Attacks:** contact damage only.
+- **Teaches:** pogo.
+- **Hits to kill:** 2 · 2 · 2 · 2 · 1 · 1 · staggered 1 · never elite
+
+## Crow Bomber
+**Canopy; Trunk outcrops · Ranged · ✅**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 20 | 0.2 | 2 | 2 | Air (4 above a surface) | Flies at 5 |
+
+- **Behavior:** hovers 4.5 above you (stays under ceilings).
+- **Acorn bomb:** red blink 0.45 s, drops a bomb every 1.8 s. It explodes on ground or contact (radius 1.3).
+  Unparryable, but you can pogo off it, which pops it harmlessly.
+- **Teaches:** dash.
+- **Hits to kill:** 2 · 2 · 2 · 2 · 1 · 1 · staggered 1 · elite 36 HP: 4 hits
+
+## Spore Puff
+**Trunk inside · Ranged · ✅**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 30 | 1 (immovable) | 2 | 3 | Platforms | Rooted |
+
+- **Spores:** when it sees you (range 11), it swells (red, 0.6 s) and fires 3 slow, gently homing spores every 3 s
+  (50° spread). Unparryable; one slash pops a spore.
+- **Teaches:** area control and positioning.
+- **Hits to kill:** 3 · 3 · 2 · 2 · 2 · 2 · staggered 2 · elite 54 HP: 6 hits
+
+## Ronin Rat
+**Canopy; Trunk inside and outcrops · Melee · ✅**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 40 | 0.15 | 2 | 3 | Anywhere (leans toward platforms) | Drops; jumps 3.2 up, 4.5 gaps |
+
+- **Behavior:** patrols at 2, chases at 4.5 (detect range 9). Investigates where it last saw you.
+- **Slash:** at range 2.4: yellow tell 0.45 s → lunge at 11 for 0.2 s → recovers 0.6 s. **Parryable** → 1.2 s stagger.
+  Needs a melee slot (max 2 enemies attacking in melee at once).
+- **Teaches:** reading telegraphs, dodge or parry.
+- **Hits to kill:** 4 · 4 · 3 · 3 · 2 · 2 · staggered 2 · elite 72 HP: 8 hits
+- **Balance note:** misses the 1st-upgrade breakpoint (13 × 3 = 39). **36 HP** would make 1 Sharp Claws drop it to 3 hits.
+
+## Weaver Spider
+**Canopy; Trunk inside and outcrops · Ranged · 🧪 new**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 45 | 0.25 | 3 | 4 | Anywhere (≥ 3.5 wide) | Drops; jumps 5 up, 7 gaps (most agile walker) |
+
+- **Size:** as tall as the raccoon, twice as long (hitbox 2.6 × 1.3).
+- **Behavior:** keeps 4–8 away, moves at 4 (detect range 11).
+- **Web shot:** red tell 0.4 s (abdomen up), every 2.4 s. Speed 8.5 with a slight drop; slashable.
+  - Doesn't hurt. **Webs you for 1.6 s:** 50% run speed, 70% jump speed. **Dashing breaks free.**
+  - A miss that lands on a floor leaves a **web patch:** 2.4 wide, 6 s, slows like sap, one slash clears it, max 4.
+- **Pounce:** at 2.5–7.5 range and within 4 height.
+  - Rising chance +12% per 0.4 s roll, 2.5 s cooldown. **Always pounces on a webbed player.**
+  - Yellow tell 0.4 s (crouch), then leaps (apex 1.3 above, aims 0.2 s ahead of you, max speed 14).
+  - **Parryable** → flipped on its back 1.6 s. A miss leaves it open 0.55 s. Mid-air hits don't stop it.
+  - Needs a melee slot (web shots don't).
+- **Teaches:** dashing out of trouble, parrying a fast leap, slashing projectiles.
+- **Hits to kill:** 5 · 4 · 3 · 3 · 3 · 2 · staggered 3 · elite 81 HP: 9 hits
+- **Balance question:** is the guaranteed pounce on a webbed player too punishing before you learn to dash out?
+
+## Bark Beetle
+**Trunk inside · Melee · ✅**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 50 | 0.7 | 3 | 4 | Floor (lane ≥ 8) | Drops only |
+
+- **Behavior:** patrols at 1.2. Charges when it sees you on its level (within 1.5 height, range 10).
+- **Charge:** **red** tell 0.6 s (rears back) → charges at 13 for up to 1.4 s, knockback 14. **Unparryable**, can't be
+  knocked back. Needs a melee slot.
+- **Wall hit:** stunned 1.3 s. Otherwise it recovers 0.8 s.
+- **Teaches:** baiting into walls, jumping or pogoing over threats.
+- **Hits to kill:** 5 · 4 · 4 · 3 · 3 · 3 · staggered 3 · elite 90 HP: 9 hits
+
+## Termite Soldier
+**Trunk inside · Ranged · ✅**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 60 | 0.6 | 3 | 5 | Anywhere | Drops only (follows you down, never up) |
+
+- **Behavior:** keeps 4–8 away, moves at 3 (detect range 11).
+- **Bolt:** red tell 0.3 s, every 1.5 s. Level shots only (when you're within 2 of its height), speed 9, knockback 7.
+  Unparryable; slashable.
+- **Charge** (so it can't camp under a platform): at 2.5–12 range, within 1.4 height.
+  - Rising chance +6% per 0.5 s roll, 3 s cooldown.
+  - Yellow tell 0.45 s (head down) → rams 9 units at 12. **Parryable** → 1.2 s stagger. Wall → 0.8 s stun.
+  - Needs a melee slot.
+- **Teaches:** using cover and height, closing the gap, parrying the charge.
+- **Hits to kill:** 6 · 5 · 4 · 4 · 3 · 3 · staggered 3 · elite 108 HP: 11 hits
+
+## Quill Brute
+**Canopy; Trunk inside · Melee (tank) · 🧪 new**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 160 | 0.9 | 5 (max 1 per room) | 7 | Floor (lane ≥ 7, with headroom) | Drops only (too heavy to jump) |
+
+- **Size:** twice the raccoon's height (hitbox 2.6 × 2.4, art about 3 tall).
+- **Behavior:** plods at 1.8 (detect range 13). **Super armor** while scraping, charging or bristling.
+- **Stampede:** at 3–14 range, within 1.8 height. Needs a melee slot.
+  1. Yellow paw-scrape tell 0.75 s.
+  2. Charges 13 units at 11, knockback 16.
+  3. Skids 0.45 s past you, **turns and charges again** (0.35 s tell). 2 charges per rush.
+  4. **Pants 1.4 s:** the punish window. 2.2 s before the next rush.
+  - **Parryable** → 2 s stun. **Ramming a wall or a low ledge** → 1.6 s stun.
+- **Bristle (anti-hug):** after 0.7 s within 2.6 units of it (or on its back): red tell 0.5 s → 7 quills in a fan over
+  its back (speed 10, short arcs). Unparryable; slashable. 3 s cooldown. Waits while it's skidding, panting or stunned.
+- **Teaches:** parrying a big attack, baiting into walls, not face-tanking.
+- **Hits to kill:** 16 · 13 · 11 · 9 · 8 · 7 · staggered 8 · elite 288 HP: 29 hits
+- **Balance question:** is 160 HP too much? It's meant to be cracked with parries and wall stuns.
+
+## Leaf Mantis
+**Canopy; Trunk inside and outcrops · Melee (duelist) · 🧪 new**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 50 | 0.2 | 3 | 4 | Anywhere (≥ 2.5 wide) | Drops; jumps 2.5 up, 3.5 gaps |
+
+- **Size:** as tall as the raccoon, thin (hitbox 0.9 × 1.5).
+- **Hidden:** stands still like a leaf until you're within 5 (and in sight), then a 0.3 s notice beat.
+- **Behavior:** stalks at 2.4. Within 2.8 (and 1.5 height) it makes one choice every 0.35 s: **guard** (75% if you've
+  been swinging nearby, 35% otherwise; 2 s cooldown) or **lunge** (needs a melee slot).
+- **Guard:** steady **green** glow, 1.2 s.
+  - A **slash** is blocked and it **counters** instantly (1 mask, knockback 13, reach 2.6, unparryable).
+  - A **down-slash (pogo) on it** shatters the guard: 1.4 s stun, ×2 damage (you still bounce).
+  - Item effects (Claw Wave, lightning, burn, smoke…) still hurt it while guarding.
+  - Wait it out: it's left **open 0.8 s** (can't act).
+- **Lunge:** yellow tell 0.32 s, then a **double slash** (0.12 s each, 0.14 s apart), lunging at 9. **Parryable** →
+  1.2 s stagger, ×2 damage. Recovers 0.5 s.
+- **Teaches:** reading an enemy instead of mashing; parry timing; pogo as an answer.
+- **Hits to kill:** 5 · 4 · 4 · 3 · 3 · 3 · staggered 3 · elite 90 HP: 9 hits
+
+## Pillbug Roller
+**Canopy; Trunk inside · Melee · 🧪 new**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 45 | 0.5 (none while rolling) | 2 | 3 | Anywhere (≥ 4 wide) | Drops |
+
+- **Size:** low and long (hitbox 1.4 × 0.8).
+- **Armored front:** slashes from the side it faces **clang off** (no damage, you're pushed back 9). It turns to keep
+  the armor toward you. Hit it **from behind** or **down-slash its back**. Item effects ignore the armor.
+- **Roll:** sees you on its level (within 1.5 height, more than 2 away), takes a melee slot: **red** curl tell
+  0.45 s, then rolls at 10, **bouncing off walls** (up to 3 bounces, 3 s max), rolling off ledges. Rolling it's
+  armored all round, except **down-slashes: pogo off it** (and it takes the hit). Contact knockback 12.
+- **Dizzy:** after a roll, 1.4 s: no armor, ×2 damage. Then a 1.5 s cooldown before the next roll.
+- **Teaches:** positioning (get behind it), pogo, waiting for the punish window.
+- **Hits to kill:** 5 · 4 · 3 · 3 · 3 · 2 · staggered 3 · elite 81 HP: 9 hits
+
+## Wasp Nest (+ Wasp)
+**Canopy; Trunk inside · Ranged (spawner) · 🧪 new**
+
+| | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|---|
+| **Nest** | 40 | 1 (hangs still) | 3 (max 1 per room) | 4 | An air spot with a ceiling within 12 above; snaps up to it | None |
+| **Wasp** | 8 | 0 | — (never in spawn lists) | 0 | Released by the nest | Flies at 4.5 |
+
+- **Nest:** wakes when you're within 13. Every 3 s it **buzzes (red, 0.5 s)** and releases a wasp, up to **4 alive**.
+  It paces darts: **one wasp darts at a time** (0.7 s apart). Killing it stops the swarm and makes the wasps
+  **frenzied** (×1.4 flying and orbit speed, darts 15% faster, more often).
+- **Wasp:** circles you loosely (radius about 3.5, above you). When in sight and within 7 and the nest allows it:
+  **freezes (red, 0.4 s)**, then **darts** in a straight line at 13 for 0.45 s (unparryable; contact damage). Recovers
+  0.5 s. Without a nest it darts every 1.6 s (0.8 s frenzied). One slash kills it; pogo off it for free height.
+- **Room:** wasps join the fight, so the room clears only when every wasp is dead too. They cost no budget and drop no
+  shinies (a nest can't be farmed).
+- **Teaches:** priorities (nest or swarm first?); area-damage builds (Shockwave, Static Whiskers, Ember Claws, Smoke
+  Trail, Claw Wave) shine here.
+- **Hits to kill:** nest 4 · 4 · 3 · 3 · 2 · 2 · staggered 2 · elite 72 HP: 8 hits. Wasp: always 1.
+
+---
+
+## Open balance questions
+- Hits-to-kill pass: **waiting for go-ahead.**
+- Ronin Rat 40 → 36 HP (breakpoint fix)?
+- Quill Brute HP, Weaver Spider web → pounce combo (see their sections).
+- Leaf Mantis counter: is an instant counter fair, or does it need a tiny delay? Is 75% guard-when-attacked too often?
+- Wasp Nest: are 4 wasps with one dart at a time the right pressure?
+
+## Testing notes
+*(add notes here as you test: enemy, what felt off, idea)*
+
+## Change log
+- **Nov 28:** list created. Added the Quill Brute and the Weaver Spider (untested first values). Reorganized into one
+  section per enemy. Added the Leaf Mantis, Pillbug Roller and Wasp Nest + Wasp (untested first values).

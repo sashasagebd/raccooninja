@@ -142,7 +142,7 @@ namespace Raccooninja
         {
             if (floors.Count == 0)
             {
-                Debug.LogError("RunManager has no FloorConfigs. Run Raccooninja ▸ Build Greybox Content.");
+                Debug.LogError("RunManager has no FloorConfigs. Run Raccooninja ▸ Build Canopy Content.");
                 return;
             }
             FloorConfig config = floors[FloorIndex];

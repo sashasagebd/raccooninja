@@ -224,8 +224,12 @@ namespace Raccooninja.EditorTools
             if (src) return AssetDatabase.GetAssetPath(src);
             // a runtime copy made by RoomTester isn't linked; find it by name
             string name = hand.gameObject.name.Replace("(Clone)", "").Trim();
-            string guess = $"{RoomTools.HandDir}/{name}.prefab";
-            return System.IO.File.Exists(guess) ? guess : "";
+            foreach (string dir in RoomTools.HandDirs)
+            {
+                string guess = $"{dir}/{name}.prefab";
+                if (System.IO.File.Exists(guess)) return guess;
+            }
+            return "";
         }
 
         private static string AssetPath(HandRoom hand)

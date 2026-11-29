@@ -257,7 +257,7 @@ namespace Raccooninja
             var roles = new HashSet<EnemyRole>();
             for (int guard = 0; guard < 24 && budget > 0; guard++)
             {
-                var affordable = pool.Where(p => p && Cost(p) <= budget).ToList();
+                var affordable = pool.Where(p => p && Cost(p) <= budget && UnderCap(p)).ToList();
                 if (affordable.Count == 0) break;
                 float Weight(GameObject p)
                 {
@@ -267,6 +267,8 @@ namespace Raccooninja
                     if (b && !roles.Contains(b.Role)) w *= 2f;              // a new role is welcome
                     return w;
                 }
+                bool UnderCap(GameObject p) => !(p.GetComponent<EnemyBase>() is EnemyBase eb0) ||
+                                               !counts.TryGetValue(p, out int k) || k < eb0.MaxPerRoom;
                 float total = affordable.Sum(Weight);
                 double roll = rng.NextDouble() * total;
                 GameObject pick = affordable[affordable.Count - 1];
@@ -328,8 +330,14 @@ namespace Raccooninja
             {
                 GameObject prefab = group[i];
                 var brain = prefab.GetComponent<EnemyBase>();
+                Vector2 bodySize = prefab.GetComponent<BoxCollider2D>() is BoxCollider2D bc ? bc.size : Vector2.one;
+                bool hangs = brain && brain.HangsFromCeiling;
+                bool Headroom(SpawnPlanner.Spot s) => hangs ? s.InAir && Physics2D.Raycast(s.Position, Vector2.up, 12f, ground) :
+                    s.InAir || bodySize.y < 1.6f ||
+                    !Physics2D.OverlapBox(s.Position + Vector2.up * (bodySize.y * 0.5f + 0.15f),
+                                          new Vector2(bodySize.x * 0.9f, bodySize.y), 0f, ground);
                 SpawnPlanner.Spot? spot = planner.Take(brain ? brain.PreferredSpawn : SpawnSpot.Anywhere,
-                                                       brain ? brain.MinSpawnWidth : 2.5f);
+                                                       brain ? brain.MinSpawnWidth : 2.5f, Headroom);
                 if (spot == null) break;
                 Vector2 pos = spot.Value.Position;
                 if (!spot.Value.InAir) pos.y += FeetToPivot(prefab) + 0.05f; // stand the collider's bottom on the surface
@@ -448,6 +456,12 @@ namespace Raccooninja
             for (int i = 0; i < doors.Count; i++)
                 if (doors[i].blocker == blocker) doors[i] = (blocker, true);
             ApplyBlockers(sealAll: State == RoomState.Locked);
+        }
+
+        /// <summary>Adds an enemy made mid-fight (a nest's wasps) to the fight: the room clears only once it's dead too.</summary>
+        public void AddToFight(GameObject enemy)
+        {
+            if (State == RoomState.Locked) Track(enemy);
         }
 
         private void Track(GameObject enemy)

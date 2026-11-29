@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Raccooninja.EditorTools
 {
     /// <summary>
-    /// Menu: Raccooninja ▸ Build Greybox Content.
+    /// Menu: Raccooninja ▸ Build Canopy Content.
     /// Creates layers, a placeholder sprite, Player/Enemy/Pickup prefabs, 4 room templates,
     /// upgrades, 3 floor configs and a playable Tower scene. Safe to re-run (overwrites the
     /// generated assets, so don't hand-edit those—duplicate them first).
@@ -32,10 +32,10 @@ namespace Raccooninja.EditorTools
 
         private static int groundLayer, playerLayer, enemyLayer, enemyAttackLayer;
 
-        [MenuItem("Raccooninja/Build Greybox Content")]
+        [MenuItem("Raccooninja/Build Canopy Content")]
         public static void Build()
         {
-            if (!EditorUtility.DisplayDialog("Build Greybox Content",
+            if (!EditorUtility.DisplayDialog("Build Canopy Content",
                     "This creates/overwrites generated prefabs and data under Assets/_Project and the scene " +
                     ScenePath + ". Continue?", "Build", "Cancel"))
                 return;
@@ -50,7 +50,7 @@ namespace Raccooninja.EditorTools
             GameObject player = CreatePlayerPrefab(square);
             GameObject enemy = CreateEnemyPrefab(square);
             GameObject pickup = CreatePickupPrefab(square);
-            List<RoomTemplate> rooms = CreateRoomTemplates(square, LoadCanopySkin());
+            var rooms = new List<RoomTemplate>(); // V1 rooms retired Nov 28: floors use V3 with the hand-made + mock-up rooms
             List<Upgrade> upgrades = CreateUpgrades();
             List<FloorConfig> floors = CreateFloors(rooms, enemy);
             AssignEnemyPools();
@@ -97,7 +97,7 @@ namespace Raccooninja.EditorTools
 
         private static void EnsureFolders()
         {
-            foreach (string dir in new[] { ArtDir, RoomDir, UpgradeDir, FloorDir })
+            foreach (string dir in new[] { ArtDir, UpgradeDir, FloorDir })
             {
                 string[] parts = dir.Split('/');
                 string current = parts[0];
@@ -662,6 +662,9 @@ namespace Raccooninja.EditorTools
                 f.isBossFloor = false;
                 f.roomSize = RoomSize;
                 f.templates = new List<RoomTemplate>(rooms);
+                f.generation = GenerationVersion.V3_Corridors;
+                f.v2Templates.RemoveAll(t => t == null);
+                RoomTools.AddHandRoomsTo(f); // the Canopy plays the hand-made + mock-up rooms
                 f.enemyPrefabs = new List<GameObject> { enemy };
                 f.enemiesPerRoom = d.enemies;
                 f.backgroundTint = d.bg;
@@ -737,7 +740,7 @@ namespace Raccooninja.EditorTools
             var enemyPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Enemy_RoninRat.prefab");
             if (playerPrefab == null || enemyPrefab == null)
             {
-                EditorUtility.DisplayDialog("Dev Sandbox", "Run Raccooninja ▸ Build Greybox Content first.", "OK");
+                EditorUtility.DisplayDialog("Dev Sandbox", "Run Raccooninja ▸ Build Canopy Content first.", "OK");
                 return;
             }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -909,7 +912,7 @@ namespace Raccooninja.EditorTools
         {
             if (!File.Exists(ScenePath) || AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Enemy_RoninRat.prefab") == null)
             {
-                EditorUtility.DisplayDialog("Trunk Content", "Run Raccooninja ▸ Build Greybox Content first.", "OK");
+                EditorUtility.DisplayDialog("Trunk Content", "Run Raccooninja ▸ Build Canopy Content first.", "OK");
                 return;
             }
             if (!EditorUtility.DisplayDialog("Build Trunk (Level 2) Content",
@@ -931,8 +934,7 @@ namespace Raccooninja.EditorTools
 
             var inside = new List<RoomTemplate>();
             var outside = new List<RoomTemplate>();
-            foreach (RoomSpec spec in TrunkInsideSpecs()) inside.Add(BuildRoom(spec, sq));
-            foreach (RoomSpec spec in TrunkOutsideSpecs()) outside.Add(BuildRoom(spec, sq));
+            // (V1 Trunk rooms retired Nov 28: Trunk floors use V3 with the Trunk_*/Outcrop_* rooms from Build Generation V2 Content)
 
             var defs = new (int rooms, float outsideChance, int sideways, Vector2Int enemies, bool shop)[]
             {
@@ -974,7 +976,7 @@ namespace Raccooninja.EditorTools
             var run = Object.FindAnyObjectByType<RunManager>();
             if (run == null)
             {
-                Debug.LogError("No RunManager in the Tower scene. Run Build Greybox Content first.");
+                Debug.LogError("No RunManager in the Tower scene. Run Build Canopy Content first.");
                 return;
             }
             Set(run, "floors", p =>
@@ -1122,7 +1124,7 @@ namespace Raccooninja.EditorTools
         {
             if (AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Enemy_RoninRat.prefab") == null)
             {
-                EditorUtility.DisplayDialog("Build Enemies", "Run Raccooninja ▸ Build Greybox Content first.", "OK");
+                EditorUtility.DisplayDialog("Build Enemies", "Run Raccooninja ▸ Build Canopy Content first.", "OK");
                 return;
             }
             EnsureLayers();
@@ -1133,6 +1135,11 @@ namespace Raccooninja.EditorTools
             CreateCrow(sq);
             CreateBeetle(sq);
             CreateSporePuff(sq);
+            CreateQuillBrute(sq);
+            CreateWeaverSpider(sq);
+            CreateMantis(sq);
+            CreatePillbug(sq);
+            CreateWaspNest(sq); // also builds the Wasp it releases
             AssignEnemyPools();
             AssetDatabase.SaveAssets();
             ApplyEnemyArt();
@@ -1238,17 +1245,93 @@ namespace Raccooninja.EditorTools
             SavePrefab(root, PrefabDir + "/Enemy_SporePuff.prefab");
         }
 
+        /// <summary>Porcupine tank, twice the raccoon's height. Charge/quill hitboxes are made at runtime.</summary>
+        private static void CreateQuillBrute(Sprite sq)
+        {
+            var size = new Vector2(2.6f, 2.4f);
+            GameObject root = NewEnemy("QuillBrute", size, new Color(0.37f, 0.26f, 0.19f), 3f, 160, sq,
+                out EnemyQuillBrute brain, out Transform _);
+            Box("Quills", root.transform, new Vector2(-1.3f, 0.6f), new Vector2(1.8f, 0.5f), sq, new Color(0.85f, 0.79f, 0.66f), enemyLayer, false, 6);
+            Box("Snout", root.transform, new Vector2(1.0f, -0.3f), new Vector2(0.5f, 0.4f), sq, new Color(0.55f, 0.42f, 0.32f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.9f);
+            Set(brain, "bodyMass", p => p.floatValue = 12f);
+            Set(brain, "shinyDrop", p => p.intValue = 7);
+            SavePrefab(root, PrefabDir + "/Enemy_QuillBrute.prefab");
+        }
+
+        /// <summary>Spider as tall as the raccoon and twice as long. Bite hitbox is made at runtime.</summary>
+        private static void CreateWeaverSpider(Sprite sq)
+        {
+            var size = new Vector2(2.6f, 1.3f);
+            GameObject root = NewEnemy("WeaverSpider", size, new Color(0.23f, 0.2f, 0.27f), 3f, 45, sq,
+                out EnemyWeaverSpider brain, out Transform _);
+            Box("Eyes", root.transform, new Vector2(1.0f, 0.1f), new Vector2(0.25f, 0.15f), sq, new Color(0.9f, 0.3f, 0.3f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.25f);
+            Set(brain, "shinyDrop", p => p.intValue = 4);
+            SavePrefab(root, PrefabDir + "/Enemy_WeaverSpider.prefab");
+        }
+
+        /// <summary>Leaf Mantis: as tall as the raccoon, thin. Slash hitbox and guard are made at runtime.</summary>
+        private static void CreateMantis(Sprite sq)
+        {
+            var size = new Vector2(0.9f, 1.5f);
+            GameObject root = NewEnemy("LeafMantis", size, new Color(0.45f, 0.7f, 0.3f), 3f, 50, sq,
+                out EnemyMantis brain, out Transform _);
+            Box("Claw", root.transform, new Vector2(0.3f, 0.1f), new Vector2(0.4f, 0.15f), sq, new Color(0.7f, 0.9f, 0.5f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.2f);
+            Set(brain, "shinyDrop", p => p.intValue = 4);
+            SavePrefab(root, PrefabDir + "/Enemy_LeafMantis.prefab");
+        }
+
+        /// <summary>Pillbug Roller: low and long, armored front.</summary>
+        private static void CreatePillbug(Sprite sq)
+        {
+            var size = new Vector2(1.4f, 0.8f);
+            GameObject root = NewEnemy("PillbugRoller", size, new Color(0.45f, 0.48f, 0.55f), 3f, 45, sq,
+                out EnemyPillbug brain, out Transform _);
+            Box("Plates", root.transform, new Vector2(-0.6f, 0.1f), new Vector2(1.1f, 0.12f), sq, new Color(0.3f, 0.32f, 0.38f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.5f);
+            Set(brain, "bodyContactKnockback", p => p.floatValue = 12f);
+            Set(brain, "shinyDrop", p => p.intValue = 3);
+            SavePrefab(root, PrefabDir + "/Enemy_PillbugRoller.prefab");
+        }
+
+        /// <summary>Wasp Nest (hangs from a ceiling) and the Wasp it releases (not in any spawn list itself).</summary>
+        private static void CreateWaspNest(Sprite sq)
+        {
+            var waspSize = new Vector2(0.55f, 0.4f);
+            GameObject wroot = NewEnemy("Wasp", waspSize, new Color(0.95f, 0.8f, 0.2f), 0f, 8, sq,
+                out EnemyWasp wasp, out Transform _);
+            Box("Stripe", wroot.transform, new Vector2(-0.1f, -0.2f), new Vector2(0.12f, 0.4f), sq, new Color(0.15f, 0.12f, 0.1f), enemyLayer, false, 6);
+            Set(wasp, "hitKnockbackResist", p => p.floatValue = 0f);
+            Set(wasp, "shinyDrop", p => p.intValue = 0);
+            SavePrefab(wroot, PrefabDir + "/Enemy_Wasp.prefab");
+            var waspPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Enemy_Wasp.prefab");
+
+            var size = new Vector2(1.1f, 1.4f);
+            GameObject root = NewEnemy("WaspNest", size, new Color(0.7f, 0.6f, 0.4f), 0f, 40, sq,
+                out EnemyWaspNest brain, out Transform _);
+            Box("Hole", root.transform, new Vector2(-0.15f, -0.5f), new Vector2(0.3f, 0.25f), sq, new Color(0.15f, 0.1f, 0.08f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 1f);
+            Set(brain, "shinyDrop", p => p.intValue = 4);
+            Set(brain, "waspPrefab", p => p.objectReferenceValue = waspPrefab ? waspPrefab.GetComponent<EnemyWasp>() : null);
+            SavePrefab(root, PrefabDir + "/Enemy_WaspNest.prefab");
+        }
+
         /// <summary>
-        /// Canopy floors: Ronin Rat, Caterpillar Crawler, Crow Bomber.
-        /// Trunk floors: inside = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat;
-        ///               outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler.
+        /// Canopy floors: Ronin Rat, Caterpillar Crawler, Crow Bomber, Weaver Spider, Quill Brute, Leaf Mantis, Pillbug, Wasp Nest.
+        /// Trunk floors: inside = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis,
+        ///               Pillbug, Wasp Nest; outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider,
+        ///               Leaf Mantis. (Wasps only come from nests.)
         /// Missing prefabs are skipped, so this is safe to call from any builder.
         /// </summary>
         private static void AssignEnemyPools()
         {
             GameObject E(string n) => AssetDatabase.LoadAssetAtPath<GameObject>($"{PrefabDir}/Enemy_{n}.prefab");
             GameObject ronin = E("RoninRat"), termite = E("TermiteSoldier"), crawler = E("CaterpillarCrawler"),
-                       crow = E("CrowBomber"), beetle = E("BarkBeetle"), puff = E("SporePuff");
+                       crow = E("CrowBomber"), beetle = E("BarkBeetle"), puff = E("SporePuff"),
+                       brute = E("QuillBrute"), spider = E("WeaverSpider"),
+                       mantis = E("LeafMantis"), pillbug = E("PillbugRoller"), nest = E("WaspNest");
             List<GameObject> L(params GameObject[] g) => g.Where(x => x != null).ToList();
 
             foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
@@ -1257,10 +1340,10 @@ namespace Raccooninja.EditorTools
                 if (f == null) continue;
                 if (f.useTrunkZones)
                 {
-                    f.enemyPrefabs = L(termite, beetle, puff, ronin);
-                    f.outsideEnemyPrefabs = L(ronin, crow, crawler);
+                    f.enemyPrefabs = L(termite, beetle, puff, ronin, brute, spider, mantis, pillbug, nest);
+                    f.outsideEnemyPrefabs = L(ronin, crow, crawler, spider, mantis);
                 }
-                else f.enemyPrefabs = L(ronin, crawler, crow);
+                else f.enemyPrefabs = L(ronin, crawler, crow, spider, brute, mantis, pillbug, nest);
                 EditorUtility.SetDirty(f);
             }
         }
@@ -1398,9 +1481,14 @@ namespace Raccooninja.EditorTools
                     Transform artTf = root.transform.Find("Art");
                     if (artTf != null)
                     {
-                        // Wrong art (e.g. the Termite was copied from the Ronin Rat prefab): replace it.
-                        var source = PrefabUtility.GetCorrespondingObjectFromSource(artTf.gameObject);
-                        if (source != null && source != art)
+                        // Wrong art (e.g. the Termite was copied from the Ronin Rat prefab): replace it. The art is saved as
+                        // plain objects (not a linked prefab), so check which .aseprite its animation/sprite comes from.
+                        string artPath = AssetDatabase.GetAssetPath(art);
+                        var oldAnim = artTf.GetComponentInChildren<Animator>(true);
+                        var oldSr = artTf.GetComponentInChildren<SpriteRenderer>(true);
+                        string usedPath = oldAnim && oldAnim.runtimeAnimatorController ? AssetDatabase.GetAssetPath(oldAnim.runtimeAnimatorController)
+                                        : oldSr && oldSr.sprite ? AssetDatabase.GetAssetPath(oldSr.sprite) : null;
+                        if (usedPath != artPath)
                         {
                             Object.DestroyImmediate(artTf.gameObject);
                             artTf = null;
@@ -1550,22 +1638,6 @@ namespace Raccooninja.EditorTools
         }
 
         /// <summary>Rebuilds the four Canopy (Level 1) room templates with the Canopy pixel art. Same layouts and colliders.</summary>
-        [MenuItem("Raccooninja/Build Canopy Art")]
-        public static void BuildCanopyArt()
-        {
-            EnsureLayers();
-            EnsureFolders();
-            RoomSkin skin = LoadCanopySkin();
-            if (skin == null)
-            {
-                EditorUtility.DisplayDialog("Canopy Art", $"No Canopy art found in {CanopyArtDir}/Tiles.", "OK");
-                return;
-            }
-            CreateRoomTemplates(CreateSquareSprite(), skin);
-            AssetDatabase.SaveAssets();
-            Debug.Log("Canopy rooms rebuilt with pixel art (Room_Arena, Room_Tiers, Room_Spikes, Room_Pillars).");
-        }
-
         // ------------------------------------------------------------------ generation v2: varied rooms
 
         private const string RoomV2Dir = PrefabDir + "/RoomsV2";
@@ -2034,21 +2106,14 @@ namespace Raccooninja.EditorTools
             EnsureFolders();
             if (!AssetDatabase.IsValidFolder(RoomV2Dir)) AssetDatabase.CreateFolder(PrefabDir, "RoomsV2");
             Sprite sq = CreateSquareSprite();
-            RoomSkin canopy = LoadCanopySkin();
 
             var sizes = new[] { new Vector2Int(1, 1), new Vector2Int(2, 1), new Vector2Int(1, 2), new Vector2Int(2, 2), new Vector2Int(1, 3) };
-            var canopyRooms = new List<RoomTemplate2>();
             var trunkRooms = new List<RoomTemplate2>();
             var outcropRooms = new List<RoomTemplate2>();
             int seed = 1000;
             foreach (var size in sizes)
             {
-                for (int v = 0; v < 3; v++)
-                    canopyRooms.Add(BuildRoomV2(new V2Spec
-                    {
-                        Name = $"Canopy_{size.x}x{size.y}_{v}", Size = size, Seed = seed++, Skin = canopy,
-                        Background = new Color(0.14f, 0.24f, 0.17f), Wall = WallColor, Platform = PlatformColor,
-                    }, sq));
+                // (Canopy placeholders retired Nov 28: the Canopy uses the hand-made + mock-up rooms)
                 for (int v = 0; v < 2; v++)
                     trunkRooms.Add(BuildRoomV2(new V2Spec
                     {
@@ -2079,7 +2144,7 @@ namespace Raccooninja.EditorTools
                 else
                 {
                     f.v2GridSize = new Vector2Int(8, 6);
-                    f.v2Templates = new List<RoomTemplate2>(canopyRooms);
+                    f.v2Templates = new List<RoomTemplate2>(); // hand-made + mock-up rooms only (added below)
                     f.v2OutsideTemplates = new List<RoomTemplate2>();
                 }
                 RoomTools.AddHandRoomsTo(f); // keep your hand-made rooms in the mix
@@ -2087,8 +2152,8 @@ namespace Raccooninja.EditorTools
             }
             AssetDatabase.SaveAssets();
             RoomValidator.ValidateAll(); // check every room against the design guide
-            Debug.Log($"Generation V2: built {canopyRooms.Count} Canopy, {trunkRooms.Count} Trunk and {outcropRooms.Count} outcrop rooms; " +
-                      "all floors now use V2. Press Play in the Tower scene.");
+            Debug.Log($"Generation V2: built {trunkRooms.Count} Trunk and {outcropRooms.Count} outcrop rooms; the Canopy uses the " +
+                      "hand-made + mock-up rooms. Press Play in the Tower scene.");
         }
 
         /// <summary>
@@ -2133,20 +2198,6 @@ namespace Raccooninja.EditorTools
             Debug.Log("Floors use Generation V2 (rooms on a 24×16 grid).");
         }
 
-        [MenuItem("Raccooninja/Use Generation V1 (same-size rooms)")]
-        public static void UseGenerationV1()
-        {
-            foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
-            {
-                var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
-                if (f == null) continue;
-                f.generation = GenerationVersion.V1_SameSizeRooms;
-                EditorUtility.SetDirty(f);
-            }
-            AssetDatabase.SaveAssets();
-            Debug.Log("All floors switched back to Generation V1.");
-        }
-
         // ------------------------------------------------------------------ enemy AI profiles (AI v2)
 
         /// <summary>Movement abilities per enemy (see the AI v2 table in Docs/GameDesign.md §4).</summary>
@@ -2156,6 +2207,10 @@ namespace Raccooninja.EditorTools
             ["TermiteSoldier"] = new NavProfile { canDrop = true }, // drops, never jumps: a moving turret
             ["BarkBeetle"] = new NavProfile { canDrop = true },
             ["CaterpillarCrawler"] = new NavProfile(),
+            ["QuillBrute"] = new NavProfile { canDrop = true },                             // too heavy to jump
+            ["WeaverSpider"] = new NavProfile { canDrop = true, maxJumpUp = 5f, maxJumpGap = 7f }, // agile
+            ["LeafMantis"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 3.5f },
+            ["PillbugRoller"] = new NavProfile { canDrop = true },
         };
 
         [MenuItem("Raccooninja/Apply Enemy AI Profiles")]

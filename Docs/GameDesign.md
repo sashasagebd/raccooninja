@@ -227,6 +227,11 @@ The validator already extracts these surfaces, so that code becomes shared.
 | Bark Beetle | ✔ (optional: a charge can carry it off a ledge) | ✘ | Stays a lane/charge enemy |
 | Caterpillar Crawler | ✘ | ✘ | Simple patroller (pogo practice) |
 | Crow / Spore Puff | n/a | n/a | Flying / stationary, unchanged |
+| Quill Brute | ✔ | ✘ | Too heavy to jump: high ground is safe from its charge, not from its quills |
+| Weaver Spider | ✔ | ✔ ≈5 units, gaps 7 | The most agile walker: follows you anywhere |
+| Leaf Mantis | ✔ | ✔ 2.5 units, gaps 3.5 | Short hops after you |
+| Pillbug Roller | ✔ | ✘ | Rolls off ledges while rolling |
+| Wasp Nest / Wasp | n/a | n/a | The nest hangs still; wasps fly |
 
 **Chase logic:** same surface as the player → today's behavior. Different surface → A* over the graph, then follow it edge by edge.
 Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to land on the target) and a
@@ -276,6 +281,11 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
 | **Caterpillar Crawler** | Canopy; Trunk outcrops | Slow patrol (turns at ledges and walls), contact damage only. 20 HP, no knockback resist | Pogo | n/a | ✅ `Enemy_CaterpillarCrawler` |
 | **Crow Bomber** | Canopy; Trunk outcrops | Flies, hovers ~4.5 above you (under ceilings), red blink, then drops an acorn bomb every ~1.8 s. Bombs explode on ground/contact (radius 1.3). 20 HP, knocked back in any direction | Dash | Bomb ✘ | ✅ `Enemy_CrowBomber` |
 | **Bark Beetle** | Trunk (inside) | Sees you on its level → rears back (red blink) → straight charge at 13 speed that can't be knocked back. **Hitting a wall stuns it** (counts as staggered: ×2 damage, no contact damage). 50 HP, 70% knockback resist | Baiting into walls; jumping or pogoing over threats | Charge ✘ | ✅ `Enemy_BarkBeetle` |
+| **Quill Brute** (porcupine) | Canopy; Trunk (inside) | **Tank, twice the raccoon's height** (hitbox 2.6×2.4, art ≈3 tall). Plods after you (1.8 speed). When you're at its height 3–14 away: **paw-scrape tell (yellow, 0.75 s)**, then a **stampede**: 13 units at speed 11. It **skids past you** (0.45 s, dust), **turns and charges again** (shorter 0.35 s tell), up to **2 charges per rush**, then stands **panting for 1.4 s** (the punish window, slow grey pulse). **Parry** a charge: 2 s stun, ×2 damage. **Ramming a wall** (or a low ledge at head height): 1.6 s stun, ×2 damage. **Bristle (anti-hug):** spend 0.7 s within 2.6 units of it or on its back and it **bristles** (red, 0.5 s) and fires **7 quills** in a fan over its back (unparryable, slashable, short arcs); 3 s cooldown, never during a charge, and it waits until a stun/pant ends. **Super armor** during scrape, charge and bristle. 160 HP, 0.9 knockback resist, threat cost **5**, **max 1 per room**, spawns on the floor (lane ≥ 7) | Parrying a big attack; baiting into walls; not face-tanking | Charge ✔, Quills ✘ | ✅ `Enemy_QuillBrute` (`EnemyQuillBrute`) |
+| **Weaver Spider** | Canopy; Trunk (inside and outcrops) | **As tall as the raccoon, twice as long** (hitbox 2.6×1.3). Keeps 4–8 away and jumps between platforms freely. **Web shot** every 2.4 s (red tell, abdomen up, 0.4 s): an aimed glob that **doesn't hurt but webs you**: half run speed, 70% jump speed for 1.6 s. **Dash to tear free.** Webs can be slashed out of the air, and a miss that lands on a floor leaves a **web patch** (2.4 wide, 6 s, slows like sap, one slash clears it, max 4 at once). **Pounce:** when you're 2.5–7.5 away (and within 4 height): rising chance (+12% per 0.4 s roll, 2.5 s cooldown), **always when you're webbed** (web → pounce combo). Crouch tell (yellow, 0.4 s), then a leap on an arc to where you're heading; the bite is **parryable**: flips it onto its back (1.6 s stun, ×2 damage). A miss leaves it open for 0.55 s. Mid-air hits don't knock it out of a pounce. 45 HP, 0.25 knockback resist, threat cost 3, role Ranged | Dashing out of trouble; parrying a fast leap; slashing projectiles | Bite ✔, Web ✘ | ✅ `Enemy_WeaverSpider` (`EnemyWeaverSpider`) |
+| **Leaf Mantis** | Canopy; Trunk (inside and outcrops) | **Patient duelist**, raccoon height. Hides as a leaf until you're within 5. Alternates **guard** (green glow, 1.2 s: your slashes are blocked and it **counters** instantly, unparryable; a **pogo on its head shatters the guard**: 1.4 s stun; item effects still hurt it; waiting it out leaves it open 0.8 s) and a **double-slash lunge** (yellow tell 0.32 s, **parryable** → 1.2 s stagger). Guards 75% of the time when you've been swinging nearby. 50 HP, 0.2 knockback resist, threat cost 3 | Reading instead of mashing; parry timing; pogo | Lunge ✔, Counter ✘ | ✅ `Enemy_LeafMantis` (`EnemyMantis`) |
+| **Pillbug Roller** | Canopy; Trunk (inside) | **Armored front:** slashes from the side it faces clang off and push you back (down-slashes and item effects get through; it turns to keep the armor toward you). Sees you on its level → curls (red, 0.45 s) and **rolls** at 10, **bouncing off walls** (3 bounces) and off ledges, armored all round except to **pogos**. Then **dizzy** 1.4 s: no armor, ×2 damage. 45 HP, threat cost 2 | Getting behind; pogo; punish windows | Roll ✘ | ✅ `Enemy_PillbugRoller` (`EnemyPillbug`) |
+| **Wasp Nest** (+ Wasps) | Canopy; Trunk (inside) | **Swarm spawner.** Hangs from a ceiling; every 3 s buzzes (red) and releases a **wasp** (max 4). Wasps (8 HP, one slash) circle you, **freeze (red, 0.4 s) and dart** in a straight line (unparryable); the nest lets **one dart at a time**. Kill the nest to stop the swarm (survivors turn **frenzied**). Wasps join the room's fight but cost no budget and drop no shinies. Nest 40 HP, threat cost 3, max 1 per room | Priorities; area-damage builds | Darts ✘ | ✅ `Enemy_WaspNest`, `Enemy_Wasp` (`EnemyWaspNest`, `EnemyWasp`) |
 | **Spore Puff** | Trunk (inside) | Rooted (immovable). When it sees you: swells (red blink) and fires a fan of 3 slow, gently homing spores every 3 s. **Spores pop with one slash.** 30 HP | Area control and positioning | Spores ✘ | ✅ `Enemy_SporePuff` |
 
 **Bosses**
@@ -291,8 +301,18 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
 - Enemies pass through each other.
 - Player hits knock enemies back. Knockback briefly overrides AI movement, but attack timers
   keep running (poise): hits push an enemy but don't cancel its attack.
-- Heavier enemies use higher knockback resist (Crawler 0, Ronin Rat 0.15, Crow 0.2, Termite Soldier 0.6,
-  Beetle 0.7, Spore Puff 1 = immovable).
+- Heavier enemies use higher knockback resist (Crawler 0, Ronin Rat 0.15, Crow 0.2, Weaver Spider 0.25,
+  Termite Soldier 0.6, Beetle 0.7, Quill Brute 0.9, Spore Puff 1 = immovable).
+- **Big enemies (decided Nov 28):** sized against the raccoon (≈1.5 units tall). Ground spawns check **headroom** for
+  the enemy's whole body, so a tall enemy never starts wedged under a low platform. `EnemyBase.MaxPerRoom` caps how
+  many of one type a group can hold (Quill Brute: 1).
+- **Slash-only defenses (Nov 28):** `DamageInfo.IsSlash` marks the player's direct slashes, so guards and armor
+  (Leaf Mantis, Pillbug) can block slashes while **item effect damage always gets through** (a build interaction).
+  A down-slash (pogo) on them is checked separately.
+- **Spawned helpers (Nov 28):** enemies made mid-fight (a nest's wasps) join the room's fight through
+  `Room.AddToFight`, so the room clears only when they're dead too.
+- **Status effects (first one, Nov 28): Webbed.** Slows run and jump; dashing breaks it. Shown as a pale shimmer on
+  the raccoon.
 - **Projectiles (decided):** acorn bombs and spores are unparryable. **Acorn bombs:** you can pogo off them,
   which pops them harmlessly. **Spores:** one slash pops them. Explosions only hurt the player.
 - **Staggered = immobilized** for every enemy: parried Ronin Rat/Termite, wall-stunned Beetle, and
@@ -303,8 +323,8 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
 **Spawn pools (built)**
 | Floors | Inside / main | Outside (outcrops) |
 |---|---|---|
-| Canopy (1–3) | Ronin Rat, Caterpillar Crawler, Crow Bomber | — |
-| Trunk (4–6) | Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat | Ronin Rat, Crow Bomber, Caterpillar Crawler |
+| Canopy (1–3) | Ronin Rat, Caterpillar Crawler, Crow Bomber, Weaver Spider, Quill Brute, Leaf Mantis, Pillbug Roller, Wasp Nest | — |
+| Trunk (4–6) | Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis, Pillbug Roller, Wasp Nest | Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider, Leaf Mantis |
 
 
 ---
@@ -535,6 +555,71 @@ chambers. Outcrop halls are a long branch out into the open.
 - **Baking** merges tiles into rectangles (rows first), because the physics, enemy AI and validator all work on boxes.
 - Hand rooms get **weight 3** (the placeholders have 1), and **Build Generation V2 Content keeps them** in the floors.
 
+### Mock-up rooms (built Nov 28)
+Five rooms in the style of the user's hand rooms, as starting points to play, edit or copy. They live in
+`Prefabs/RoomsV2/Mockups` and are ordinary hand rooms (open, repaint, re-bake). Built by *Raccooninja ▸ Room Tools ▸ Build
+Mockup Rooms* from text layouts in `Editor/RoomMockups.cs`; it never overwrites an existing mock-up (delete one to rebuild
+it). Bake All, the floor lists and Play This Room treat the Mockups folder like the Hand folder.
+
+**Design philosophy (taken from Canopy_Hand_01–03):** thin walls and an open, readable middle; **one idea per room**;
+built around **specific enemies** (room enemy types + spawn markers); ropes, planks, wind and traps only where they link
+sections, help platforming, or change how you fight that enemy. Preset sizes only for now (custom sizes later).
+
+| Room | Size | Biome | Enemies (types; markers) | The idea |
+|---|---|---|---|---|
+| **Mock_StampedeLane** | 2×1 hall | Canopy | Quill Brute, Crow, Crawler; brute always, crow 50%, crawler 50% | A long lane for the Brute's charge with a **bark stump in the middle** to bait it into (wall stun; you hop the stump). **Ropes up to plank perches** at each end to dodge a charge (stay too long above it and it bristles). A high center platform for a crawler and room for a crow |
+| **Mock_WebShaft** | 1×2 shaft | Canopy | Weaver Spider, Crawler; spider always, 2nd spider 60%, crawler 50% | **Plank shelves strung on one central rope**, alternating sides, so the spiders leap between shelves while you climb. An **updraft** on the right lifts you through the first shelf. Webs push you to choose the rope or a dash |
+| **Mock_RatDojo** | 1×1 pocket | Canopy | Ronin Rat; one always, a 2nd 50% | You **drop in from high side doors** into a sunken ring between two raised wood ledges. **Spike traps** in the ring's center punish standing still; a center perch the rats leap to |
+| **Mock_ThornGarden** | 2×2 arena | Canopy | Crawler, Crow; crawlers 100/70/50%, crow always | A **thorn floor** crossed by three low platforms (crawlers patrol them: pogo targets). **Side ropes** lead to upper plank ledges (easy route); a **center rope** to a high plank, then **two pogo orbs** to the upper ledges (skill route). Crow bombs are pogoable too |
+| **Mock_TermiteDescent** | 1×3 deep shaft | Trunk inside | Termite, Spore Puff, Beetle; termites 100/70%, puff 50%, beetle 60% | **Zig-zag landings** you drop down; **bark cover** on each landing against the level bolts. Termites follow you down (they never climb). A **spike trap** at the last drop edge; **ropes lead back up**; a beetle lane on the bottom floor |
+
+**Needs:** run *Build Enemies* first (the markers point at the Quill Brute and Weaver Spider prefabs).
+
+**15 more Canopy rooms (built Nov 28, for the v1 Canopy prototype).** Same philosophy; together the 20 mock-ups use
+**every enemy about equally** (each type is featured in 4–5 rooms). Rooms list their own enemy types, so Trunk enemies
+(Termite, Beetle, Spore Puff) now appear in Canopy rooms too.
+
+| Room | Size | Enemies | The idea |
+|---|---|---|---|
+| **Mock_MantisGrove** | 1×1 | Mantis, Puff, Crawler | Leaf perches at three heights where mantises wait; drop onto their heads to break a guard |
+| **Mock_PillbugRamp** | 2×1 | Pillbug, Rat | Pinball steps: pillbugs roll down a stepped floor and bounce off the far wall; dodge up onto the planks |
+| **Mock_NestHollow** | 1×1 | Nest, Beetle | A nest under the central beam; jump-slash it from the side planks while a beetle patrols the floor |
+| **Mock_SporeGallery** | 2×1 | Puff, Rat, Mantis | Puffs on high perches rain spores; advance from bark cover to cover, hop up to pop them |
+| **Mock_BeetleBridge** | 2×1 | Beetle, Crow, Spider | A long plank bridge over thorns; beetles charge along it, so jump them or climb to the perches |
+| **Mock_TermiteTowers** | 2×2 | Termite, Mantis, Beetle | Termites hold two bark towers; climb the ropes and cross the plank bridge under fire, using the middle cover |
+| **Mock_RatRooftops** | 2×1 | Rat, Spider, Nest | Broken wood rooftops with **mushroom-bounce gaps**; rats leap gap to gap |
+| **Mock_SpiderLattice** | 2×2 | Spider, Nest, Crawler | A loose diamond of leaf branches up the middle; spiders leap across it, a nest hangs from the top, ropes on the walls |
+| **Mock_BrutePit** | 2×2 | Brute, Pillbug, Crow | A wide floor with two bark stumps to slam the brute into; ropes up to plank tiers when it stampedes |
+| **Mock_CrowCliffs** | 1×2 | Crow, Pillbug, Mantis | Drop down wide wood ledges under crow bombs; **log stubs** zig-zag back up |
+| **Mock_TermiteBunker** | 1×1 | Termite, Pillbug | Termites on ledges either side, a sunken middle with cover and an **escape hole** (floor door) |
+| **Mock_WaspChimney** | 1×3 | Nest, Spider, Puff | A tall climb: an **updraft carries you into a rope**, then a second updraft; a nest hangs under the middle ledge |
+| **Mock_MantisReeds** | 2×1 | Mantis, Brute, Termite | Bark stalks of different heights to weave over; mantises hide between them, and the brute rams the stalks |
+| **Mock_BruteGauntlet** | 2×1 | Brute, Termite, Rat | The brute owns the floor lane while a termite snipes from a high shelf; climb the rope to silence it |
+| **Mock_SporeSpring** | 1×2 | Puff, Pillbug, Nest | **Mushroom pads** bounce you up four tiers about 5 apart (redesigned Nov 28: a bounce only reaches ≈4.5 tiles); puffs guard the first shelves, a nest hangs under the top shelf |
+
+**Checked before building:** an offline reachability check (run, jump up to 4 onto solid / 3 onto planks, gaps up to
+6, drops, ropes, updrafts, mushrooms (a bounce reaches ≈4.5 tiles, 5 with a mantle), pogo orbs) confirms for all 20 rooms that every door is reachable from the spawn
+and back, drop-in doors land safely, and markers stand on surfaces. It caught and fixed: Rat Dojo's high doors (now a
+wood step under each), Thorn Garden's drop-in doors (moved over the upper ledges, not the thorns), and Wasp Chimney's
+first rope (now right above the updraft). The game's own validator still runs on bake.
+
+**The Canopy runs on these rooms (decided and built Nov 28).** Canopy floors (1–3) now use only the 3 hand-made rooms
+and the 19 Canopy mock-ups (V3). The 15 generated Canopy placeholders (`Canopy_1x1_0`…) and all 10 V1 rooms
+(`Prefabs/Rooms`) were deleted, and the builders no longer make them (*Build Canopy Art* and *Use Generation V1* are
+gone; *Build Canopy Content* and *Build Trunk Content* skip V1 rooms; *Build Generation V2 Content* only makes the
+Trunk and Outcrop placeholders). **The Trunk keeps its `Trunk_*`/`Outcrop_*` placeholders** until it has hand-made rooms.
+- **Floor exits:** 8 more mock-ups got a reachable floor hole (Mantis Grove, Spore Gallery, Termite Towers, Spider
+  Lattice, Crow Cliffs, Mantis Reeds, Wasp Chimney, Spore Spring), so **11 Canopy rooms can be a floor's exit**
+  (with Termite Bunker, Hand_02 and Hand_03). Each hole keeps 5 tiles clear above it.
+- **Tested** with the V3 harness on the real rooms (10,000 floors): 0 unsolvable, every floor has an exit, treasure
+  and shop; each of the 11 exit rooms ends about 9% of floors; small rooms appear most (they double as shop, bath and
+  treasure).
+- **Boss floors** would still fall back to V1, but none exist; Boss 1 gets its own arena (Phase 3).
+
+**Menus:** *Build Mockup Rooms* makes any that are missing; *Rebuild All Mockup Rooms (overwrites edits)* deletes and
+rebuilds all 20 (needed for the Rat Dojo and Thorn Garden fixes if they were already built). Enemy marker letters in
+the layouts: q Brute, w Spider, r Rat, c Crawler, k Crow, e Termite, p Puff, b Beetle, m Mantis, u Pillbug, n Nest.
+
 ### Hand-made rooms: the beginner approach (agreed Nov 28)
 1. **Order:** 4 pockets (1×1) → 3 halls (2×1) → 3 shafts (1×2, 1×3) → 2 arenas (2×2). That's about 12 Canopy rooms.
    Arenas are the hardest, so do them last.
@@ -574,6 +659,9 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
   - **Spore Puff:** platforms (overlooking the fight).
   - **Bark Beetle:** the floor, a lane ≥ 8.
   - **Crow Bomber:** in the air, 4 units above a surface.
+  - **Quill Brute:** the floor, a lane ≥ 7, with headroom for its body.
+  - **Weaver Spider:** anywhere, a surface ≥ 3.5. **Leaf Mantis:** anywhere. **Pillbug:** anywhere, ≥ 4.
+  - **Wasp Nest:** an air spot with a ceiling within 12 above; it snaps up to hang from it.
   - **Ronin Rat and Termite:** anywhere, leaning toward platforms.
 
   If no spot fits, the preference relaxes (any ground spot, then anything free). Walkers are never placed mid-air.
@@ -585,7 +673,8 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
 
 ### Encounters (decided and built, Nov 28)
 - **Threat budget** instead of a flat count. Costs (`EnemyBase.ThreatCost`): Caterpillar 1; Rat, Crow, Spore Puff 2;
-  Termite, Beetle 3. Budget = (the floor's enemies-per-room roll + 1 per extra cell) × 2 × the room's pacing scale.
+  Pillbug 2; Termite, Beetle, Weaver Spider, Leaf Mantis, Wasp Nest 3 (nest max 1 per room); Quill Brute 5 (max 1 per
+  room). Wasps cost nothing (only nests make them). Budget = (the floor's enemies-per-room roll + 1 per extra cell) × 2 × the room's pacing scale.
 - **Mixed groups:** picks favor roles the group lacks (`EnemyRole`: Melee = Rat, Beetle; Ranged = Termite, Crow, Puff;
   Filler = Caterpillar) and repeats get rarer.
 - **Waves:** rooms of 2×2 or more with 4+ enemies hold back ~40% as a second wave. It arrives (with a horn) when 1 or
@@ -607,8 +696,9 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
     budget is filled as usual, with the planner keeping clear of the markers.
 
 ### Floor pacing and room roles (decided and built, Nov 28)
-- **Main-path curve:** fight budgets ramp from **0.75×** after the start to **1.25×** at the exit, and every 3rd path
-  fight is a **0.5× breather**. Branch fights stay 1×.
+- **Main-path curve:** fight budgets ramp from **0.75×** after the start to **1.25×** at the exit. Branch fights stay 1×.
+  - *Idea, removed Nov 28 (keep for later):* every 3rd path fight as a **0.5× breather**, so big fights aren't back to
+    back for long. Taken out for now at the user's request; it was one line in `FloorGenerator` (`k % 3 == 2`).
 - **Traversal room** (~50% of floors): one middle main-path room with no enemies. Shinies sit on the highest
   platforms (2 each, 4 for the top one). Uses combat templates.
 - **Challenge room** (~50%): its own side branch (bigger rooms preferred). 1.6× budget plus a guaranteed elite; clearing
@@ -1258,7 +1348,7 @@ straight into Assets), a palette from Lospec (~16 colors), and **Tilemap + Rule 
   platforms (0.5-tall platforms), bark pillar (taller blocks), bramble-and-berry doors (blockers, deliberately distinct),
   thorn strips (hazards), dark-green foliage background. `Art/Canopy/Decor/`: hanging vines, sunbeams (drawn in front),
   and a bird's nest with two eggs (a nod to the opening). Palette: leaf greens, bark browns, gold light flecks.
-  Apply with *Raccooninja ▸ Build Canopy Art* (Build Greybox Content also uses the skin when the art exists).
+  (*Build Canopy Art*, which applied it to the V1 rooms, was removed with those rooms on Nov 28.)
   The Trunk keeps flat placeholder colors until it gets its own skin.
 - **Future goal: layered, overlapping backgrounds (Terraria / Silksong style).** Several parallax layers at different
   depths, overlapping each other, plus occasional foreground layers in front of gameplay, so the tree feels deep and alive
@@ -1385,7 +1475,7 @@ from source at `~/src/aseprite/build/bin/aseprite` (personal use).
 **Menu items (Raccooninja ▸ …) and what they touch:**
 | Menu | Does | Overwrites |
 |---|---|---|
-| Build Greybox Content | Everything from scratch: layers, Player, enemies, Canopy rooms (v1), items, floors, Tower scene, then re-applies art/AI | **Player + enemy prefabs and the Tower scene** (Inspector tweaks are lost). Rarely needed now |
+| Build Canopy Content (was Build Greybox Content) | Everything from scratch: layers, Player, enemies, items, Canopy floors (V3, using the hand-made + mock-up rooms), Tower scene, then re-applies art/AI | **Player + enemy prefabs and the Tower scene** (Inspector tweaks are lost). Rarely needed now |
 | Build Trunk (Level 2) Content | Trunk rooms (v1), Termite, Floors 4–6, adds them to the run | Those assets |
 | Build Enemies | Crawler, Crow, Beetle, Spore Puff prefabs and floor spawn pools | Those prefabs |
 | Build Upgrade Items | All item assets + Tower upgrade pool | Item assets |
@@ -1458,20 +1548,66 @@ straight into the project. Hand-made files with the same names replace them.
   Down to grab), per-room enemy types and spawn markers, door checkboxes and a Show guides toggle in the room
   inspector, and Bake All Hand Rooms.
 - **User's rooms:** Canopy_Hand_01–03 (hand-made, V3 floors).
-- **Uncommitted** at this point: everything since commit 93a897a (ask before committing).
+- **Uncommitted** at this point: everything since commit baba558 (ask before committing).
 - **Known Unity issue:** two editor freezes while using Tile Palette dropdowns (Linux/Wayland). Switch layers by
   clicking Grid ▸ <layer> in the Hierarchy instead. If Unity freezes, press Esc, or the process can be stopped (rooms
   auto-save in prefab mode).
-- **Next request (after compaction):** design two new enemies: (1) a **large, tanky charger**, (2) a **spider that
-  shoots webs and jumps at you**.
+- **New enemies (built Nov 28, after compaction):** the **Quill Brute** (porcupine tank, 2× raccoon height: double-charge
+  stampede, parryable, quill bristle against hugging) and the **Weaver Spider** (raccoon height, 2× long: web shot that
+  slows you, dash breaks it, web patches; parryable pounce, guaranteed on a webbed player). See the Enemy catalog (§4).
+  **To try them in Unity:** run *Raccooninja ▸ Build Enemies* (makes both prefabs, applies their art and AI profiles,
+  and adds them to the floor spawn lists), then rebuild the Dev Sandbox for a pen each. Tuning is not playtested yet.
+- **Mock-up rooms (Nov 28):** five rooms in `Prefabs/RoomsV2/Mockups` (see §5, Mock-up rooms). Pacing: the
+  every-3rd-fight breather was removed (kept as an idea).
+- **Canopy wired to hand-made + mock-up rooms only (Nov 28):** V1 rooms and Canopy placeholders deleted; 11 Canopy
+  rooms can be the exit. **To apply in Unity:** *Room Tools ▸ Rebuild All Mockup Rooms* (adds the new floor exits).
+- **20 mock-up rooms (Nov 28):** 15 more Canopy rooms for the v1 Canopy prototype, every enemy featured about
+  equally (see Mock-up rooms in §5).
+- **More enemies (Nov 28):** Leaf Mantis, Pillbug Roller, Wasp Nest + Wasp (see the Enemy catalog). Run *Build Enemies*
+  to make them.
+- **Balance lists (Nov 28):** `Docs/Items.md` and `Docs/Enemies.md` hold every item's and enemy's current numbers,
+  hits-to-kill tables, testing notes and a change log. Keep them updated whenever values change.
 - **Offered, not decided:** a bake note for solid-looking blocks painted on Decor; 5-wide centered doors for
   odd-width rooms (on hold).
 
-**Open decisions:** rework or remove Lucky Bottle Cap and Ringtail Talisman (flagged)? Boss 1 choice? Run length (currently 2 levels × 3 floors)?
+**Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**
+Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cleared" end screen, good enough for the
+~5-person playtest. Trunk work waits (pillar 5).
 
-**Next / queued (older list, now ordered by the roadmap above):**
-- **Generation v2 step 4:** hand-painted Tilemap rooms ("New V2 Room" menu, door markers, validator) using the Canopy tiles.
-- *(done Nov 28: the next 10 items, the loot table, cards and totems)*
+1. **Commit + playtest pass on the new content (first).** Commit the big uncommitted batch. Then play several runs
+   and fill the Testing notes in `Docs/Enemies.md`: new enemies (Brute, Spider, Mantis, Pillbug, Nest), all 20
+   rooms (Play This Room for each), floor exits. Fix what breaks before adding anything.
+2. **Enemy progression across the Canopy (decide, then build).** Today every Canopy floor can roll every enemy,
+   and room enemy types can pull in Trunk enemies. Proposal: introduce enemies over the 3 floors, and rooms only
+   use the types the current floor allows (a room whose types are all locked falls back to the floor's pool):
+   - **Floor 1:** Ronin Rat, Caterpillar, Crow, Pillbug (learn melee, pogo, dodging).
+   - **Floor 2:** + Weaver Spider, Leaf Mantis, Spore Puff.
+   - **Floor 3:** + Quill Brute, Wasp Nest, Termite, Beetle; elites more likely.
+3. **Balance pass (Phase 2, item 3, waiting until now).** Hits-to-kill breakpoints for every enemy (e.g. Ronin Rat
+   40 → 36), damage per floor, item rates over a 3-floor run (about how many items by the boss?), and a decision on
+   Lucky Bottle Cap and Ringtail Talisman.
+4. **Boss 1 (Phase 3).** Pick the boss (Great Horned Owl or the egg-thief bird). Build a **boss floor on V3**
+   (a short path into a hand-made arena; boss floors still fall back to V1 today), the boss (3–4 attacks, telegraphs,
+   a parryable combo + an unparryable move, 2 phases), a health bar and a **Legendary reward**, then the run end
+   screen ("Canopy cleared": time, items, kills, seed).
+5. **Readability and onboarding.** Floor 1's first rooms teach the basics (jump, pogo, parry) instead of the
+   on-screen control text; exit cues (the floor hole clearly marked); enemy-specific sounds for the new enemies
+   (web, quills, wasp buzz, mantis guard clang; they reuse old sounds now).
+6. **Canopy polish (Phase 4).** Parallax background layers, decor variety in rooms, replacing the most-seen
+   placeholder art (raccoon is done; the new enemies are rough), lit sprites if time allows.
+7. **Playtest with ~5 people.** A short feedback form (fun moments, confusing moments, deaths, items picked, run
+   time); fix the top issues.
+8. **Cleanup (any time, small):** remove the dead V1 room code in `GreyboxSetup`, maybe rename it, keep the room
+   checker in `Tools/` so new layouts are checked before building.
+
+**Decisions needed before steps 2–4:** (a) the enemy progression above, or keep "everything everywhere"? (b) Boss 1:
+Owl or egg-thief bird? (c) Is the prototype run **Canopy only** (3 floors + boss), with the Trunk hidden until later?
+(d) Lucky Bottle Cap and Ringtail Talisman: rework or cut?
+
+**Open decisions (older):** run length beyond the prototype (currently 2 levels × 3 floors).
+
+**Next / queued:** see the prototype plan above. *(Done Nov 28: hand-made room tools, Generation v3, 20 mock-up rooms,
+the next 10 items, the loot table, cards and totems.)*
 
 **On hold (wait for the user's go-ahead):**
 - Hits-to-kill balance pass (Phase 2, item 3).

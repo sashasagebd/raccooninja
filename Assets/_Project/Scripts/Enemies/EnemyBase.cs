@@ -99,7 +99,7 @@ namespace Raccooninja
         // ---- AI v2 state
         protected Room room;
         protected NavArea navArea;
-        private Collider2D bodyCollider;
+        protected Collider2D bodyCollider;
         protected Vector3 bodyBaseScale = Vector3.one;
         public bool IsGrounded { get; private set; }
         /// <summary>The player is within detection range and in line of sight this step.</summary>
@@ -168,6 +168,10 @@ namespace Raccooninja
         public virtual int ThreatCost => 2;
         /// <summary>Its job in a group, so encounters mix roles instead of stacking one kind.</summary>
         public virtual EnemyRole Role => EnemyRole.Melee;
+        /// <summary>Most of this type in one room's group (big enemies like the Quill Brute: 1).</summary>
+        public virtual int MaxPerRoom => 99;
+        /// <summary>Hangs from a ceiling (Wasp Nest): spawns only where there's a ceiling above, and snaps up to it.</summary>
+        public virtual bool HangsFromCeiling => false;
 
         // ---------------------------------------------------------------- elites
 

@@ -23,6 +23,12 @@ The game plays them by file name (`Sfx.Play("slash")`), so a better `slash.wav` 
 - `enemies.py`: the idle sprites for all six enemies (`python3 enemies.py`).
 - `enemy_anims.py`: extra poses (Ronin Rat windup/attack, Bark Beetle windup/charge, Crow Bomber drop) plus
   `anim_meta.json` for building them. `termite_charge.py` makes the Termite's charge.
+- `big_enemies.py`: the Quill Brute (48×48) and Weaver Spider (48×32), drawn with shapes, with all their tags
+  (brute: idle, windup, charge, bristle; spider: idle, windup, leap, shoot, stunned). It writes `big_meta.json`
+  (w, h, frames, dur, tags, pal per enemy) and `big_preview.png`, then build each one with `make_enemy_tags.lua`.
+- `duel_swarm_enemies.py`: the Leaf Mantis (idle, guard, windup, slash, stunned), Pillbug Roller (idle, curl, roll,
+  dizzy), Wasp Nest (idle, buzz) and Wasp (idle, dart), all 32×32. Same flow: `ds_meta.json`, `ds_preview.png`.
+  `make_enemy_tags.lua` plays every tag once except idle, charge and roll, which loop.
 - `make_enemy_tags.lua` builds one enemy file from its PNGs. Parameters are dir, name, out, w, h, frames, dur (comma
   list), pal (comma list of hex colors) and tags (`idle:1-2,windup:3-3`).
 
@@ -37,3 +43,19 @@ Stress test for the V3 (corridor) generator, run outside Unity:
 `cd Tools/Tests/LayoutV3 && DOTNET_ROLL_FORWARD=Major dotnet run -c Release`. It builds 10,000 floors per profile and checks
 for overlaps, corridors meeting their exits, a main path that never goes up, two-way branches and required rooms.
 It also writes `map0-2.txt`; `python3 draw.py` turns them into PNG pictures of example floors.
+
+**Real-room mode:** `ROOMS=<file> DOTNET_ROLL_FORWARD=Major dotnet run -c Release` runs 10,000 Canopy floors with the
+project's own rooms instead of synthetic ones, and reports unsolvable floors, how often each room appears and which
+rooms end floors. The file lists each room as `T <name> <width> <height>` followed by one `E <side> <start> <length>
+<reachable>` line per door (side: 1 up, 2 down, 4 left, 8 right; start = the door's lowest tile for side doors, its
+leftmost tile for top/bottom doors).
+
+## Mock-up rooms: `Rooms/`
+The 20 mock-up room layouts (`rooms.py` = the first 5, `rooms2.py` = the other 15) and an approximate reachability
+checker (`reach.py`: run, jump 4 onto solid / 3 onto planks, gaps up to 6, drops, ropes, updrafts, mushrooms ≈4.5,
+pogo orbs). Run from a scratch folder:
+- `python3 <project>/Tools/Rooms/rooms.py` writes `rooms.json` (+ preview PNGs of the first 5);
+- `python3 <project>/Tools/Rooms/rooms2.py` checks all 20 (doors reachable from the spawn and back, safe drop-ins,
+  floor exits, markers on surfaces), prints enemy coverage and writes `rooms2.json`;
+- `python3 <project>/Tools/Rooms/gen_cs.py` writes the layouts into `Assets/_Project/Scripts/Editor/RoomMockups.cs`.
+Then in Unity: *Room Tools ▸ Build Mockup Rooms* (missing ones) or *Rebuild All Mockup Rooms*.

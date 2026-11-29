@@ -22,6 +22,11 @@ namespace Raccooninja.EditorTools
     public static class RoomTools
     {
         public const string HandDir = "Assets/_Project/Prefabs/RoomsV2/Hand";
+        /// <summary>Mock-up rooms made by Build Mockup Rooms (hand-room style, edit them like your own).</summary>
+        public const string MockupDir = "Assets/_Project/Prefabs/RoomsV2/Mockups";
+        /// <summary>Every folder holding hand-made-style rooms (baked, registered and tested the same way).</summary>
+        public static readonly string[] HandDirs = { HandDir, MockupDir };
+        internal static string[] ExistingHandDirs => HandDirs.Where(AssetDatabase.IsValidFolder).ToArray();
         private const string TileDir = "Assets/_Project/Art/Canopy/RoomTiles";
         private const string ArtTiles = "Assets/_Project/Art/Canopy/Tiles";
         private const string PaletteName = "Raccooninja Rooms";
@@ -117,13 +122,16 @@ namespace Raccooninja.EditorTools
 
         /// <param name="size">Size in 24×16 cells (grid rooms).</param>
         /// <param name="customTiles">Non-zero: any size in tiles (e.g. 16×24), V3 only; doors are free openings.</param>
-        public static string CreateRoom(string name, Vector2Int size, RoomBiome biome, string idea, Vector2Int customTiles = default)
+        /// <param name="dir">Folder for the prefab (default: the Hand folder).</param>
+        /// <param name="open">Open it in prefab mode with the Tile Palette (off for batch builders).</param>
+        public static string CreateRoom(string name, Vector2Int size, RoomBiome biome, string idea, Vector2Int customTiles = default,
+                                        string dir = HandDir, bool open = true)
         {
             bool custom = customTiles != Vector2Int.zero;
             if (custom) size = new Vector2Int(Mathf.Max(1, Mathf.RoundToInt(customTiles.x / 24f)), Mathf.Max(1, Mathf.RoundToInt(customTiles.y / 16f)));
             var tiles = EnsureTiles();
-            EnsureFolder(HandDir);
-            string path = $"{HandDir}/{name}.prefab";
+            EnsureFolder(dir);
+            string path = $"{dir}/{name}.prefab";
             if (File.Exists(path)) { Debug.LogWarning($"{path} already exists. Pick another name."); return null; }
 
             float W = custom ? customTiles.x : size.x * DoorGeometry.CellSize.x, H = custom ? customTiles.y : size.y * DoorGeometry.CellSize.y;
@@ -217,6 +225,7 @@ namespace Raccooninja.EditorTools
 
             PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
+            if (!open) return path;
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             AssetDatabase.OpenAsset(prefab);
             var stage = PrefabStageUtility.GetCurrentPrefabStage();
@@ -342,7 +351,7 @@ namespace Raccooninja.EditorTools
             var stage = PrefabStageUtility.GetCurrentPrefabStage();
             if (stage != null) StageUtility.GoToMainStage(); // close an open room first (it's auto-saved)
             int rooms = 0, notes = 0;
-            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { HandDir }))
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", ExistingHandDirs))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
@@ -664,6 +673,8 @@ namespace Raccooninja.EditorTools
                 if (f == null) continue;
                 f.v2Templates.Remove(room);
                 f.v2OutsideTemplates.Remove(room);
+                f.v2Templates.RemoveAll(t => t == null);        // rooms deleted or rebuilt since
+                f.v2OutsideTemplates.RemoveAll(t => t == null);
                 bool wants = biome == RoomBiome.Canopy ? !f.useTrunkZones : f.useTrunkZones;
                 if (wants)
                 {
@@ -678,8 +689,8 @@ namespace Raccooninja.EditorTools
         /// <summary>Used by Build Generation V2 Content, so rebuilding the placeholders keeps your rooms.</summary>
         public static void AddHandRoomsTo(FloorConfig f)
         {
-            if (!AssetDatabase.IsValidFolder(HandDir)) return;
-            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { HandDir }))
+            if (ExistingHandDirs.Length == 0) return;
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", ExistingHandDirs))
             {
                 var go = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
                 var hand = go ? go.GetComponent<HandRoom>() : null;

@@ -24,6 +24,10 @@ namespace Raccooninja
         public int health;
         [Tooltip("The player can pogo off it with a down-slash, which pops it harmlessly.")]
         public bool pogoable;
+        [Tooltip("> 0: sticks to the player, slowing them for this many seconds (Weaver Spider web). Dashing breaks free.")]
+        public float webSeconds;
+        [Tooltip("Landing on a floor leaves a sticky web patch (slashable).")]
+        public bool webPatch;
         public Color color;
 
         public static ProjectileSettings AcornBomb => new()
@@ -43,6 +47,20 @@ namespace Raccooninja
         {
             damage = 1, knockback = 6f, speed = 1.4f, gravity = 0f, lifetime = 4.5f, radius = 0.35f,
             homing = 35f, health = 1, color = new Color(0.75f, 0.45f, 0.85f, 0.85f),
+        };
+
+        /// <summary>Quill Brute quills: short, fast arcs. Unparryable, can be slashed apart.</summary>
+        public static ProjectileSettings Quill => new()
+        {
+            damage = 1, knockback = 8f, speed = 10f, gravity = 16f, lifetime = 0.9f, radius = 0.18f,
+            health = 1, color = new Color(0.9f, 0.85f, 0.7f),
+        };
+
+        /// <summary>Weaver Spider web: no damage, slows you (dash to break free). Misses leave a web patch on the floor.</summary>
+        public static ProjectileSettings Web => new()
+        {
+            damage = 0, knockback = 0f, speed = 8.5f, gravity = 3f, lifetime = 2.2f, radius = 0.35f,
+            health = 1, webSeconds = 1.6f, webPatch = true, color = new Color(0.92f, 0.92f, 1f, 0.9f),
         };
     }
 
@@ -124,7 +142,12 @@ namespace Raccooninja
             velocity.y -= s.gravity * dt;
 
             Vector2 next = rb.position + velocity * dt;
-            if (Physics2D.OverlapCircle(next, s.radius * 0.8f, groundMask)) { Expire(); return; }
+            if (Physics2D.OverlapCircle(next, s.radius * 0.8f, groundMask))
+            {
+                if (s.webPatch) WebPatch.TrySpawn(rb.position, velocity);
+                Expire();
+                return;
+            }
             rb.MovePosition(next);
         }
 
@@ -139,7 +162,8 @@ namespace Raccooninja
             var h = other.GetComponentInParent<Health>();
             if (h == null || !h.CanBeHurtBy(Team.Enemy)) return; // only the player
             if (s.explodeRadius > 0f) { Explode(); return; }
-            Hurt(h);
+            if (s.webSeconds > 0f && !h.IsInvulnerable) PlayerWebbed.Apply(h.gameObject, s.webSeconds);
+            if (s.damage > 0) Hurt(h);
             Finish(new Color(s.color.r, s.color.g, s.color.b, 0.8f), 0.6f);
         }
 

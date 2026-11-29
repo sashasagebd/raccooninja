@@ -18,6 +18,16 @@ class P {
       t.Exits.Add(new ExitV3{Side=Side.Up,A=6,Len=4,Reachable=false,Door=d++}); t.Exits.Add(new ExitV3{Side=Side.Down,A=6,Len=4,Door=d++}); list.Add(t); }
     return list;
   }
+  /// <summary>Real rooms exported from the project ("T name W H" then "E side A len reachable" lines; side 1 up 2 down 4 left 8 right).</summary>
+  static List<TemplateV3> FromFile(string path) {
+    var list = new List<TemplateV3>(); TemplateV3 t = null; int d = 0;
+    foreach (var line in System.IO.File.ReadAllLines(path)) {
+      var p = line.Split(' ');
+      if (p[0]=="T") { t = new TemplateV3{ W=int.Parse(p[2]), H=int.Parse(p[3]), Idea=p[1], Weight=3f }; list.Add(t); d=0; }
+      else if (p[0]=="E") t.Exits.Add(new ExitV3{ Side=(Side)int.Parse(p[1]), A=int.Parse(p[2]), Len=int.Parse(p[3]), Reachable=p[4]=="1", Door=d++ });
+    }
+    return list;
+  }
   static void Dump(LayoutV3 L, string path) {
     var sb=new System.Text.StringBuilder();
     foreach (var r in L.Rooms) sb.AppendLine($"R {r.X} {r.Y} {r.T.W} {r.T.H} {r.Type} {(r.OnPath?1:0)}");
@@ -32,6 +42,24 @@ class P {
   static void Main() {
     for (int k=0;k<3;k++){ var s0=LayoutSettingsV3.Default(10); s0.IncludeShop=true; s0.IncludeBath=k==1; var L0=FloorLayoutGeneratorV3.Generate(s0, Templates(k), Templates(k), new Random(100+k)); Dump(L0, $"map{k}.txt"); }
     if (Environment.GetEnvironmentVariable("DUMP_ONLY")=="1") return;
+    string roomsFile = Environment.GetEnvironmentVariable("ROOMS");
+    if (roomsFile != null) {
+      // Real-room mode: 10,000 Canopy floors from the project's own rooms (see the README for exporting them).
+      var real = FromFile(roomsFile); int N=10000, nulls=0, bad=0; var use=new Dictionary<string,int>(); var exitUse=new Dictionary<string,int>();
+      var sw=System.Diagnostics.Stopwatch.StartNew();
+      for (int seed=0; seed<N; seed++) {
+        var s = LayoutSettingsV3.Default(9); s.IncludeShop=true; s.IncludeBath=seed%3==0;
+        var L = FloorLayoutGeneratorV3.Generate(s, real, real, new Random(seed));
+        if (L==null) { nulls++; continue; }
+        if (L.Exit.FloorExit==null || !L.Rooms.Any(r=>r.Type==RoomType.Treasure) || !L.Rooms.Any(r=>r.Type==RoomType.Shop)) bad++;
+        foreach (var r in L.Rooms) { use.TryGetValue(r.T.Idea, out int n); use[r.T.Idea]=n+1; }
+        exitUse.TryGetValue(L.Exit.T.Idea, out int e); exitUse[L.Exit.T.Idea]=e+1;
+      }
+      Console.WriteLine($"Real rooms ({real.Count}): unsolvable {nulls}/{N}, missing exit/treasure/shop {bad}, {sw.ElapsedMilliseconds/(double)N:F2} ms/floor");
+      Console.WriteLine("  room use per floor: "+string.Join(", ", use.OrderByDescending(k=>k.Value).Select(k=>$"{k.Key} {k.Value/(double)(N-nulls):F2}")));
+      Console.WriteLine("  exit room: "+string.Join(", ", exitUse.OrderByDescending(k=>k.Value).Select(k=>$"{k.Key} {100.0*k.Value/(N-nulls):F0}%")));
+      return;
+    }
     foreach (var (name, rooms, zones) in new[]{("Canopy",9,false),("Trunk",11,true)}) {
       int N=10000, fails=0, nulls=0; double totalRooms=0, area=0; var kinds=new Dictionary<CorridorKind,int>(); int shinies=0, enemies=0, ropes=0;
       var roleCount=new Dictionary<RoomType,int>(); var sw=System.Diagnostics.Stopwatch.StartNew();

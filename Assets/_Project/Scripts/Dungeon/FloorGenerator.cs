@@ -300,8 +300,8 @@ namespace Raccooninja
         }
 
         /// <summary>
-        /// Shape the fights along the main path: budgets ramp from 0.75× near the start to 1.25× by the exit, with a
-        /// lighter "breather" fight every third room (never two big fights back to back for long). Branch fights stay 1×.
+        /// Shape the fights along the main path: budgets ramp from 0.75× near the start to 1.25× by the exit.
+        /// Branch fights stay 1×.
         /// </summary>
         private void ApplyPacing()
         {
@@ -314,7 +314,7 @@ namespace Raccooninja
             for (int k = 0; k < path.Count; k++)
             {
                 float t = path.Count > 1 ? k / (float)(path.Count - 1) : 0f;
-                path[k].BudgetScale = (k % 3 == 2 && k < path.Count - 1) ? 0.5f : Mathf.Lerp(0.75f, 1.25f, t);
+                path[k].BudgetScale = Mathf.Lerp(0.75f, 1.25f, t); // (breather every 3rd fight removed Nov 28; idea kept in the design doc)
             }
         }
 
@@ -425,7 +425,7 @@ namespace Raccooninja
             for (int k = 0; k < path.Count; k++)
             {
                 float t = path.Count > 1 ? k / (float)(path.Count - 1) : 0f;
-                path[k].BudgetScale = (k % 3 == 2 && k < path.Count - 1) ? 0.5f : Mathf.Lerp(0.75f, 1.25f, t);
+                path[k].BudgetScale = Mathf.Lerp(0.75f, 1.25f, t); // (breather every 3rd fight removed Nov 28; idea kept in the design doc)
             }
             return start;
         }

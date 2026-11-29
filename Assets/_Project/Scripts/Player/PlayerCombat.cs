@@ -248,6 +248,7 @@ namespace Raccooninja
                     Parryable = false,
                     SourceTeam = Team.Player,
                     Source = gameObject,
+                    IsSlash = true,
                 });
                 if (!applied) continue;
 

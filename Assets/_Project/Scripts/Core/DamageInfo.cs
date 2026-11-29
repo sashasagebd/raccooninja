@@ -27,6 +27,8 @@ namespace Raccooninja
         public GameObject Source;
         /// <summary>Who gets staggered if this hit is parried. May be null.</summary>
         public IParryable ParryTarget;
+        /// <summary>A direct slash from the player (not item effect damage). Guards and armor check this.</summary>
+        public bool IsSlash;
 
         public Vector2 DirectionTo(Vector2 targetPosition)
         {
