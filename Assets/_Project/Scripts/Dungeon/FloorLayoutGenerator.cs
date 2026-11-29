@@ -7,7 +7,7 @@ using Random = System.Random;
 namespace Raccooninja
 {
     /// <summary>(Append new types at the end: templates store their allowed types as bits.)</summary>
-    public enum RoomType { Start, Combat, Treasure, Shop, Exit, Boss, Shaft, Bath, Traversal, Challenge, Secret }
+    public enum RoomType { Start, Combat, Treasure, Shop, Exit, Boss, Shaft, Bath, Traversal, Challenge, Secret, Corridor }
 
     public static class RoomTypes
     {

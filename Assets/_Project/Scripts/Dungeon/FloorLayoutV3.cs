@@ -1,0 +1,488 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Random = System.Random;
+
+namespace Raccooninja
+{
+    // Generation v3: rooms of any size placed freely and joined by corridors (Gungeon-style). Pure logic on a 1-unit
+    // tile grid, y UP, so it can be tested outside Unity. See Docs/GameDesign.md §5 "Generation v3".
+
+    /// <summary>Integer rectangle in tiles (x, y = bottom-left; half-open: [x, x+w) × [y, y+h)).</summary>
+    public struct IRect
+    {
+        public int x, y, w, h;
+        public IRect(int x, int y, int w, int h) { this.x = x; this.y = y; this.w = w; this.h = h; }
+        public int xMax => x + w;
+        public int yMax => y + h;
+        public IRect Grow(int m) => new(x - m, y - m, w + 2 * m, h + 2 * m);
+        public bool Overlaps(IRect o) => x < o.xMax && o.x < xMax && y < o.yMax && o.y < yMax;
+        public bool Contains(int px, int py) => px >= x && px < xMax && py >= y && py < yMax;
+        public static IRect Union(IRect a, IRect b)
+        {
+            int x0 = Math.Min(a.x, b.x), y0 = Math.Min(a.y, b.y);
+            return new IRect(x0, y0, Math.Max(a.xMax, b.xMax) - x0, Math.Max(a.yMax, b.yMax) - y0);
+        }
+        public override string ToString() => $"[{x},{y} {w}x{h}]";
+    }
+
+    /// <summary>
+    /// A doorway on a room's edge, in room-local tiles. Side exits: A = bottom y, Len = height.
+    /// Top/bottom exits: A = left x, Len = width.
+    /// </summary>
+    public class ExitV3
+    {
+        public Side Side;
+        public int A, Len;
+        public bool Reachable = true;
+        /// <summary>Index into the room template's door list.</summary>
+        public int Door;
+    }
+
+    public class TemplateV3
+    {
+        public int W, H;
+        public RoomTypeMask Allowed = RoomTypeMask.All;
+        public float Weight = 1f;
+        public string Idea = "";
+        public List<ExitV3> Exits = new();
+        public object Source;
+
+        public bool Allows(RoomType t) => (Allowed & (RoomTypeMask)(1 << (int)RoomTypes.TemplateType(t))) != 0;
+        /// <summary>Shop/bath-sized (a 1×1 nook or a tall 16×24 one).</summary>
+        public bool IsSmall => W * H <= 24 * 24;
+    }
+
+    public enum CorridorKind { Tunnel, Shaft, Drop, Hazard }
+
+    public class CorridorV3
+    {
+        public CorridorKind Kind;
+        public RoomV3 A, B;           // A = the room it leaves from (parent), B = the new room
+        public ExitV3 ExitA, ExitB;
+        /// <summary>Walkable space (world tiles).</summary>
+        public List<IRect> Interior = new();
+        /// <summary>Walls/floors/ceilings to build (world tiles), plus stepping stones inside hazard corridors.</summary>
+        public List<IRect> Solids = new();
+        public List<IRect> Ropes = new();
+        public List<IRect> Thorns = new();
+        public List<IRect> PogoOrbs = new();
+        /// <summary>Floor tiles you can stand on (for shinies / a lone enemy).</summary>
+        public List<(int x, int y)> FloorSpots = new();
+        public IRect Bounds;          // interior + walls
+        public bool TwoWay;           // can be walked both ways (branches)
+        public int Length;
+        public bool HasShinies, HasEnemy;
+    }
+
+    public class RoomV3
+    {
+        public int Id;
+        public TemplateV3 T;
+        public int X, Y;
+        public RoomType Type = RoomType.Combat;
+        public RoomZone Zone = RoomZone.Inside;
+        public bool OnPath;
+        public int Depth;
+        public RoomV3 Parent;
+        public RoomV3 NextOnPath;
+        public CorridorV3 Incoming;
+        public readonly HashSet<ExitV3> Used = new();
+        public ExitV3 FloorExit;      // exit room: the hole to the next floor
+        public IRect Rect => new(X, Y, T.W, T.H);
+    }
+
+    public class LayoutV3
+    {
+        public readonly List<RoomV3> Rooms = new();
+        public readonly List<CorridorV3> Corridors = new();
+        public readonly List<RoomV3> Path = new();
+        public RoomV3 Start, Exit;
+        public IRect Bounds;
+    }
+
+    public struct LayoutSettingsV3
+    {
+        public int RoomCount;
+        public bool IncludeShop, IncludeBath;
+        public float ChallengeChance, SecretChance, TraversalChance;
+        public bool UseZones;
+        public float OutsideChance;
+        public int MinCorridor, MaxCorridor;
+        public float LongCorridorChance;
+        public float ShinyChance, EnemyChance;
+
+        public static LayoutSettingsV3 Default(int roomCount) => new()
+        {
+            RoomCount = roomCount, ChallengeChance = 0.5f, SecretChance = 0.45f, TraversalChance = 0.6f,
+            OutsideChance = 0.5f, MinCorridor = 2, MaxCorridor = 10, LongCorridorChance = 0.15f,
+            ShinyChance = 0.3f, EnemyChance = 0.2f,
+        };
+    }
+
+    public static class FloorLayoutGeneratorV3
+    {
+        public const int TunnelHeight = 4;   // corridor headroom (exits are 3–3.5 tall)
+        public const int ShaftWidth = 4;
+        /// <summary>Hazard corridors: thorn-free floor next to each doorway.</summary>
+        public const int HazardSafeTiles = 5;
+
+        /// <summary>Builds a floor (retrying with fresh randomness). Null if it never succeeds.</summary>
+        public static LayoutV3 Generate(LayoutSettingsV3 s, IList<TemplateV3> inside, IList<TemplateV3> outside, Random rng,
+                                        int maxAttempts = 60)
+        {
+            if (inside == null || inside.Count == 0) throw new ArgumentException("No templates.");
+            if (outside == null || outside.Count == 0) outside = inside;
+            for (int attempt = 0; attempt < maxAttempts; attempt++)
+            {
+                var L = TryGenerate(s, inside, outside, rng);
+                if (L != null) return L;
+            }
+            return null;
+        }
+
+        // ------------------------------------------------------------------ flow + placement
+
+        private class Ctx
+        {
+            public LayoutSettingsV3 S;
+            public IList<TemplateV3> Inside, Outside;
+            public Random Rng;
+            public LayoutV3 L;
+            public readonly List<IRect> Blocked = new(); // rooms, corridors, reserved space (with walls)
+        }
+
+        private static LayoutV3 TryGenerate(LayoutSettingsV3 s, IList<TemplateV3> inside, IList<TemplateV3> outside, Random rng)
+        {
+            var c = new Ctx { S = s, Inside = inside, Outside = outside, Rng = rng, L = new LayoutV3() };
+            int total = Math.Max(5, s.RoomCount);
+            int pathLen = Math.Min(total - 1, Math.Max(4, (int)Math.Round(total * 0.55)));
+
+            // ---- main path: start → fights → exit, always sideways or down
+            var startT = Pick(c, inside.Where(t => t.Allows(RoomType.Start) && t.Exits.Count > 0).ToList());
+            if (startT == null) return null;
+            var start = AddRoom(c, startT, 0, 0, RoomType.Start, null);
+            start.OnPath = true;
+            c.L.Start = start;
+            c.L.Path.Add(start);
+            int traversal = s.TraversalChance > 0 && pathLen >= 5 && rng.NextDouble() < s.TraversalChance ? rng.Next(2, pathLen - 2) : -1;
+            for (int i = 1; i < pathLen; i++)
+            {
+                RoomType role = i == pathLen - 1 ? RoomType.Exit : i == traversal ? RoomType.Traversal : RoomType.Combat;
+                RoomV3 prev = c.L.Path[^1];
+                RoomV3 next = PlaceLinked(c, prev, role, pathMode: true, inside);
+                if (next == null) return null;
+                next.OnPath = true;
+                prev.NextOnPath = next;
+                c.L.Path.Add(next);
+            }
+            c.L.Exit = c.L.Path[^1];
+
+            // ---- branches: required first, then optional, then filler fights
+            var roles = new List<RoomType> { RoomType.Treasure };
+            if (s.IncludeShop) roles.Add(RoomType.Shop);
+            if (s.IncludeBath) roles.Add(RoomType.Bath);
+            if (rng.NextDouble() < s.SecretChance) roles.Add(RoomType.Secret);
+            if (rng.NextDouble() < s.ChallengeChance) roles.Add(RoomType.Challenge);
+            int required = 1 + (s.IncludeShop ? 1 : 0) + (s.IncludeBath ? 1 : 0);
+            int fillers = Math.Max(0, total - pathLen - roles.Count);
+            for (int k = 0; k < fillers; k++) roles.Add(RoomType.Combat);
+
+            for (int k = 0; k < roles.Count; k++)
+            {
+                RoomType role = roles[k];
+                // attach to a path room (not the exit); filler fights may also hang off other fillers (2-deep branches)
+                var parents = c.L.Path.Where(r => r != c.L.Exit).ToList();
+                if (role == RoomType.Combat) parents.AddRange(c.L.Rooms.Where(r => !r.OnPath && r.Type == RoomType.Combat));
+                Shuffle(parents, rng);
+                RoomV3 placed = null;
+                foreach (var parent in parents)
+                {
+                    bool outsideZone = s.UseZones && rng.NextDouble() < s.OutsideChance;
+                    placed = PlaceLinked(c, parent, role, pathMode: false, outsideZone ? outside : inside);
+                    if (placed != null) { if (outsideZone) placed.Zone = RoomZone.Outside; break; }
+                }
+                if (placed == null && k < required) return null; // treasure / shop / bath must exist
+            }
+
+            // ---- bounds
+            IRect b = c.L.Rooms[0].Rect;
+            foreach (var r in c.L.Rooms) b = IRect.Union(b, r.Rect);
+            foreach (var cor in c.L.Corridors) b = IRect.Union(b, cor.Bounds);
+            c.L.Bounds = b;
+            return c.L;
+        }
+
+        private static RoomV3 AddRoom(Ctx c, TemplateV3 t, int x, int y, RoomType type, RoomV3 parent)
+        {
+            var r = new RoomV3 { Id = c.L.Rooms.Count, T = t, X = x, Y = y, Type = type, Parent = parent,
+                                 Depth = parent == null ? 0 : parent.Depth + 1 };
+            c.L.Rooms.Add(r);
+            c.Blocked.Add(r.Rect);
+            return r;
+        }
+
+        /// <summary>Find a template + exit pair + corridor that fits next to <paramref name="parent"/>, and place it.</summary>
+        private static RoomV3 PlaceLinked(Ctx c, RoomV3 parent, RoomType role, bool pathMode, IList<TemplateV3> pool)
+        {
+            var candidates = pool.Where(t => t.Allows(role) && Suits(t, role)).ToList();
+            for (int tries = 0; tries < 10 && candidates.Count > 0; tries++)
+            {
+                TemplateV3 t = Pick(c, candidates);
+                candidates.Remove(t);
+                var options = Options(c, parent, t, role, pathMode);
+                if (options.Count == 0) continue;
+                var (x, y, cor) = options[c.Rng.Next(options.Count)];
+                var room = AddRoom(c, t, x, y, role, parent);
+                cor.A = parent;
+                cor.B = room;
+                parent.Used.Add(cor.ExitA);
+                room.Used.Add(cor.ExitB);
+                room.Incoming = cor;
+                c.L.Corridors.Add(cor);
+                c.Blocked.Add(cor.Bounds);
+                DecideContents(c, cor);
+                if (role == RoomType.Exit)
+                {
+                    room.FloorExit = FloorHoleFor(room);
+                    room.Used.Add(room.FloorExit);
+                    // keep the space under the hole clear (you fall out of the floor there)
+                    int hx = room.X + room.FloorExit.A;
+                    c.Blocked.Add(new IRect(hx - 1, room.Y - 6, room.FloorExit.Len + 2, 6));
+                }
+                return room;
+            }
+            return null;
+        }
+
+        private static bool Suits(TemplateV3 t, RoomType role) => role switch
+        {
+            RoomType.Shop or RoomType.Bath => t.IsSmall,
+            RoomType.Exit => t.Exits.Any(e => e.Side == Side.Down && e.Reachable),
+            _ => true,
+        };
+
+        private static ExitV3 FloorHoleFor(RoomV3 r) =>
+            r.T.Exits.Where(e => e.Side == Side.Down && e.Reachable && !r.Used.Contains(e)).OrderBy(e => e.A).FirstOrDefault()
+            ?? r.T.Exits.First(e => e.Side == Side.Down && e.Reachable);
+
+        private static TemplateV3 Pick(Ctx c, List<TemplateV3> list)
+        {
+            if (list.Count == 0) return null;
+            float total = list.Sum(t => Math.Max(0.01f, t.Weight));
+            double roll = c.Rng.NextDouble() * total;
+            foreach (var t in list) { roll -= Math.Max(0.01f, t.Weight); if (roll <= 0) return t; }
+            return list[^1];
+        }
+
+        private static void Shuffle<T>(List<T> list, Random rng)
+        {
+            for (int i = list.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (list[i], list[j]) = (list[j], list[i]); }
+        }
+
+        // ------------------------------------------------------------------ connection options
+
+        /// <summary>Every valid (position, corridor) for template t joined to parent through one free exit pair.</summary>
+        private static List<(int x, int y, CorridorV3 cor)> Options(Ctx c, RoomV3 parent, TemplateV3 t, RoomType role, bool pathMode)
+        {
+            var result = new List<(int, int, CorridorV3)>();
+            var rng = c.Rng;
+            foreach (var pe in parent.T.Exits)
+            {
+                if (parent.Used.Contains(pe) || !pe.Reachable) continue;
+                if (pe.Side == Side.Left || pe.Side == Side.Right)
+                {
+                    Side want = pe.Side == Side.Right ? Side.Left : Side.Right;
+                    foreach (var ce in t.Exits)
+                    {
+                        if (ce.Side != want) continue;
+                        if (!pathMode && !ce.Reachable) continue; // you must be able to walk back out of a branch
+                        // a couple of random corridor shapes per exit pair
+                        for (int k = 0; k < 2; k++)
+                        {
+                            var opt = SideLink(c, parent, pe, t, ce, pathMode, role);
+                            if (opt.HasValue) result.Add(opt.Value);
+                        }
+                    }
+                }
+                else if (pe.Side == Side.Down && pathMode)
+                {
+                    // straight drop into the new room's ceiling (one way: main path only)
+                    foreach (var ce in t.Exits)
+                    {
+                        if (ce.Side != Side.Up) continue;
+                        int len = rng.Next(Math.Max(2, c.S.MinCorridor), 9);
+                        int w = Math.Min(pe.Len, ce.Len);
+                        int ex = parent.X + pe.A;                // world x of the drop
+                        int x = ex - ce.A, y = parent.Y - len - t.H;
+                        var cor = new CorridorV3 { Kind = CorridorKind.Drop, ExitA = pe, ExitB = ce, Length = len, TwoWay = false };
+                        cor.Interior.Add(new IRect(ex, y + t.H, w, len));
+                        if (Finish(c, cor, parent, new IRect(x, y, t.W, t.H))) result.Add((x, y, cor));
+                    }
+                }
+            }
+            return result;
+        }
+
+        /// <summary>A side-to-side link: flat or stepped tunnel, a long hazard tunnel, or a shaft (big height change).</summary>
+        private static (int, int, CorridorV3)? SideLink(Ctx c, RoomV3 parent, ExitV3 pe, TemplateV3 t, ExitV3 ce, bool pathMode, RoomType role)
+        {
+            var rng = c.Rng;
+            var s = c.S;
+            bool right = pe.Side == Side.Right;
+            int pFloor = parent.Y + pe.A;                      // world y of the parent exit's floor
+            int pWallX = right ? parent.X + parent.T.W : parent.X; // the corridor starts here (going away from parent)
+
+            CorridorKind kind;
+            int dy, len, run1 = 0;
+            double roll = rng.NextDouble();
+            if (roll < s.LongCorridorChance)
+            {
+                kind = CorridorKind.Hazard;
+                dy = 0;
+                len = rng.Next(16, 25);
+            }
+            else if (roll < s.LongCorridorChance + 0.25)
+            {
+                // shaft: big height change. Main path only goes down; branches can go up (a rope gets you back)
+                kind = CorridorKind.Shaft;
+                int mag = rng.Next(4, 11);
+                dy = pathMode ? -mag : (rng.Next(2) == 0 ? -mag : mag);
+                run1 = rng.Next(2, 6);
+                len = run1 + ShaftWidth + rng.Next(2, 6);
+            }
+            else
+            {
+                kind = CorridorKind.Tunnel;
+                dy = pathMode ? -rng.Next(0, 4) : rng.Next(-3, 3);
+                if (rng.NextDouble() < 0.5) dy = 0;            // most tunnels are flat
+                len = rng.Next(Math.Max(2, s.MinCorridor), s.MaxCorridor + 1);
+            }
+
+            int cFloor = pFloor + dy;
+            int x = right ? pWallX + len : pWallX - len - t.W;
+            int y = cFloor - ce.A;
+            var cor = new CorridorV3 { Kind = kind, ExitA = pe, ExitB = ce, Length = len, TwoWay = !pathMode };
+
+            // corridor interior, laid out left → right between the two rooms' walls
+            int xl = right ? pWallX : x + t.W;                 // left end (inclusive)
+            int xr = right ? x : pWallX;                       // right end (exclusive)
+            int fl = right ? pFloor : cFloor, fr = right ? cFloor : pFloor;
+            int top = Math.Max(fl, fr) + TunnelHeight;
+            switch (kind)
+            {
+                case CorridorKind.Hazard:
+                {
+                    int h = 6;
+                    cor.Interior.Add(new IRect(xl, fl, xr - xl, h));
+                    // thorns along the floor, starting a few tiles in from each doorway (so you don't run straight into
+                    // them), crossed on stepping stones or pogo orbs
+                    const int safe = HazardSafeTiles;
+                    cor.Thorns.Add(new IRect(xl + safe, fl, xr - xl - 2 * safe, 1));
+                    bool orbs = rng.Next(2) == 0;
+                    for (int sx = xl + safe + 1; sx + 2 <= xr - safe; sx += 4)
+                    {
+                        if (orbs) cor.PogoOrbs.Add(new IRect(sx, fl + 2, 1, 1));
+                        else cor.Solids.Add(new IRect(sx, fl + 1, 2, 1));
+                    }
+                    break;
+                }
+                case CorridorKind.Shaft:
+                {
+                    int sxL = right ? xl + run1 : xr - run1 - ShaftWidth; // shaft starts this far from the parent
+                    int low = Math.Min(fl, fr);
+                    cor.Interior.Add(new IRect(xl, fl, sxL - xl, TunnelHeight));
+                    cor.Interior.Add(new IRect(sxL, low, ShaftWidth, top - low));
+                    cor.Interior.Add(new IRect(sxL + ShaftWidth, fr, xr - sxL - ShaftWidth, TunnelHeight));
+                    // rope: branches (walk back) and any shaft you'd have to climb
+                    if (cor.TwoWay || dy > 0) cor.Ropes.Add(new IRect(sxL + ShaftWidth / 2, low, 1, top - low - 1));
+                    break;
+                }
+                default:
+                {
+                    int mid = xl + (xr - xl) / 2;
+                    cor.Interior.Add(new IRect(xl, fl, mid - xl, top - fl));
+                    cor.Interior.Add(new IRect(mid, fr, xr - mid, top - fr));
+                    break;
+                }
+            }
+            if (!Finish(c, cor, parent, new IRect(x, y, t.W, t.H))) return null;
+            return (x, y, cor);
+        }
+
+        /// <summary>Walls around the interior, overlap checks, floor spots. False if it collides with anything.</summary>
+        private static bool Finish(Ctx c, CorridorV3 cor, RoomV3 parent, IRect child)
+        {
+            if (cor.Interior.Count == 0 || cor.Interior.Any(r => r.w <= 0 || r.h <= 0)) return false;
+            IRect inner = cor.Interior[0];
+            foreach (var r in cor.Interior) inner = IRect.Union(inner, r);
+            cor.Bounds = inner.Grow(1);
+
+            // the new room may not touch anything (1 tile gap); the corridor may only touch its two rooms
+            IRect childGrown = child.Grow(1);
+            foreach (var b in c.Blocked) if (childGrown.Overlaps(b)) return false;
+            IRect parentRect = parent.Rect;
+            foreach (var b in c.Blocked)
+            {
+                if (b.x == parentRect.x && b.y == parentRect.y && b.w == parentRect.w && b.h == parentRect.h) continue;
+                if (cor.Bounds.Overlaps(b)) return false;
+            }
+            if (cor.Bounds.Overlaps(child) && !TouchesOnlyEdge(cor, child)) return false;
+
+            // walls: every tile next to the interior that isn't interior or inside one of the two rooms
+            var grid = new HashSet<(int, int)>();
+            foreach (var r in cor.Interior)
+                for (int x = r.x; x < r.xMax; x++)
+                for (int y = r.y; y < r.yMax; y++) grid.Add((x, y));
+            var wall = new HashSet<(int, int)>();
+            foreach (var (x, y) in grid)
+                for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    var n = (x + dx, y + dy);
+                    if (grid.Contains(n) || parentRect.Contains(n.Item1, n.Item2) || child.Contains(n.Item1, n.Item2)) continue;
+                    wall.Add(n);
+                }
+            cor.Solids.AddRange(MergeCells(wall));
+
+            // floor spots: interior tiles with a wall right below them (not thorns)
+            foreach (var (x, y) in grid)
+                if (wall.Contains((x, y - 1)) && !cor.Thorns.Any(t => t.Contains(x, y)) && grid.Contains((x, y + 1)))
+                    cor.FloorSpots.Add((x, y));
+            return true;
+        }
+
+        /// <summary>The corridor's wall ring may overlap the child's own wall column/row where the exit is; that's fine.</summary>
+        private static bool TouchesOnlyEdge(CorridorV3 cor, IRect child)
+        {
+            foreach (var r in cor.Interior) if (r.Overlaps(child)) return false;
+            return true;
+        }
+
+        private static void DecideContents(Ctx c, CorridorV3 cor)
+        {
+            if (cor.Kind == CorridorKind.Hazard || cor.FloorSpots.Count < 3) return;
+            cor.HasShinies = c.Rng.NextDouble() < c.S.ShinyChance;
+            cor.HasEnemy = !cor.HasShinies && cor.Kind == CorridorKind.Tunnel && cor.Length >= 6 && c.Rng.NextDouble() < c.S.EnemyChance;
+        }
+
+        /// <summary>Greedy rectangle merge of a set of tiles (rows first).</summary>
+        public static List<IRect> MergeCells(HashSet<(int x, int y)> cells)
+        {
+            var result = new List<IRect>();
+            var left = new HashSet<(int, int)>(cells);
+            foreach (var (x0, y0) in cells.OrderBy(p => p.y).ThenBy(p => p.x))
+            {
+                if (!left.Contains((x0, y0))) continue;
+                int x1 = x0;
+                while (left.Contains((x1 + 1, y0))) x1++;
+                int y1 = y0;
+                while (Enumerable.Range(x0, x1 - x0 + 1).All(xx => left.Contains((xx, y1 + 1)))) y1++;
+                for (int xx = x0; xx <= x1; xx++)
+                for (int yy = y0; yy <= y1; yy++) left.Remove((xx, yy));
+                result.Add(new IRect(x0, y0, x1 - x0 + 1, y1 - y0 + 1));
+            }
+            return result;
+        }
+    }
+}

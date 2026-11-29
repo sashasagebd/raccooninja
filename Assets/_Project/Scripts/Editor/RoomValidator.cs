@@ -75,7 +75,12 @@ namespace Raccooninja.EditorTools
             // ---- doors: on the room's edge, slot in range, with a blocker
             foreach (var d in t.doors)
             {
-                bool onEdge = d.side switch
+                Rect op = t.OpeningOf(d);
+                bool onEdge = d.free ? d.side switch
+                {
+                    Side.Left => op.xMin < 0.5f, Side.Right => op.xMax > W - 0.5f,
+                    Side.Up => op.yMax > H - 0.5f, _ => op.yMin < 0.5f,
+                } : d.side switch
                 {
                     Side.Left => d.cell.x == 0, Side.Right => d.cell.x == t.sizeInCells.x - 1,
                     Side.Up => d.cell.y == 0, _ => d.cell.y == t.sizeInCells.y - 1,
@@ -104,7 +109,7 @@ namespace Raccooninja.EditorTools
             // ---- drop lanes under ceiling openings
             foreach (var d in t.doors.Where(d => d.side == Side.Up))
             {
-                Rect o = DoorGeometry.Opening(RoomTemplate2.ToDoorInfo(d), t.sizeInCells);
+                Rect o = t.OpeningOf(d);
                 var lane = new Rect(o.xMin - 1f, FloorTop + 0.01f, o.width + 2f, H - wl - FloorTop - 0.02f);
                 foreach (var s in geometry)
                 {
@@ -118,7 +123,7 @@ namespace Raccooninja.EditorTools
             // ---- floor holes uncovered
             foreach (var d in t.doors.Where(d => d.side == Side.Down))
             {
-                Rect o = DoorGeometry.Opening(RoomTemplate2.ToDoorInfo(d), t.sizeInCells);
+                Rect o = t.OpeningOf(d);
                 var above = new Rect(o.xMin, wl + 0.01f, o.width, 2.5f);
                 var hit = geometry.FirstOrDefault(s => above.Overlaps(s.Rect) && s.Rect.yMax > wl + 0.01f);
                 if (hit.Name != null) issues.Add($"Floor hole {Describe(d)} is covered by '{hit.Name}'.");
@@ -145,7 +150,7 @@ namespace Raccooninja.EditorTools
             // ---- raised side doors need a reachable ledge right inside them
             foreach (var d in t.doors.Where(d => d.side == Side.Left || d.side == Side.Right))
             {
-                Rect o = DoorGeometry.Opening(RoomTemplate2.ToDoorInfo(d), t.sizeInCells);
+                Rect o = t.OpeningOf(d);
                 float doorFloor = o.yMin;
                 if (doorFloor <= FloorTop + 0.01f) continue; // floor-level door
                 bool left = d.side == Side.Left;
@@ -198,7 +203,7 @@ namespace Raccooninja.EditorTools
                 Vector2 p = root.InverseTransformPoint(sp.position);
                 foreach (var d in t.doors)
                 {
-                    Rect o = DoorGeometry.Opening(RoomTemplate2.ToDoorInfo(d), t.sizeInCells);
+                    Rect o = t.OpeningOf(d);
                     bool side = d.side == Side.Left || d.side == Side.Right;
                     if (side && Vector2.Distance(o.center, p) < DoorSafeRadius)
                     {
@@ -218,6 +223,7 @@ namespace Raccooninja.EditorTools
 
         private static string Describe(RoomTemplate2.Door d)
         {
+            if (d.free) return $"{d.side}@({d.opening.x:0},{d.opening.y:0})";
             string slot = d.side is Side.Left or Side.Right ? new[] { "low", "mid", "high" }[d.slot] : new[] { "left", "center", "right" }[d.slot];
             return $"{d.side}@({d.cell.x},{d.cell.y}) {slot}";
         }

@@ -14,6 +14,11 @@ namespace Raccooninja
         PogoOrb,   // not solid: down-slash it to bounce (Pogoable). One orb per painted tile.
         Rope,      // climbable (hold Up to grab); a column of rope tiles becomes one rope
         OneWay,    // jump-through plank: solid only from above, Down drops through (top half of the cell)
+        WindUp,    // air currents (not solid): lift you / push you down / push you sideways
+        WindDown,
+        WindLeft,
+        WindRight,
+        SpikeTrap, // solid floor block; step on it and spikes shoot up a second later
         // (append new kinds at the end: tile assets store these as numbers)
     }
 

@@ -86,6 +86,10 @@ namespace Raccooninja
         [Tooltip("Jumping off a rope: fraction of a normal jump.")]
         [SerializeField] private float ropeJumpMultiplier = 0.85f;
 
+        [Header("Air currents")]
+        [Tooltip("How quickly an air current changes your vertical speed (on top of cancelling gravity).")]
+        [SerializeField] private float windAcceleration = 60f;
+
         [Header("Jump-through platforms")]
         [Tooltip("How long collision with a jump-through platform stays off after pressing Down on it.")]
         [SerializeField] private float dropThroughTime = 0.3f;
@@ -244,12 +248,13 @@ namespace Raccooninja
             bool controlLocked = now < controlLockedUntil;
             if (!controlLocked) hurtLock = false;
             float moveX = (controlLocked || Rooted) ? 0f : input.Move.x;
+            Vector2 wind = WindAt();
 
             // --- Horizontal ---
             if (!controlLocked)
             {
                 float speedBonus = stats ? Mathf.Min(stats.Get(StatType.MoveSpeed), maxMoveSpeedBonus) : 0f;
-                float target = moveX * maxSpeed * (1f + speedBonus) * surfaceSpeedMultiplier;
+                float target = moveX * maxSpeed * (1f + speedBonus) * surfaceSpeedMultiplier + wind.x;
                 bool accelerating = Mathf.Abs(target) > 0.01f;
                 bool turning = accelerating && v.x * target < 0f;
                 float rate;
@@ -302,6 +307,9 @@ namespace Raccooninja
             bool apexHang = !IsGrounded && !jumpWasCut && input.JumpHeld && Mathf.Abs(v.y) < apexHangSpeed;
             if (apexHang) g = gravity * apexGravityMultiplier;
             v.y = Mathf.Max(v.y + g * dt, -maxFallSpeed);
+            // air currents: up-currents cancel gravity and carry you toward their speed; down-currents push you down
+            if (wind.y > 0f) v.y = Mathf.MoveTowards(v.y, wind.y, (-g + windAcceleration) * dt);
+            else if (wind.y < 0f) v.y = Mathf.MoveTowards(v.y, wind.y - 4f, windAcceleration * dt);
 
             // --- Dash start ---
             if (!controlLocked && !Rooted && now >= nextDashTime && (IsGrounded || airDashAvailable)
@@ -382,6 +390,24 @@ namespace Raccooninja
             }
         }
 
+        // ---------------------------------------------------------------- air currents
+
+        private readonly Collider2D[] windProbe = new Collider2D[8];
+
+        /// <summary>Combined wind velocity of the air currents the player's body overlaps (x: push, y: lift/push down).</summary>
+        private Vector2 WindAt()
+        {
+            Bounds b = col.bounds;
+            var filter = new ContactFilter2D { useTriggers = true };
+            filter.NoFilter();
+            int n = Physics2D.OverlapBox(b.center, b.size * 0.8f, 0f, filter, windProbe);
+            Vector2 w = Vector2.zero;
+            for (int i = 0; i < n; i++)
+                if (windProbe[i] && windProbe[i].GetComponent<AirCurrent>() is AirCurrent a)
+                    w += a.direction.normalized * a.speed;
+            return w;
+        }
+
         // ---------------------------------------------------------------- ropes
 
         /// <summary>Grab a rope (hold Up while touching it) or move along the one you're on. True while climbing.</summary>
@@ -389,8 +415,11 @@ namespace Raccooninja
         {
             if (rope == null)
             {
-                if (input.Move.y <= 0f || now < nextGrabAllowed || Rooted || now < controlLockedUntil) return false;
-                Climbable found = FindRope();
+                if (input.Move.y == 0f || now < nextGrabAllowed || Rooted || now < controlLockedUntil) return false;
+                // Up grabs a rope you're touching; Down (while standing) grabs one hanging below your feet
+                bool down = input.Move.y < 0f;
+                if (down && !IsGrounded) return false;
+                Climbable found = FindRope(down);
                 if (found == null) return false;
                 rope = found;
                 isJumping = false;
@@ -403,8 +432,15 @@ namespace Raccooninja
             float y = input.Move.y;
             float vy = y > 0f ? climbUpSpeed : y < 0f ? -climbDownSpeed : 0f;
             // stop at the top (hands at the end of the rope); fall off past the bottom
-            if (vy > 0f && b.center.y >= rope.Top - 0.4f) vy = 0f;
-            if (b.max.y < rope.Bottom + 0.2f || (vy < 0f && IsGrounded)) { LeaveRope(now); return false; }
+            if (vy > 0f && b.center.y >= rope.Top - 0.4f)
+            {
+                // at the top: climb up onto a plank (or ledge) the rope leads to
+                if (ClimbOffTop(b, now)) return false;
+                vy = 0f;
+            }
+            // climbing down through a jump-through plank: let it pass (ropes act as ladders through plank floors)
+            bool onlyPlanksBelow = vy < 0f && PassPlanksBelow(now);
+            if (b.max.y < rope.Bottom + 0.2f || (vy < 0f && IsGrounded && !onlyPlanksBelow)) { LeaveRope(now); return false; }
 
             // jump off (left/right aims it)
             if (input.JumpBuffered(jumpBuffer))
@@ -435,12 +471,61 @@ namespace Raccooninja
             return true;
         }
 
-        private Climbable FindRope()
+        /// <summary>
+        /// While climbing down: switch off collision with jump-through planks right under the feet (kept off briefly
+        /// and refreshed while you keep climbing). True if only planks (no real ground) are under you.
+        /// </summary>
+        private bool PassPlanksBelow(float now)
+        {
+            Bounds b = col.bounds;
+            var center = new Vector2(b.center.x, b.min.y - 0.15f);
+            int n = Physics2D.OverlapBox(center, new Vector2(b.size.x * 0.9f, 0.3f), 0f,
+                new ContactFilter2D { useLayerMask = true, layerMask = groundMask }, probe);
+            bool solid = false;
+            for (int i = 0; i < n; i++)
+            {
+                var c = probe[i];
+                if (c == null) continue;
+                if (c.GetComponent<PlatformEffector2D>() == null) { solid = true; continue; }
+                if (!IsDroppingThrough(c)) { Physics2D.IgnoreCollision(col, c, true); droppingThrough.Add((c, now + dropThroughTime)); }
+                else for (int k = 0; k < droppingThrough.Count; k++)
+                        if (droppingThrough[k].col == c) droppingThrough[k] = (c, now + dropThroughTime);
+            }
+            return !solid;
+        }
+
+        /// <summary>At a rope's top, holding Up: if there's something to stand on right above (a plank the rope runs
+        /// through, or a ledge), pop up onto it.</summary>
+        private bool ClimbOffTop(Bounds b, float now)
+        {
+            if (ledgeMask < 0) ledgeMask = LayerMask.GetMask("Ground");
+            // look for a surface top between the rope's top and a little above it
+            var from = new Vector2(rope.X, rope.Top + 1.2f);
+            RaycastHit2D hit = Physics2D.Raycast(from, Vector2.down, 2.4f, ledgeMask);
+            if (!hit || hit.normal.y < 0.7f || hit.point.y < b.min.y) return false;
+            float top = hit.point.y;
+            float centerAboveFeet = b.center.y - b.min.y;
+            var stand = new Vector2(rope.X, top + centerAboveFeet + 0.03f);
+            // room to stand? (ignore the plank itself, we're coming up through it)
+            int n = Physics2D.OverlapBox(stand, new Vector2(b.size.x * 0.9f, b.size.y * 0.95f), 0f,
+                new ContactFilter2D { useLayerMask = true, layerMask = ledgeMask }, probe);
+            for (int i = 0; i < n; i++) if (probe[i] && probe[i] != hit.collider) return false;
+            Vector2 offset = rb.position - (Vector2)b.center;
+            rb.position = stand + offset;
+            rb.linearVelocity = Vector2.zero;
+            LeaveRope(now);
+            Mantled?.Invoke();
+            return true;
+        }
+
+        private Climbable FindRope(bool belowFeet = false)
         {
             Bounds b = col.bounds;
             var filter = new ContactFilter2D { useTriggers = true };
             filter.NoFilter();
-            int n = Physics2D.OverlapBox(b.center, new Vector2(b.size.x * 0.8f, b.size.y * 0.8f), 0f, filter, probe);
+            Vector2 center = belowFeet ? new Vector2(b.center.x, b.min.y - 0.6f) : (Vector2)b.center;
+            Vector2 size = belowFeet ? new Vector2(b.size.x * 0.6f, 1.2f) : new Vector2(b.size.x * 0.8f, b.size.y * 0.8f);
+            int n = Physics2D.OverlapBox(center, size, 0f, filter, probe);
             for (int i = 0; i < n; i++)
                 if (probe[i] && probe[i].GetComponent<Climbable>() is Climbable c) return c;
             return null;

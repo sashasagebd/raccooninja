@@ -2068,7 +2068,7 @@ namespace Raccooninja.EditorTools
             {
                 var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
                 if (f == null) continue;
-                f.generation = GenerationVersion.V2_VariedRooms;
+                if (f.generation != GenerationVersion.V3_Corridors) f.generation = GenerationVersion.V2_VariedRooms; // keep V3 floors on V3
                 if (f.useTrunkZones)
                 {
                     f.v2GridSize = new Vector2Int(7, 9);
@@ -2089,6 +2089,48 @@ namespace Raccooninja.EditorTools
             RoomValidator.ValidateAll(); // check every room against the design guide
             Debug.Log($"Generation V2: built {canopyRooms.Count} Canopy, {trunkRooms.Count} Trunk and {outcropRooms.Count} outcrop rooms; " +
                       "all floors now use V2. Press Play in the Tower scene.");
+        }
+
+        /// <summary>
+        /// Switches every floor to V3 (rooms joined by corridors, Gungeon-style) and gives corridors their art.
+        /// Uses the same room lists as V2 (generated + your hand-made rooms). Switch back with Use Generation V2.
+        /// </summary>
+        [MenuItem("Raccooninja/Use Generation V3 (corridors)")]
+        public static void UseGenerationV3()
+        {
+            Sprite T(string n) => LoadLevelSprite($"Assets/_Project/Art/Canopy/Tiles/{n}.png", true);
+            Sprite wall = T("Canopy_LeafWall"), rope = T("Room_Rope"), thorns = T("Canopy_Thorns"), orb = T("Room_PogoOrb");
+            int n = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
+            {
+                var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
+                if (f == null || f.isBossFloor) continue;
+                f.generation = GenerationVersion.V3_Corridors;
+                f.corridorWall = wall;
+                f.corridorRope = rope;
+                f.corridorThorns = thorns;
+                f.corridorOrb = orb;
+                f.corridorWallTint = f.useTrunkZones ? new Color(0.8f, 0.62f, 0.45f) : Color.white;
+                f.corridorBackdrop = f.useTrunkZones ? new Color(0.12f, 0.08f, 0.06f) : new Color(0.08f, 0.13f, 0.1f);
+                EditorUtility.SetDirty(f);
+                n++;
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"{n} floors now use Generation V3 (rooms joined by corridors). Press Play in the Tower scene.");
+        }
+
+        [MenuItem("Raccooninja/Use Generation V2 (grid)")]
+        public static void UseGenerationV2()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
+            {
+                var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
+                if (f == null || f.isBossFloor || f.v2Templates.Count == 0) continue;
+                f.generation = GenerationVersion.V2_VariedRooms;
+                EditorUtility.SetDirty(f);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("Floors use Generation V2 (rooms on a 24×16 grid).");
         }
 
         [MenuItem("Raccooninja/Use Generation V1 (same-size rooms)")]

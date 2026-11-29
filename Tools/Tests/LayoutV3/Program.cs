@@ -1,0 +1,81 @@
+using System; using System.Collections.Generic; using System.Linq; using Raccooninja;
+class P {
+  static List<TemplateV3> Templates(int seed) {
+    var rng = new Random(seed); var list = new List<TemplateV3>();
+    var sizes = new (int cw,int ch)[]{(1,1),(2,1),(1,2),(2,2),(1,3)};
+    foreach (var (cw,ch) in sizes) for (int v=0; v<3; v++) {
+      var t = new TemplateV3{ W=cw*24, H=ch*16 }; int door=0;
+      IEnumerable<int> Two() => new[]{0,1,2}.OrderBy(_=>rng.Next()).Take(2).ToList();
+      for (int cy=0; cy<ch; cy++) foreach (int s in Two()) { int yb=(ch-1-cy)*16+1+5*s; t.Exits.Add(new ExitV3{Side=Side.Left,A=yb,Len=3,Door=door++}); }
+      for (int cy=0; cy<ch; cy++) foreach (int s in Two()) { int yb=(ch-1-cy)*16+1+5*s; t.Exits.Add(new ExitV3{Side=Side.Right,A=yb,Len=3,Door=door++}); }
+      for (int cx=0; cx<cw; cx++) { t.Exits.Add(new ExitV3{Side=Side.Up,A=cx*24+10,Len=4,Reachable=false,Door=door++});
+        foreach (int s in Two()) t.Exits.Add(new ExitV3{Side=Side.Down,A=cx*24+3+7*s,Len=4,Door=door++}); }
+      list.Add(t);
+    }
+    // tall hand-made-style rooms: 16x24 and 16x48
+    foreach (int h in new[]{24,48}) { var t = new TemplateV3{W=16,H=h}; int d=0;
+      for (int yb=1; yb+3<=h-1; yb+=5) { t.Exits.Add(new ExitV3{Side=Side.Left,A=yb,Len=3,Door=d++}); t.Exits.Add(new ExitV3{Side=Side.Right,A=yb,Len=3,Door=d++}); }
+      t.Exits.Add(new ExitV3{Side=Side.Up,A=6,Len=4,Reachable=false,Door=d++}); t.Exits.Add(new ExitV3{Side=Side.Down,A=6,Len=4,Door=d++}); list.Add(t); }
+    return list;
+  }
+  static void Dump(LayoutV3 L, string path) {
+    var sb=new System.Text.StringBuilder();
+    foreach (var r in L.Rooms) sb.AppendLine($"R {r.X} {r.Y} {r.T.W} {r.T.H} {r.Type} {(r.OnPath?1:0)}");
+    foreach (var c in L.Corridors) { foreach (var i in c.Interior) sb.AppendLine($"I {i.x} {i.y} {i.w} {i.h} {c.Kind}");
+      foreach (var i in c.Solids) sb.AppendLine($"S {i.x} {i.y} {i.w} {i.h}"); foreach (var i in c.Ropes) sb.AppendLine($"P {i.x} {i.y} {i.w} {i.h}");
+      foreach (var i in c.Thorns) sb.AppendLine($"T {i.x} {i.y} {i.w} {i.h}"); }
+    foreach (var r in L.Rooms) foreach (var e in r.T.Exits) if (r.Used.Contains(e)) {
+      int x=r.X,y=r.Y; if(e.Side==Side.Left){y+=e.A;} else if(e.Side==Side.Right){x+=r.T.W-1;y+=e.A;} else if(e.Side==Side.Down){x+=e.A;} else {x+=e.A;y+=r.T.H-1;}
+      sb.AppendLine($"E {x} {y} {(e.Side==Side.Left||e.Side==Side.Right?1:e.Len)} {(e.Side==Side.Left||e.Side==Side.Right?e.Len:1)} {(r==L.Exit&&e==r.FloorExit?"hole":"door")}"); }
+    System.IO.File.WriteAllText(path, sb.ToString());
+  }
+  static void Main() {
+    for (int k=0;k<3;k++){ var s0=LayoutSettingsV3.Default(10); s0.IncludeShop=true; s0.IncludeBath=k==1; var L0=FloorLayoutGeneratorV3.Generate(s0, Templates(k), Templates(k), new Random(100+k)); Dump(L0, $"map{k}.txt"); }
+    if (Environment.GetEnvironmentVariable("DUMP_ONLY")=="1") return;
+    foreach (var (name, rooms, zones) in new[]{("Canopy",9,false),("Trunk",11,true)}) {
+      int N=10000, fails=0, nulls=0; double totalRooms=0, area=0; var kinds=new Dictionary<CorridorKind,int>(); int shinies=0, enemies=0, ropes=0;
+      var roleCount=new Dictionary<RoomType,int>(); var sw=System.Diagnostics.Stopwatch.StartNew();
+      for (int seed=0; seed<N; seed++) {
+        var temps = Templates(seed % 50);
+        var s = LayoutSettingsV3.Default(rooms); s.IncludeShop=true; s.IncludeBath=true; s.UseZones=zones;
+        var L = FloorLayoutGeneratorV3.Generate(s, temps, temps, new Random(seed));
+        if (L==null) { nulls++; continue; }
+        string err=null;
+        totalRooms += L.Rooms.Count; area += (double)L.Bounds.w*L.Bounds.h;
+        foreach (var r in L.Rooms) { roleCount.TryGetValue(r.Type, out int n); roleCount[r.Type]=n+1; }
+        // rooms don't overlap
+        for (int i=0;i<L.Rooms.Count;i++) for (int j=i+1;j<L.Rooms.Count;j++) if (L.Rooms[i].Rect.Grow(1).Overlaps(L.Rooms[j].Rect)) err="rooms touch/overlap";
+        foreach (var c in L.Corridors) {
+          kinds.TryGetValue(c.Kind, out int k); kinds[c.Kind]=k+1; if (c.HasShinies) shinies++; if (c.HasEnemy) enemies++; ropes += c.Ropes.Count;
+          foreach (var r in L.Rooms) foreach (var it in c.Interior) if (it.Overlaps(r.Rect)) err=$"corridor interior inside room {r.Id}";
+          foreach (var r in L.Rooms) if (r!=c.A && r!=c.B && c.Bounds.Overlaps(r.Rect)) err="corridor walls inside another room";
+          foreach (var o in L.Corridors) if (o!=c) foreach (var it in o.Interior) if (c.Bounds.Overlaps(it)) err="corridors overlap";
+          // ends meet the exits
+          bool Meets(RoomV3 room, ExitV3 e) {
+            int x0,y0; if (e.Side==Side.Left){x0=room.X-1;y0=room.Y+e.A;} else if (e.Side==Side.Right){x0=room.X+room.T.W;y0=room.Y+e.A;}
+            else if (e.Side==Side.Down){x0=room.X+e.A;y0=room.Y-1;} else {x0=room.X+e.A;y0=room.Y+room.T.H;}
+            return c.Interior.Any(it=>it.Contains(x0,y0));
+          }
+          if (!Meets(c.A,c.ExitA) || !Meets(c.B,c.ExitB)) err="corridor doesn't meet its exits";
+          if (c.Kind==CorridorKind.Hazard) { var it=c.Interior[0]; foreach (var t in c.Thorns) if (t.x-it.x<FloorLayoutGeneratorV3.HazardSafeTiles || it.xMax-t.xMax<FloorLayoutGeneratorV3.HazardSafeTiles) err="thorns too close to a door"; }
+          if (c.B.OnPath && c.A.OnPath) {
+            if (c.Kind!=CorridorKind.Drop) { int fa=c.A.Y+c.ExitA.A, fb=c.B.Y+c.ExitB.A; if (fb>fa) err="main path goes up"; }
+          } else {
+            if (!c.TwoWay) err="branch corridor one-way";
+            if (!c.ExitB.Reachable || !c.ExitA.Reachable) err="branch exit unreachable";
+            if (c.Kind==CorridorKind.Shaft && c.Ropes.Count==0) err="branch shaft without rope";
+          }
+        }
+        if (L.Exit.FloorExit==null || L.Exit.FloorExit.Side!=Side.Down) err="no floor exit";
+        if (!L.Rooms.Any(r=>r.Type==RoomType.Treasure)) err="no treasure";
+        if (!L.Rooms.Any(r=>r.Type==RoomType.Shop && r.T.IsSmall)) err="no small shop";
+        if (!L.Rooms.Any(r=>r.Type==RoomType.Bath)) err="no bath";
+        if (err!=null && fails++<6) Console.WriteLine($"{name} seed {seed}: {err}");
+      }
+      int ok=N-nulls; int totalCor = kinds.Values.Sum();
+      Console.WriteLine($"{name}: failures {fails}, unsolvable {nulls}/{N}, rooms avg {totalRooms/ok:F1}, map area avg {area/ok:F0} tiles, {sw.ElapsedMilliseconds/(double)N:F2} ms/floor");
+      Console.WriteLine("  corridors: "+string.Join(", ", kinds.Select(k=>$"{k.Key} {100.0*k.Value/totalCor:F0}%"))+$", shinies {shinies}, enemies {enemies}, ropes {ropes}");
+      Console.WriteLine("  roles/floor: "+string.Join(", ", roleCount.OrderBy(k=>k.Key).Select(k=>$"{k.Key} {k.Value/(double)ok:F2}")));
+    }
+  }
+}

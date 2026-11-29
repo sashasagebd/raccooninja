@@ -155,6 +155,23 @@ squash and stretch, and a 100 Hz physics step. Then the jump was made **floatier
 - **Rules:** no slashing on a rope, and you stop at the top. Grabbing a rope refreshes your air jumps and air dash,
   so ropes work as mid-air rest points.
 
+**Spike traps (decided and built, Nov 28):** a paintable floor block (iron plate on wood, on the Solid layer). Step on
+it and, after **1 s** of warning (tips peek out and rattle, with a click), spikes snap up. **They go up whether or not
+you're still on it.** They stay up while you're on it and retract **1 s after you step off**. Raised spikes hurt like
+thorns and can be pogoed off. Each horizontal run of trap tiles is one trap. `armDelay` / `retractDelay` are on each baked
+`SpikeTrap`. Only the player triggers them for now.
+
+**Ropes through plank floors (decided and built, Nov 28):** while you're on a rope, jump-through planks don't block you
+either way: climbing down passes through them, so a rope hanging through a plank floor works like a trapdoor ladder.
+Standing on a plank above a rope, **Down** grabs the rope and climbs down. When baking, rope painted above and below a
+plank counts as **one continuous rope** (the plank's own cell doesn't need a rope tile).
+
+**Air currents (built Nov 28):** paintable wind tiles (Wind Up / Down / Left / Right, on the Hazards layer). Each block
+becomes an `AirCurrent` area with drifting streaks. **Up** cancels gravity and carries you up toward 9 units/s (a strong
+lift; hold it to ride up a shaft). **Down** pushes you down toward 13 units/s. **Left / Right** add ±6 to your run speed
+(you can still walk against it, just slower). Ropes and dashes ignore wind. Tuning: `windAcceleration` on the Player, and
+`speed` on each baked current. Enemies and projectiles aren't affected yet.
+
 **Jump-through platforms (decided and built, Nov 28):** planks you jump up through from below and land on. Press
 **Down** while standing on one to drop through it (collision off for 0.3 s, no coyote jump back up). They're built
 with `PlatformEffector2D`, and the validator doesn't count them as low ceilings.
@@ -360,6 +377,82 @@ rooms are kept only as test filler.
   Trunk 7×9 with trunk columns 2–4. *Use Generation V1* switches back.
 - **Next:** hand-painted Tilemap room workflow + validator (step 4).
 
+### Generation v3: rooms joined by corridors, Gungeon-style (decided and built Nov 28)
+**Why:** the user wants maps that **flow from room to room** (like Enter the Gungeon), with rooms of any layout or size,
+instead of every room fitting a 24×16 grid. That also gives tall rooms (16×24, a 16×48 shaft) and one-off shapes for free.
+
+**How it works:**
+1. **Flow first.** Each floor builds an abstract graph of roles: the main path from start to exit, plus branches for
+   treasure, shop, bath, secret and challenge. Pacing, reserved branches and one bath per level plug in here.
+2. **Free exits.** Rooms declare exits anywhere along their edges, snapped to tiles (side exits 3 tall, top/bottom
+   4 wide). Existing rooms convert their door slots to exits. In the room tools, you click on a wall to add an exit.
+3. **Placement by growing.** For each flow link, pick a room for the role and an exit pair, then place the new room so
+   a corridor can join them without overlapping anything. Retry or back up on failure.
+4. **Corridors**, built around gravity:
+   - **Tunnel:** horizontal, can include one step.
+   - **Drop:** vertical fall, with a catch ledge if it's long.
+   - **Climb:** an auto-placed rope.
+   - **L-bend:** a tunnel plus a drop or climb.
+
+   Rooms whose exits line up exactly just share the door.
+5. **Everything else carries over:** room roles, pacing, encounters, spawn planner, totems, bath, secret walls, lock
+   spikes, hand-made rooms. The minimap draws real room shapes plus corridors; the camera treats corridors as rooms.
+
+**Decisions (Nov 28):**
+- **Corridor length:** mostly short (2–10 tiles), with **occasional longer ones that hold a platforming hazard**.
+- **Climbs:** OK, but only in **side branches**. The main path only goes sideways or down.
+- **Corridor contents (for now, likely redesigned):** a chance of shinies or a lone weak enemy.
+- **Corridors as special rooms:** the user may use corridors for **non-combat encounters** later (NPCs, events,
+  puzzles), so corridors should be able to carry content like rooms do.
+- **Old rooms stay** in the mix for now. **The user plans to hand-make one or two rooms of each size** as references to
+  base generation on, and may eventually move to only hand-made rooms.
+- **V2 stays as a fallback:** floors get a "V3" generation option until V3 has proven itself.
+
+**Build steps:**
+1. Free exits (keep V2 working; convert existing rooms).
+2. The V3 generator as pure logic, tested with 10,000 floors (all connected, no overlaps, main path descending, every
+   role placed).
+3. Corridor building (tiles, collision, blockers, ropes, catch ledges, longer hazard corridors).
+4. Hook-up (floor builder, minimap, camera, locking, dev tools).
+5. Room tools: click-to-place exits, new size presets (16×24, 16×48).
+6. Content pass with the user's reference rooms; tune corridor length and how compact maps are.
+
+**As built (Nov 28):** steps 1–5 are done; step 6 is the user's next pass.
+- **Generator** (`FloorLayoutGeneratorV3`, pure logic, 1-tile grid, y up):
+  - **Main path:** grows from the start room. Each new room tries the previous room's free exits, with a random corridor
+    shape for each pair.
+  - **Corridor shapes:**
+    - **Tunnel** (55%): 2–10 long, flat or one step up to 3.
+    - **Shaft** (26%): a 4-wide vertical piece between two tunnel runs, for a 4–10 height change. Main path: down only.
+      Branches: either way, always with a **rope**.
+    - **Hazard** (~14%): 16–24 long, 6 tall, a thorn floor crossed by stepping stones or pogo orbs. The thorns start
+      **5 tiles in from each doorway** (decided Nov 28), so you don't run straight into them.
+    - **Drop** (6%): straight down from a floor exit into a ceiling exit (main path only).
+  - **Branches:** treasure, shop and bath first (required), then secret, challenge and filler fights (fillers can be 2
+    deep). Side exits only, so you can always walk back.
+  - **Spacing:** rooms keep a 1-tile gap. Corridors only touch their own two rooms, and the space under the exit
+    room's floor hole is kept clear.
+- **Tested:** 10,000 floors per biome profile, about 4–5 ms per floor. 0 failures, 0 unsolvable. Every check passes: no overlaps, corridors meet their exits, the main path never goes up, branches are
+  two-way with ropes in shafts, and every required room is placed.
+- **In Unity** (`FloorGenerator.BuildV3`):
+  - **Corridors** are non-combat `Room`s (type `Corridor`) with tiled walls, a dark backdrop, ropes, thorns and orbs.
+  - **Contents:** 30% shinies; 20% one weak enemy (the cheapest in the pool).
+  - **Secret corridors:** hidden behind the outer room's cracked wall.
+  - **Pacing:** works the same as V2.
+  - **Minimap:** draws real shapes, scaled to fit, with corridors lighter and only visited places shown. **Once a room
+    is clear, its doors show** (decided Nov 28) as small marks on its edges: bright yellow = leads somewhere you
+    haven't been, dim = explored. Secret doors appear once their wall is broken.
+- **Free-size rooms:** `RoomTemplate2.customSize` (tiles) and free doors (`Door.free` + `opening`). The V2 generator skips
+  them (`IsGridRoom`). New V2 Room has **Tall pocket 16×24**, **Tall shaft 16×48** and **Custom size**, with door spots
+  spaced along every wall (side doors every 5 tiles up, top/bottom every 7 across).
+  *Later:* click anywhere on a wall to add a door spot.
+  **Odd sizes (noted Nov 28):** the user may start making odd-width rooms (a true center tile for ropes, orbs, pillars).
+  V3 handles any size. Open idea, **on hold:** make top/bottom doors 5 wide in odd-width rooms so they can be centered
+  (4-wide doors land half a tile off-center there). Rule of thumb meanwhile: centered features are 2/4 wide in even
+  rooms and 1/3/5 wide in odd ones.
+- **Menus:** **Use Generation V3 (corridors)** switches every non-boss floor (and sets corridor art); **Use Generation
+  V2 (grid)** switches back. Rebuilding V2 content keeps V3 floors on V3.
+
 ### Room design guide (v2, by size)
 Guidelines for hand-made rooms (step 4) and for improving the placeholder builder. Numbers come from the current movement.
 
@@ -428,6 +521,9 @@ chambers. Outcrop halls are a long branch out into the open.
   - **Solid layer:** Wall, Floor, Ceiling and Bark (full blocks), Platform (top half, thin), Mushroom (bounces you),
     **Pogo Orb** (not solid; down-slash it to bounce; one orb per tile), **Rope** (a vertical run of rope tiles is
     one climbable rope), **Plank** (jump-through platform, top half of the cell).
+  - **Ropes layer** (added Nov 28): ropes live on their own layer, drawn over Solid, so a rope can run through planks,
+    floors or platforms. Every bake moves rope tiles from any other layer onto it. **Room Tools ▸ Bake All Hand Rooms**
+    bakes every hand room in one go (handy after tool changes like this).
   - **LockSpikes layer:** spikes that pop up when the room locks for a fight and retract when it's cleared (paint
     anywhere, even in doorways). The door buttons ignore clicks while a paint tool is active.
   - **Hazards layer:** Thorns (bottom half, hurts), Sap (slows you).
@@ -498,6 +594,17 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
   (elite). It can't act or be hurt until then.
 - **Elites:** 5% chance per room (+2% per floor), always in challenge rooms; never a Caterpillar. +80% HP, +0.3 knockback
   resist, ×2+2 shinies, and a pulsing golden aura.
+
+### Per-room enemies (decided and built, Nov 28)
+- **Enemy types per room** (`RoomTemplate2.enemyTypes`): optional. If set, the room only spawns those types. The
+  **amount still comes from the floor's scaling** (room size, depth, pacing budget). Empty = the floor's usual pool.
+- **Spawn markers** (`EnemySpawnMarker`, "Add enemy spawn" on a hand room):
+  - **Placement:** a hand-placed spot where the enemy's feet go.
+  - **Settings:** a specific enemy, or "any" (from the room's pool, fitting the budget); a **chance** (1 = always,
+    lower = occasionally); **counts toward budget** (on by default, so the room doesn't get extra enemies); an
+    optional **elite**.
+  - **When the fight starts:** markers roll first and spawn exactly there with the normal warning. The remaining
+    budget is filled as usual, with the planner keeping clear of the markers.
 
 ### Floor pacing and room roles (decided and built, Nov 28)
 - **Main-path curve:** fight budgets ramp from **0.75×** after the start to **1.25×** at the exit, and every 3rd path
@@ -1291,6 +1398,7 @@ from source at `~/src/aseprite/build/bin/aseprite` (personal use).
 | Setup Enemy Art | Puts `Art/Enemies/<Name>.aseprite` into `Enemy_<Name>` (1.25× scale, flash material) | Safe prefab editing |
 | Apply Enemy AI Profiles | Movement abilities per enemy | Safe prefab editing |
 | Rebuild Termite as Shooter | Converts the Termite to `EnemyShooter`, sets 1.5 s level shots | Safe prefab editing |
+| Use Generation V3 (corridors) / Use Generation V2 (grid) | Switch every non-boss floor between the corridor generator and the grid one (V3 also sets corridor art) | Floor settings |
 | Room Tools ▸ New V2 Room… | A hand-made room prefab in `Prefabs/RoomsV2/Hand`: size, biome, idea; frame painted, door spots marked; opens it with the Tile Palette | Nothing (refuses existing names) |
 | Room Tools ▸ Bake & Validate | Tiles → box colliders, chosen doors → openings + blockers, fallback spawn points; runs the validator; adds the room to its biome's floors | That room's `Baked` child and door list |
 | Room Tools ▸ Play This Room | Bakes, then runs just that room in `Scenes/RoomTest.unity` (R = new fight, dying restarts) | RoomTest scene settings |
@@ -1337,9 +1445,27 @@ straight into the project. Hand-made files with the same names replace them.
 2. Variant layers and idea tags (built).
 3. Floor pacing plus traversal, challenge and secret rooms (built).
 4. Tilemap room tools (**built Nov 28**: New V2 Room, paint tiles + palette, clickable door markers, Bake & Validate,
-   Play This Room). **Next: the user hand-paints rooms** (beginner approach in the room design guide).
+   Play This Room), plus lock spikes, pogo orbs, ropes, jump-through planks and the mantle.
+   **Next: Generation v3** (rooms joined by corridors, Gungeon-style; see §5). The user is hand-making one or two
+   reference rooms per size.
 5. Readability: landmarks, exit cues, minimap reveal (the minimap already shows only visited rooms).
 6. Biome mechanics (Canopy: wind, swaying branches, bounce leaves; Trunk: sap, mushrooms, breakable bark floors).
+
+**Status update (Nov 28, evening):**
+- **Built since the roadmap:** Generation v3 (corridors, Gungeon-style; switch with Use Generation V3/V2), tall and
+  custom-size rooms, minimap doors after clearing, trap corridors with a 5-tile safe zone, the paint tiles Wood, Log
+  End, Spike Trap and Wind (×4), a Ropes layer (ropes overlap planks), ropes through planks (climb up onto a plank,
+  Down to grab), per-room enemy types and spawn markers, door checkboxes and a Show guides toggle in the room
+  inspector, and Bake All Hand Rooms.
+- **User's rooms:** Canopy_Hand_01–03 (hand-made, V3 floors).
+- **Uncommitted** at this point: everything since commit 93a897a (ask before committing).
+- **Known Unity issue:** two editor freezes while using Tile Palette dropdowns (Linux/Wayland). Switch layers by
+  clicking Grid ▸ <layer> in the Hierarchy instead. If Unity freezes, press Esc, or the process can be stopped (rooms
+  auto-save in prefab mode).
+- **Next request (after compaction):** design two new enemies: (1) a **large, tanky charger**, (2) a **spider that
+  shoots webs and jumps at you**.
+- **Offered, not decided:** a bake note for solid-looking blocks painted on Decor; 5-wide centered doors for
+  odd-width rooms (on hold).
 
 **Open decisions:** rework or remove Lucky Bottle Cap and Ringtail Talisman (flagged)? Boss 1 choice? Run length (currently 2 levels × 3 floors)?
 

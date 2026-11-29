@@ -19,7 +19,7 @@ GameObject:
   - component: {fileID: 807133243259460892}
   - component: {fileID: 6060616919112839208}
   - component: {fileID: 4616069361950704792}
-  - component: {fileID: 6684295159939585631}
+  - component: {fileID: 997654608693992118}
   m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
@@ -184,6 +184,15 @@ MonoBehaviour:
   groundCheckDepth: 0.08
   standOnEnemies: 1
   visual: {fileID: 5300022240941817142}
+  shadowDashGrace: 0.15
+  mantleEnabled: 1
+  mantleReach: 0.9
+  mantleMaxRiseSpeed: 2.5
+  mantleTime: 0.1
+  climbUpSpeed: 4.5
+  climbDownSpeed: 6.5
+  ropeJumpMultiplier: 0.85
+  dropThroughTime: 0.3
   maxMoveSpeedBonus: 0.5
 --- !u!114 &7160883670862555656
 MonoBehaviour:
@@ -294,7 +303,9 @@ MonoBehaviour:
   landFullFallSpeed: 20
   airLaunchThreshold: 8
   returnSpeed: 14
---- !u!114 &6684295159939585631
+  shadowDashTint: {r: 0.55, g: 0.45, b: 0.95, a: 0.55}
+  iFrameBlinkRate: 14
+--- !u!114 &997654608693992118
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -325,6 +336,7 @@ MonoBehaviour:
   hurt: hurt
   focus: focus
   death: death
+  climb: climb
   defaultOneShotTime: 0.3
 --- !u!1 &2340705759891033254
 GameObject:
@@ -358,7 +370,7 @@ Transform:
   - {fileID: 8011375893655516979}
   - {fileID: 6132327512904743037}
   - {fileID: 3575743958849394706}
-  - {fileID: 1102948956802039880}
+  - {fileID: 1538640314115828673}
   m_Father: {fileID: 8928325953448755879}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3750617438743132269
@@ -637,7 +649,7 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!1001 &7069512202422239045
+--- !u!1001 &8651376303573849292
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -698,8 +710,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: -8435245712485981826, guid: a726bd1dc96e6762c937f32f9f68629e, type: 3}
---- !u!4 &1102948956802039880 stripped
+--- !u!4 &1538640314115828673 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7878350319992209165, guid: a726bd1dc96e6762c937f32f9f68629e, type: 3}
-  m_PrefabInstance: {fileID: 7069512202422239045}
+  m_PrefabInstance: {fileID: 8651376303573849292}
   m_PrefabAsset: {fileID: 0}

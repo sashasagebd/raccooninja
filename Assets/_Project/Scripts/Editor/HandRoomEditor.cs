@@ -39,7 +39,7 @@ namespace Raccooninja.EditorTools
 
             EditorGUILayout.HelpBox(
                 "1. In the Tile Palette pick \"Raccooninja Rooms\" and the layer to paint (Solid: walls, floors, platforms, " +
-                "mushrooms, pogo orbs, ropes, jump-through planks · Hazards: thorns, sap · Decor: looks only · LockSpikes: spikes that pop up while the room is " +
+                "mushrooms, pogo orbs, jump-through planks, spike traps · Ropes: ropes (they can overlap other tiles) · Hazards: thorns, sap, wind (up/down/left/right) · Decor: looks only · LockSpikes: spikes that pop up while the room is " +
                 "locked for a fight and retract when it's cleared; paint them anywhere, even in doorways).\n" +
                 "2. With the Move tool (W) active, click the door boxes in the Scene view to turn doors on (green) or off (grey); while a paint brush is active they're just markers, so you can paint over doorways. Yellow = door you can't " +
                 "reach from inside (fine for ceiling entries).\n" +
@@ -58,8 +58,17 @@ namespace Raccooninja.EditorTools
                 EditorUtility.SetDirty(hand);
                 EditorUtility.SetDirty(room);
             }
-            EditorGUILayout.LabelField("Size", $"{room.sizeInCells.x}×{room.sizeInCells.y} cells ({room.SizeInUnits.x}×{room.SizeInUnits.y} units)");
-            EditorGUILayout.LabelField("Doors on", hand.doorMarkers.Count(m => m && m.isDoor).ToString());
+            EditorGUILayout.LabelField("Size", $"{room.SizeInUnits.x}×{room.SizeInUnits.y} tiles");
+            DoorList(hand, room);
+            EnemySection(hand, room);
+            bool guides = EditorGUILayout.Toggle(new GUIContent("Show guides", "Blue overlays: drop lanes under ceiling doors, keep-clear over floor holes."), hand.showGuides);
+            if (guides != hand.showGuides)
+            {
+                Undo.RecordObject(hand, "Show guides");
+                hand.showGuides = guides;
+                EditorUtility.SetDirty(hand);
+                SceneView.RepaintAll();
+            }
 
             EditorGUILayout.Space();
             using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(path)))
@@ -85,7 +94,94 @@ namespace Raccooninja.EditorTools
             EditorGUILayout.PropertyField(serializedObject.FindProperty("hazards"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("decor"));
             EditorGUILayout.PropertyField(serializedObject.FindProperty("lockSpikes"));
+            EditorGUILayout.PropertyField(serializedObject.FindProperty("ropes"));
             serializedObject.ApplyModifiedProperties();
+        }
+
+        private static bool enemiesFoldout = true;
+
+        /// <summary>Room enemy types + hand-placed spawn markers.</summary>
+        private static void EnemySection(HandRoom hand, RoomTemplate2 room)
+        {
+            var markers = hand.GetComponentsInChildren<EnemySpawnMarker>(true);
+            enemiesFoldout = EditorGUILayout.Foldout(enemiesFoldout,
+                $"Enemies ({(room.enemyTypes.Count(e => e) == 0 ? "floor's usual types" : room.enemyTypes.Count(e => e) + " chosen types")}, {markers.Length} spawn markers)", true);
+            if (!enemiesFoldout) return;
+            EditorGUI.indentLevel++;
+            var so = new SerializedObject(room);
+            EditorGUILayout.PropertyField(so.FindProperty("enemyTypes"),
+                new GUIContent("Enemy types", "Only these spawn here (the amount still comes from the floor's scaling). Empty = the floor's usual enemies. Drag enemy prefabs from Assets/_Project/Prefabs."), true);
+            so.ApplyModifiedProperties();
+
+            foreach (var m in markers)
+            {
+                EditorGUILayout.BeginHorizontal();
+                string what = (m.enemy ? m.enemy.name.Replace("Enemy_", "") : "any") + (m.chance < 1f ? $" · {m.chance:P0}" : " · always") + (m.elite ? " · elite" : "");
+                EditorGUILayout.LabelField(m.name, what);
+                if (GUILayout.Button("Select", GUILayout.Width(60))) Selection.activeGameObject = m.gameObject;
+                EditorGUILayout.EndHorizontal();
+            }
+            if (GUILayout.Button("Add enemy spawn"))
+            {
+                Transform points = hand.transform.Find("Points");
+                if (points == null)
+                {
+                    points = new GameObject("Points").transform;
+                    points.SetParent(hand.transform, false);
+                    Undo.RegisterCreatedObjectUndo(points.gameObject, "Add enemy spawn");
+                }
+                var go = new GameObject($"EnemySpawn_{markers.Length + 1}");
+                go.transform.SetParent(points, false);
+                go.transform.localPosition = new Vector3(room.SizeInUnits.x * 0.5f, 1f, 0f); // on the floor, mid-room
+                go.AddComponent<EnemySpawnMarker>();
+                Undo.RegisterCreatedObjectUndo(go, "Add enemy spawn");
+                Selection.activeGameObject = go; // move it with the Move tool (W), set enemy/chance in the Inspector
+            }
+            EditorGUILayout.HelpBox("Spawn markers: put the marker's center where the enemy's feet go (on a floor or platform). " +
+                                    "Each rolls its chance when the fight starts and uses up part of the room's normal enemy amount.", MessageType.None);
+            EditorGUI.indentLevel--;
+        }
+
+        private static bool doorsFoldout = true;
+
+        /// <summary>Every door spot with a checkbox (works without clicking in the Scene view).</summary>
+        private static void DoorList(HandRoom hand, RoomTemplate2 room)
+        {
+            int on = hand.doorMarkers.Count(m => m && m.isDoor);
+            doorsFoldout = EditorGUILayout.Foldout(doorsFoldout, $"Doors ({on} on of {hand.doorMarkers.Count(m => m)} spots)", true);
+            if (!doorsFoldout) return;
+            EditorGUI.indentLevel++;
+            foreach (Side side in new[] { Side.Left, Side.Right, Side.Up, Side.Down })
+            {
+                var list = hand.doorMarkers.Where(m => m && m.side == side)
+                    .OrderBy(m => side is Side.Left or Side.Right ? m.Opening(room.sizeInCells).y : m.Opening(room.sizeInCells).x).ToList();
+                if (list.Count == 0) continue;
+                string wall = side switch { Side.Left => "Left wall", Side.Right => "Right wall", Side.Up => "Ceiling", _ => "Floor" };
+                EditorGUILayout.LabelField(wall, EditorStyles.miniBoldLabel);
+                foreach (var m in list)
+                {
+                    Rect o = m.Opening(room.sizeInCells);
+                    string where = side is Side.Left or Side.Right ? $"{o.y:0} tiles up" : $"{o.x:0} tiles from the left";
+                    EditorGUILayout.BeginHorizontal();
+                    bool door = EditorGUILayout.ToggleLeft(where, m.isDoor, GUILayout.Width(190));
+                    using (new EditorGUI.DisabledScope(!m.isDoor))
+                    {
+                        bool reach = EditorGUILayout.ToggleLeft(new GUIContent("reachable", "Can the player get to this door from inside the room?"), m.reachable, GUILayout.Width(90));
+                        if (reach != m.reachable) { Undo.RecordObject(m, "Door reachable"); m.reachable = reach; Changed(hand, m); }
+                    }
+                    EditorGUILayout.EndHorizontal();
+                    if (door != m.isDoor) { Undo.RecordObjects(new Object[] { m, hand }, "Toggle door"); m.isDoor = door; Changed(hand, m); }
+                }
+            }
+            EditorGUI.indentLevel--;
+        }
+
+        private static void Changed(HandRoom hand, DoorMarker m)
+        {
+            hand.baked = false;
+            EditorUtility.SetDirty(m);
+            EditorUtility.SetDirty(hand);
+            SceneView.RepaintAll();
         }
 
         /// <summary>Clickable door boxes in the Scene view.</summary>
@@ -145,24 +241,34 @@ namespace Raccooninja.EditorTools
     {
         private string roomName = "Canopy_Hand_01";
         private int sizeIndex;
+        private Vector2Int customTiles = new(20, 30);
         private RoomBiome biome = RoomBiome.Canopy;
         private string idea = "";
-        private static readonly Vector2Int[] Sizes = { new(1, 1), new(2, 1), new(1, 2), new(1, 3), new(2, 2) };
+        // cells for grid rooms; tiles (x100) mark the free-size presets
+        private static readonly Vector2Int[] Sizes = { new(1, 1), new(2, 1), new(1, 2), new(1, 3), new(2, 2), new(-16, -24), new(-16, -48), new(-1, -1) };
         private static readonly string[] SizeNames =
         {
             "1×1 Pocket (24×16)", "2×1 Hall (48×16)", "1×2 Short shaft (24×32)", "1×3 Deep shaft (24×48)", "2×2 Arena (48×32)",
+            "Tall pocket (16×24) · V3 only", "Tall shaft (16×48) · V3 only", "Custom size… · V3 only",
         };
 
         public static void Open()
         {
             var w = GetWindow<NewRoomWindow>(true, "New V2 Room");
-            w.minSize = new Vector2(360, 190);
+            w.minSize = new Vector2(380, 220);
         }
 
         private void OnGUI()
         {
             roomName = EditorGUILayout.TextField("Name", roomName);
             sizeIndex = EditorGUILayout.Popup("Size", sizeIndex, SizeNames);
+            Vector2Int pick = Sizes[sizeIndex];
+            if (pick == new Vector2Int(-1, -1))
+            {
+                customTiles = EditorGUILayout.Vector2IntField("Size in tiles", customTiles);
+                customTiles = Vector2Int.Max(customTiles, new Vector2Int(10, 10));
+            }
+            if (pick.x < 0) EditorGUILayout.HelpBox("Free-size rooms only appear on floors using Generation V3 (corridors).", MessageType.None);
             biome = (RoomBiome)EditorGUILayout.EnumPopup("Biome", biome);
             idea = EditorGUILayout.TextField(new GUIContent("Idea", "One sentence, e.g. \"thorn pit with two pogo targets\""), idea);
             EditorGUILayout.HelpBox("Start with 1×1 pockets. Write the idea first; if it doesn't fit in one sentence, the room is doing too much.", MessageType.None);
@@ -170,7 +276,9 @@ namespace Raccooninja.EditorTools
                 if (GUILayout.Button("Create and open", GUILayout.Height(28)))
                 {
                     string safe = string.Concat(roomName.Trim().Select(ch => char.IsLetterOrDigit(ch) || ch == '_' || ch == '-' ? ch : '_'));
-                    if (RoomTools.CreateRoom(safe, Sizes[sizeIndex], biome, idea) != null) Close();
+                    Vector2Int tiles = pick == new Vector2Int(-1, -1) ? customTiles : pick.x < 0 ? -pick : Vector2Int.zero;
+                    Vector2Int cells = pick.x > 0 ? pick : Vector2Int.one;
+                    if (RoomTools.CreateRoom(safe, cells, biome, idea, tiles) != null) Close();
                 }
         }
     }

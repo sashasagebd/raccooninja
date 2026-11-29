@@ -16,7 +16,11 @@ namespace Raccooninja
         public bool reachable = true;
 
         /// <summary>The opening in room-local units (what the generator uses).</summary>
-        public Rect Opening(Vector2Int roomSize) =>
+        [Tooltip("Free placement (rooms of any size): use 'opening' instead of cell + slot.")]
+        public bool free;
+        public Rect opening;
+
+        public Rect Opening(Vector2Int roomSize) => free ? opening :
             DoorGeometry.Opening(new DoorInfo { Cell = cell, Side = side, Slot = slot, Reachable = reachable }, roomSize);
 
         private void OnDrawGizmos()

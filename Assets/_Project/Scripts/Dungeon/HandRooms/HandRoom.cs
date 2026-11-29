@@ -23,8 +23,12 @@ namespace Raccooninja
         public Tilemap decor;
         [Tooltip("Spikes that pop up when the room locks for a fight and retract once it's cleared. Paint anywhere, even in doorways.")]
         public Tilemap lockSpikes;
+        [Tooltip("Ropes. Their own layer, so a rope can run through planks, floors or platforms.")]
+        public Tilemap ropes;
         public List<DoorMarker> doorMarkers = new();
         [Tooltip("Set by Bake & Validate; cleared when you change doors.")]
         public bool baked;
+        [Tooltip("Blue design-guide overlays in the Scene view (drop lanes under ceiling doors, keep-clear over floor holes).")]
+        public bool showGuides = true;
     }
 }

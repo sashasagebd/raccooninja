@@ -22,6 +22,8 @@ namespace Raccooninja
         public FloorLayout Layout { get; private set; }
         /// <summary>V2 layout (null on V1 floors).</summary>
         public LayoutV2 LayoutV2 { get; private set; }
+        /// <summary>V3 layout: free rooms + corridors (null otherwise).</summary>
+        public LayoutV3 LayoutV3 { get; private set; }
         public Room CurrentRoom { get; private set; }
         /// <summary>Cell → room. Multi-cell rooms appear once per cell they cover.</summary>
         public IReadOnlyDictionary<Vector2Int, Room> Rooms => cellToRoom;
@@ -58,7 +60,8 @@ namespace Raccooninja
 
             // Boss floors still use the V1 linear layout for now.
             bool v2 = config.generation == GenerationVersion.V2_VariedRooms && !config.isBossFloor;
-            Room start = v2 ? BuildV2(rng) : BuildV1(rng);
+            bool v3 = config.generation == GenerationVersion.V3_Corridors && !config.isBossFloor;
+            Room start = v3 ? BuildV3(rng) : v2 ? BuildV2(rng) : BuildV1(rng);
 
             Physics2D.SyncTransforms(); // rooms were just placed; their colliders feed the nav graphs used below
             int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
@@ -117,6 +120,7 @@ namespace Raccooninja
             CurrentRoom = null;
             Layout = null;
             LayoutV2 = null;
+            LayoutV3 = null;
             if (floorRoot) Destroy(floorRoot.gameObject);
             floorRoot = null;
         }
@@ -200,8 +204,9 @@ namespace Raccooninja
         private Room BuildV2(Random rng)
         {
             cellSize = DoorGeometry.CellSize;
-            var inside = config.v2Templates.Where(t => t).Select(t => t.ToInfo()).ToList();
-            var outside = config.v2OutsideTemplates.Where(t => t).Select(t => t.ToInfo()).ToList();
+            // V2 only uses rooms that fit its grid (custom-size / free-door rooms are V3-only)
+            var inside = config.v2Templates.Where(t => t && t.IsGridRoom).Select(t => t.ToInfo()).ToList();
+            var outside = config.v2OutsideTemplates.Where(t => t && t.IsGridRoom).Select(t => t.ToInfo()).ToList();
             if (inside.Count == 0)
                 throw new InvalidOperationException($"FloorConfig '{config.name}' uses V2 but has no V2 templates. " +
                                                     "Run Raccooninja ▸ Build Generation V2 Content.");
@@ -313,6 +318,211 @@ namespace Raccooninja
             }
         }
 
+        // ================================================================== V3: free rooms + corridors
+
+        private Room BuildV3(Random rng)
+        {
+            var inside = config.v2Templates.Where(t => t).Select(t => t.ToInfoV3()).Where(t => t.Exits.Count > 0).ToList();
+            var outside = config.v2OutsideTemplates.Where(t => t).Select(t => t.ToInfoV3()).Where(t => t.Exits.Count > 0).ToList();
+            if (inside.Count == 0)
+                throw new InvalidOperationException($"FloorConfig '{config.name}' uses V3 but has no room templates. " +
+                                                    "Run Raccooninja ▸ Build Generation V2 Content.");
+            LayoutSettingsV3 settings = config.ToLayoutSettingsV3();
+            settings.IncludeBath = includeBath;
+            LayoutV3 = FloorLayoutGeneratorV3.Generate(settings, inside, outside, rng);
+            if (LayoutV3 == null)
+                throw new InvalidOperationException($"V3 generation failed for '{config.name}'. Add rooms with more exits.");
+
+            var roomOf = new Dictionary<RoomV3, Room>();
+            Room start = null;
+            foreach (RoomV3 gen in LayoutV3.Rooms)
+            {
+                var prefab = (RoomTemplate2)gen.T.Source;
+                var origin = new Vector2(gen.X, gen.Y);
+                RoomTemplate2 instance = Instantiate(prefab, origin, Quaternion.identity, floorRoot);
+                instance.name = $"{gen.Type} #{gen.Id} ({prefab.name})";
+
+                var doors = new List<(GameObject, bool)>();
+                var openDoors = new List<DoorInfo>();
+                var openExits = new List<(Side, Rect)>();
+                DoorInfo exitDoor = null;
+                Vector2 exitPoint = default;
+                for (int di = 0; di < instance.doors.Count; di++)
+                {
+                    var d = instance.doors[di];
+                    ExitV3 exit = gen.T.Exits.FirstOrDefault(e => e.Door == di);
+                    bool used = exit != null && gen.Used.Contains(exit);
+                    bool isHole = exit != null && exit == gen.FloorExit;
+                    // the secret room's doorway stays walled up until the wall is broken
+                    bool secretLink = used && !isHole && LinkTo(gen, exit) is CorridorV3 link &&
+                                      (link.A.Type == RoomType.Secret || link.B.Type == RoomType.Secret);
+                    if (isHole)
+                    {
+                        exitDoor = RoomTemplate2.ToDoorInfo(d);
+                        Rect hole = instance.OpeningOf(d);
+                        exitPoint = origin + new Vector2(hole.center.x, hole.yMin);
+                    }
+                    else if (used && !secretLink)
+                    {
+                        openDoors.Add(RoomTemplate2.ToDoorInfo(d));
+                        openExits.Add((d.side, instance.OpeningOf(d)));
+                    }
+                    doors.Add((d.blocker, (used && !secretLink) || isHole));
+                }
+
+                var room = instance.gameObject.AddComponent<Room>();
+                room.Init(new RoomSetup
+                {
+                    Type = gen.Type,
+                    Zone = gen.Zone,
+                    Cells = new CellRect(0, 0, prefab.sizeInCells.x, prefab.sizeInCells.y),
+                    Bounds = new Rect(origin, instance.SizeInUnits),
+                    Doors = doors,
+                    EnemySpawns = instance.enemySpawnPoints,
+                    RewardSpawn = instance.rewardSpawn,
+                    PlayerSpawn = instance.playerSpawn,
+                    OpenDoors = openDoors,
+                    OpenExits = openExits,
+                    ExitDoor = exitDoor,
+                }, config, new Random(rng.Next()));
+                allRooms.Add(room);
+                roomOf[gen] = room;
+                if (gen == LayoutV3.Start) start = room;
+                if (gen == LayoutV3.Exit) CreateExit(room, exitPoint, DoorGeometry.VerticalDoorWidth + 2f);
+            }
+
+            // corridors (small non-combat rooms); secret corridors hide behind a breakable wall on the outer room's side
+            foreach (CorridorV3 cor in LayoutV3.Corridors)
+            {
+                Room a = roomOf[cor.A], b = roomOf[cor.B];
+                Room corridorRoom = BuildCorridor(cor, a.Zone, rng);
+                bool secret = cor.B.Type == RoomType.Secret || cor.A.Type == RoomType.Secret;
+                if (!secret) continue;
+                RoomV3 outerGen = cor.B.Type == RoomType.Secret ? cor.A : cor.B;
+                RoomV3 secretGen = cor.B.Type == RoomType.Secret ? cor.B : cor.A;
+                ExitV3 outerExit = outerGen == cor.A ? cor.ExitA : cor.ExitB;
+                ExitV3 secretExit = secretGen == cor.A ? cor.ExitA : cor.ExitB;
+                Room outer = roomOf[outerGen], secretRoom = roomOf[secretGen];
+                GameObject outerBlocker = outer.GetComponent<RoomTemplate2>().doors[outerExit.Door].blocker;
+                GameObject secretBlocker = secretRoom.GetComponent<RoomTemplate2>().doors[secretExit.Door].blocker;
+                secretRoom.Hidden = true;
+                corridorRoom.Hidden = true;
+                var outerTemplate = outer.GetComponent<RoomTemplate2>();
+                var outerDoor = outerTemplate.doors[outerExit.Door];
+                var secretTemplate = secretRoom.GetComponent<RoomTemplate2>();
+                var secretDoor = secretTemplate.doors[secretExit.Door];
+                if (outerBlocker) BreakableWall.Attach(outerBlocker, () =>
+                {
+                    outer.RevealDoor(outerBlocker);
+                    outer.AddOpenExit(outerDoor.side, outerTemplate.OpeningOf(outerDoor));
+                    if (secretBlocker) secretRoom.RevealDoor(secretBlocker);
+                    secretRoom.AddOpenExit(secretDoor.side, secretTemplate.OpeningOf(secretDoor));
+                });
+            }
+
+            // pacing along the main path
+            var path = LayoutV3.Path.Select(g => roomOf[g]).Where(r => r.Type == RoomType.Combat).ToList();
+            for (int k = 0; k < path.Count; k++)
+            {
+                float t = path.Count > 1 ? k / (float)(path.Count - 1) : 0f;
+                path[k].BudgetScale = (k % 3 == 2 && k < path.Count - 1) ? 0.5f : Mathf.Lerp(0.75f, 1.25f, t);
+            }
+            return start;
+        }
+
+        private CorridorV3 LinkTo(RoomV3 room, ExitV3 exit) =>
+            LayoutV3.Corridors.FirstOrDefault(c => (c.A == room && c.ExitA == exit) || (c.B == room && c.ExitB == exit));
+
+        /// <summary>Corridor geometry from the layout (walls, ropes, thorns, pogo orbs) wrapped in a non-combat Room.</summary>
+        private Room BuildCorridor(CorridorV3 cor, RoomZone zone, Random rng)
+        {
+            var go = new GameObject($"Corridor {cor.Kind} ({cor.A.Id}→{cor.B.Id})");
+            go.transform.SetParent(floorRoot, false);
+            int ground = LayerMask.NameToLayer("Ground"), enemyAttack = LayerMask.NameToLayer("EnemyAttack");
+
+            foreach (var r in cor.Interior)  // dark backdrop so the corridor isn't a window into the void
+                Piece(go.transform, "Backdrop", ToRect(r), null, config.corridorBackdrop, 0, false, false, -20);
+            foreach (var r in cor.Solids)
+                Piece(go.transform, "Wall", ToRect(r), config.corridorWall, config.corridorWallTint, ground, true, false, 0);
+            foreach (var r in cor.Ropes)
+            {
+                var rope = Piece(go.transform, "Rope", new Rect(r.x + 0.3f, r.y, 0.4f, r.h), config.corridorRope,
+                                 new Color(0.7f, 0.55f, 0.32f), 0, true, true, 1);
+                rope.AddComponent<Climbable>();
+            }
+            foreach (var r in cor.Thorns)
+                Piece(go.transform, "Thorns", new Rect(r.x, r.y, r.w, 0.5f), config.corridorThorns, new Color(0.9f, 0.25f, 0.3f),
+                      enemyAttack, true, true, 1).AddComponent<Hazard>();
+            foreach (var r in cor.PogoOrbs)
+                Piece(go.transform, "PogoOrb", new Rect(r.x + 0.1f, r.y + 0.1f, 0.8f, 0.8f), config.corridorOrb,
+                      new Color(0.45f, 0.75f, 1f), enemyAttack, true, true, 2).AddComponent<Pogoable>();
+
+            var b = cor.Bounds;
+            var room = go.AddComponent<Room>();
+            room.Init(new RoomSetup
+            {
+                Type = RoomType.Corridor, Zone = zone, Cells = new CellRect(0, 0, 1, 1),
+                Bounds = new Rect(b.x, b.y, b.w, b.h), Doors = new List<(GameObject, bool)>(),
+                OpenDoors = new List<DoorInfo>(),
+            }, config, new Random(rng.Next()));
+            allRooms.Add(room);
+
+            // contents: a few shinies, or a lone weak enemy
+            var spots = cor.FloorSpots.OrderBy(sp => sp.x).ToList();
+            if (cor.HasShinies && spots.Count >= 3)
+                for (int i = -1; i <= 1; i++) // three shinies around the middle, 2 tiles apart
+                {
+                    var sp = spots[Mathf.Clamp(spots.Count / 2 + i * 2, 0, spots.Count - 1)];
+                    ShinyPickup.Spawn(new Vector2(sp.x + 0.5f, sp.y + 0.8f), go.transform, 1);
+                }
+            if (cor.HasEnemy && spots.Count >= 3)
+            {
+                var pool = config.IsOutsideZone(zone) && config.outsideEnemyPrefabs.Count > 0 ? config.outsideEnemyPrefabs : config.enemyPrefabs;
+                GameObject weak = pool.Where(p => p).OrderBy(p => p.GetComponent<EnemyBase>() is EnemyBase e ? e.ThreatCost : 9).FirstOrDefault();
+                if (weak)
+                {
+                    var sp = spots[spots.Count / 2];
+                    var col = weak.GetComponent<BoxCollider2D>();
+                    float feet = col ? (col.size.y * 0.5f - col.offset.y) * Mathf.Abs(weak.transform.localScale.y) : 0.5f;
+                    Instantiate(weak, new Vector2(sp.x + 0.5f, sp.y + feet + 0.05f), Quaternion.identity, go.transform);
+                }
+            }
+            return room;
+        }
+
+        private static Rect ToRect(IRect r) => new(r.x, r.y, r.w, r.h);
+
+        /// <summary>One box of corridor geometry: tiled sprite (or flat color) plus an optional collider.</summary>
+        private static GameObject Piece(Transform parent, string name, Rect r, Sprite sprite, Color color, int layer,
+                                        bool collider, bool trigger, int order)
+        {
+            var go = new GameObject(name) { layer = Mathf.Max(0, layer) };
+            go.transform.SetParent(parent, false);
+            go.transform.position = r.center;
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sortingOrder = order;
+            sr.color = color;
+            if (sprite)
+            {
+                sr.sprite = sprite;
+                sr.drawMode = SpriteDrawMode.Tiled;
+                sr.tileMode = SpriteTileMode.Continuous;
+                sr.size = r.size;
+            }
+            else
+            {
+                sr.sprite = ProceduralSprites.Square;
+                go.transform.localScale = new Vector3(r.width, r.height, 1f);
+            }
+            if (collider)
+            {
+                var box = go.AddComponent<BoxCollider2D>();
+                box.isTrigger = trigger;
+                if (sprite) box.size = r.size; // (scaled squares already match)
+            }
+            return go;
+        }
+
         // ================================================================== shared
 
         private void CreateExit(Room room, Vector2 holeCenter, float width)
@@ -358,9 +568,17 @@ namespace Raccooninja
 
         private void Update()
         {
-            if (player == null || config == null || cellToRoom.Count == 0) return;
+            if (player == null || config == null || allRooms.Count == 0) return;
             Vector2 p = player.position;
-            if (!cellToRoom.TryGetValue(WorldToCell(p), out Room room)) return;
+            Room room = null;
+            if (LayoutV3 != null)
+            {
+                // free placement: find the room/corridor whose bounds hold the player
+                if (CurrentRoom && CurrentRoom.Contains(p)) room = CurrentRoom;
+                else foreach (var r in allRooms) if (r.Contains(p)) { room = r; break; }
+                if (room == null) return;
+            }
+            else if (!cellToRoom.TryGetValue(WorldToCell(p), out room)) return;
 
             if (room != CurrentRoom)
             {

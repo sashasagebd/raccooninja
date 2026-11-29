@@ -23,6 +23,8 @@ namespace Raccooninja
         public List<DoorInfo> OpenDoors;
         /// <summary>V2 exit room: the floor-hole door you drop through to the next floor.</summary>
         public DoorInfo ExitDoor;
+        /// <summary>V3: the open exits as room-local rects (works for free doors too). Overrides OpenDoors for spawning.</summary>
+        public List<(Side side, Rect rect)> OpenExits;
     }
 
     /// <summary>
@@ -64,6 +66,17 @@ namespace Raccooninja
         private NavArea navArea;
         private List<(GameObject blocker, bool connected)> doors = new();
         private Transform[] enemySpawns = Array.Empty<Transform>();
+        private List<(Side side, Rect rect)> openExits;
+
+        /// <summary>V3: the room's open exits (room-local rects), for the minimap. Empty on V1/V2 rooms.</summary>
+        public IReadOnlyList<(Side side, Rect rect)> OpenExits => openExits ?? (IReadOnlyList<(Side, Rect)>)Array.Empty<(Side, Rect)>();
+
+        /// <summary>A hidden exit became usable (secret wall broken).</summary>
+        public void AddOpenExit(Side side, Rect rect)
+        {
+            openExits ??= new List<(Side, Rect)>();
+            openExits.Add((side, rect));
+        }
         private readonly List<Health> alive = new();
         private List<GameObject> pendingWave = new();
         private Vector2 lastPlayerPos;
@@ -107,6 +120,7 @@ namespace Raccooninja
             PlayerSpawn = setup.PlayerSpawn;
             OpenDoors = setup.OpenDoors ?? new List<DoorInfo>();
             ExitDoor = setup.ExitDoor;
+            openExits = setup.OpenExits;
             config = floorConfig;
             rng = random;
             ApplyVariants();
@@ -170,6 +184,9 @@ namespace Raccooninja
             List<GameObject> enemies = config.IsOutsideZone(Zone) && config.outsideEnemyPrefabs.Count > 0
                 ? config.outsideEnemyPrefabs
                 : config.enemyPrefabs;
+            // a room can choose its own enemy types (the amount still comes from the floor's scaling)
+            var template = GetComponent<RoomTemplate2>();
+            if (template && template.enemyTypes.Count(e => e) > 0) enemies = template.enemyTypes.Where(e => e).ToList();
             if (enemies.Count == 0) return;
 
             int min = Mathf.Max(0, config.enemiesPerRoom.x);
@@ -177,6 +194,23 @@ namespace Raccooninja
             int extra = Mathf.Max(0, Cells.w * Cells.h - 1);            // bigger rooms: +1 enemy's worth per extra cell
             int wanted = rng.Next(min, max + 1) + extra;
             int budget = Mathf.Max(1, Mathf.RoundToInt(wanted * 2 * BudgetScale)); // ~2 per enemy on average
+
+            // hand-placed spawn markers first: they roll their chance and take their share of the budget
+            var fixedSpots = new List<Vector2>();
+            foreach (var marker in GetComponentsInChildren<EnemySpawnMarker>())
+            {
+                if (rng.NextDouble() >= marker.chance) continue;
+                GameObject prefab = marker.enemy ? marker.enemy : PickFor(enemies, budget);
+                if (prefab == null) continue;
+                if (marker.countsTowardBudget) budget -= Cost(prefab);
+                Vector2 at = marker.transform.position;
+                var brain = prefab.GetComponent<EnemyBase>();
+                bool air = brain && brain.PreferredSpawn == SpawnSpot.Air;
+                if (!air) at.y += FeetToPivot(prefab) + 0.05f;
+                SpawnOne(prefab, at, marker.elite);
+                fixedSpots.Add(marker.transform.position);
+            }
+            if (budget <= 0) return;
 
             List<GameObject> group = Compose(enemies, budget);
             if (group.Count == 0) return;
@@ -200,7 +234,7 @@ namespace Raccooninja
                 if (eliteIndex < 0) eliteIndex = 0;
             }
 
-            if (PlaceGroup(wave1, playerPos, eliteIndex)) return;
+            if (PlaceGroup(wave1, playerPos, eliteIndex, fixedSpots)) return;
 
             // Fallback (no nav data): the template's fixed spawn points.
             if (enemySpawns.Length == 0) return;
@@ -254,7 +288,7 @@ namespace Raccooninja
         /// whole room, away from the player, doors and drop lanes), each appearing after a short warning.
         /// False if the room has no nav data.
         /// </summary>
-        private bool PlaceGroup(List<GameObject> group, Vector2 playerPos, int eliteIndex)
+        private bool PlaceGroup(List<GameObject> group, Vector2 playerPos, int eliteIndex, List<Vector2> reserved = null)
         {
             NavGraph graph = navArea ? navArea.Graph : null;
             if (graph == null || graph.Surfaces.Count == 0) return false;
@@ -265,12 +299,13 @@ namespace Raccooninja
             var doorCenters = new List<Vector2>();
             var lanes = new List<Rect>();
             var size = new Vector2Int(Cells.w, Cells.h);
-            foreach (var d in OpenDoors)
+            var exits = openExits ?? OpenDoors.Select(d => (d.Side, DoorGeometry.Opening(d, size))).ToList();
+            foreach (var (side, rect) in exits)
             {
-                Rect o = DoorGeometry.Opening(d, size);
+                Rect o = rect;
                 o.position += Bounds.min;
-                if (d.Side == Side.Left || d.Side == Side.Right) doorCenters.Add(o.center);
-                else if (d.Side == Side.Up) lanes.Add(new Rect(o.xMin - 1f, Bounds.yMin, o.width + 2f, Bounds.height));
+                if (side == Side.Left || side == Side.Right) doorCenters.Add(o.center);
+                else if (side == Side.Up) lanes.Add(new Rect(o.xMin - 1f, Bounds.yMin, o.width + 2f, Bounds.height));
             }
 
             int ground = LayerMask.GetMask("Ground");
@@ -286,6 +321,7 @@ namespace Raccooninja
             var planner = new SpawnPlanner(surfaces, Bounds, playerPos, doorCenters, lanes, Blocked, rng);
             if (planner.SpotCount == 0) return false;
             foreach (var h in alive) if (h) planner.Reserve(h.transform.position); // second waves avoid the survivors
+            if (reserved != null) foreach (var p in reserved) planner.Reserve(p);
 
             int placed = 0;
             for (int i = 0; i < group.Count; i++)
@@ -297,13 +333,27 @@ namespace Raccooninja
                 if (spot == null) break;
                 Vector2 pos = spot.Value.Position;
                 if (!spot.Value.InAir) pos.y += FeetToPivot(prefab) + 0.05f; // stand the collider's bottom on the surface
-                GameObject enemy = Instantiate(prefab, pos, Quaternion.identity, transform);
-                enemy.SetActive(false);                                       // appears after the warning
-                Track(enemy);
-                StartCoroutine(SpawnIn(enemy, pos, i == eliteIndex));
+                SpawnOne(prefab, pos, i == eliteIndex);
                 placed++;
             }
             return placed > 0;
+        }
+
+        /// <summary>Create an enemy (hidden), track it, and reveal it after the spawn warning.</summary>
+        private void SpawnOne(GameObject prefab, Vector2 pos, bool elite)
+        {
+            GameObject enemy = Instantiate(prefab, pos, Quaternion.identity, transform);
+            enemy.SetActive(false);                                           // appears after the warning
+            Track(enemy);
+            StartCoroutine(SpawnIn(enemy, pos, elite));
+        }
+
+        /// <summary>A random enemy from the pool that fits the budget (cheapest if none fit).</summary>
+        private GameObject PickFor(List<GameObject> pool, int budget)
+        {
+            var fits = pool.Where(p => p && Cost(p) <= Mathf.Max(1, budget)).ToList();
+            if (fits.Count == 0) return pool.Where(p => p).OrderBy(Cost).FirstOrDefault();
+            return fits[rng.Next(fits.Count)];
         }
 
         /// <summary>Warning effect where an enemy is about to appear, then the enemy itself.</summary>

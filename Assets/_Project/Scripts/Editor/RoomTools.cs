@@ -40,6 +40,8 @@ namespace Raccooninja.EditorTools
             ("Floor", "Canopy_BranchFloor", TileKind.Solid, 0f),
             ("Ceiling", "Canopy_LeafCeiling", TileKind.Solid, 0f),
             ("Bark", "Canopy_BarkPillar", TileKind.Solid, 0f),
+            ("Wood", "Room_Wood", TileKind.Solid, 0f),       // the Floor tile's wood, no grass
+            ("LogEnd", "Room_LogEnd", TileKind.Solid, 0f),   // a log seen end-on (facing the player)
             ("Platform", "Canopy_LeafPlatform", TileKind.Platform, 0.25f),
             ("Mushroom", "Room_Mushroom", TileKind.Mushroom, 0f),
             ("Thorns", "Canopy_Thorns", TileKind.Thorns, -0.25f),
@@ -48,6 +50,11 @@ namespace Raccooninja.EditorTools
             ("PogoOrb", "Room_PogoOrb", TileKind.PogoOrb, 0f),
             ("Rope", "Room_Rope", TileKind.Rope, 0f),
             ("Plank", "Room_Plank", TileKind.OneWay, 0f),
+            ("SpikeTrap", "Room_SpikeTrap", TileKind.SpikeTrap, 0f),
+            ("WindUp", "Room_Wind", TileKind.WindUp, 0f),
+            ("WindDown", "Room_Wind", TileKind.WindDown, 0f),
+            ("WindLeft", "Room_Wind", TileKind.WindLeft, 0f),
+            ("WindRight", "Room_Wind", TileKind.WindRight, 0f),
         };
 
         [MenuItem("Raccooninja/Room Tools/Create Tiles && Palette")]
@@ -73,7 +80,8 @@ namespace Raccooninja.EditorTools
                 tile.sprite = GreyboxSetup.LoadLevelSprite($"{ArtTiles}/{d.sprite}.png", true); // same import as the generated rooms use
                 tile.kind = d.kind;
                 tile.colliderType = Tile.ColliderType.None; // collisions come from baking
-                tile.transform = Matrix4x4.Translate(new Vector3(0f, d.offsetY, 0f));
+                float spin = d.kind switch { TileKind.WindDown => 180f, TileKind.WindLeft => 90f, TileKind.WindRight => -90f, _ => 0f };
+                tile.transform = Matrix4x4.TRS(new Vector3(0f, d.offsetY, 0f), Quaternion.Euler(0f, 0f, spin), Vector3.one);
                 tile.flags = TileFlags.LockTransform;
                 EditorUtility.SetDirty(tile);
                 tiles[d.name] = tile;
@@ -107,23 +115,29 @@ namespace Raccooninja.EditorTools
         [MenuItem("Raccooninja/Room Tools/New V2 Room...", priority = 0)]
         public static void NewRoomMenu() => NewRoomWindow.Open();
 
-        public static string CreateRoom(string name, Vector2Int size, RoomBiome biome, string idea)
+        /// <param name="size">Size in 24×16 cells (grid rooms).</param>
+        /// <param name="customTiles">Non-zero: any size in tiles (e.g. 16×24), V3 only; doors are free openings.</param>
+        public static string CreateRoom(string name, Vector2Int size, RoomBiome biome, string idea, Vector2Int customTiles = default)
         {
+            bool custom = customTiles != Vector2Int.zero;
+            if (custom) size = new Vector2Int(Mathf.Max(1, Mathf.RoundToInt(customTiles.x / 24f)), Mathf.Max(1, Mathf.RoundToInt(customTiles.y / 16f)));
             var tiles = EnsureTiles();
             EnsureFolder(HandDir);
             string path = $"{HandDir}/{name}.prefab";
             if (File.Exists(path)) { Debug.LogWarning($"{path} already exists. Pick another name."); return null; }
 
-            float W = size.x * DoorGeometry.CellSize.x, H = size.y * DoorGeometry.CellSize.y;
+            float W = custom ? customTiles.x : size.x * DoorGeometry.CellSize.x, H = custom ? customTiles.y : size.y * DoorGeometry.CellSize.y;
             var root = new GameObject(name);
             var template = root.AddComponent<RoomTemplate2>();
-            template.sizeInCells = size;
+            template.sizeInCells = size;           // (custom rooms: a rough size for encounter budgets)
+            if (custom) template.customSize = customTiles;
             template.idea = idea;
             template.weight = 3f; // hand-made rooms show up more often than the placeholders
             template.allowedTypes = RoomTypeMask.All;
             var hand = root.AddComponent<HandRoom>();
             hand.biome = biome;
 
+            int w = Mathf.RoundToInt(W), h = Mathf.RoundToInt(H);
             // background
             Color tint = BiomeTint(biome);
             var bgSprite = GreyboxSetup.LoadLevelSprite($"{ArtTiles}/Canopy_Background.png", true);
@@ -139,9 +153,9 @@ namespace Raccooninja.EditorTools
             hand.hazards = MakeTilemap(gridGo.transform, "Hazards", 1, Color.white);
             hand.decor = MakeTilemap(gridGo.transform, "Decor", -5, tint);
             EnsureLockLayer(hand);
+            EnsureRopeLayer(hand);
 
             // the frame: floor, ceiling, side walls
-            int w = Mathf.RoundToInt(W), h = Mathf.RoundToInt(H);
             for (int x = 0; x < w; x++)
             {
                 hand.solid.SetTile(new Vector3Int(x, 0, 0), tiles["Floor"]);
@@ -162,6 +176,29 @@ namespace Raccooninja.EditorTools
             // every possible door spot, with sensible defaults switched on
             var doorsRoot = new GameObject("Doors").transform;
             doorsRoot.SetParent(root.transform, false);
+            if (custom)
+            {
+                // free door spots spaced along every wall: side doors every 5 tiles up, top/bottom every 7 across
+                var sideBottoms = new List<int>();
+                for (int yb = 1; yb + 3 <= h - 1; yb += 5) sideBottoms.Add(yb);
+                var lefts = new List<int>();
+                for (int xl = 2; xl + 4 <= w - 2; xl += 7) lefts.Add(xl);
+                if (lefts.Count == 0) lefts.Add(Mathf.Max(1, w / 2 - 2));
+                int midX = lefts[lefts.Count / 2];
+                foreach (int yb in sideBottoms)
+                {
+                    hand.doorMarkers.Add(FreeMarker(doorsRoot, Side.Left, new Rect(0, yb, 1, 3.5f), yb == 1));
+                    hand.doorMarkers.Add(FreeMarker(doorsRoot, Side.Right, new Rect(w - 1, yb, 1, 3.5f), yb == 1));
+                }
+                foreach (int xl in lefts)
+                {
+                    var up = FreeMarker(doorsRoot, Side.Up, new Rect(xl, h - 1, 4, 1), xl == midX);
+                    up.reachable = false;
+                    hand.doorMarkers.Add(up);
+                    hand.doorMarkers.Add(FreeMarker(doorsRoot, Side.Down, new Rect(xl, 0, 4, 1), xl == midX));
+                }
+            }
+            else
             for (int cy = 0; cy < size.y; cy++)
             for (int slot = 0; slot < 3; slot++)
             {
@@ -188,6 +225,34 @@ namespace Raccooninja.EditorTools
             Debug.Log($"New room {path}. Paint on the Solid / Hazards / Decor tilemaps (pick the active one in the Tile " +
                       "Palette), click door markers to toggle doors, then Bake & Validate (button on the room's inspector).");
             return path;
+        }
+
+        /// <summary>The Ropes layer (older rooms get it on their next bake).</summary>
+        private static void EnsureRopeLayer(HandRoom hand)
+        {
+            if (hand.ropes != null) return;
+            Transform grid = hand.solid ? hand.solid.transform.parent : hand.transform;
+            hand.ropes = MakeTilemap(grid, "Ropes", 1, Color.white); // drawn over Solid, so a rope shows through planks
+        }
+
+        /// <summary>Ropes belong on the Ropes layer: move any painted on another layer (so they can overlap other tiles).</summary>
+        private static int MoveRopesToRopeLayer(HandRoom hand, int w, int h)
+        {
+            int moved = 0;
+            foreach (var map in new[] { hand.solid, hand.hazards, hand.lockSpikes, hand.decor })
+            {
+                if (map == null || map == hand.ropes) continue;
+                for (int x = 0; x < w; x++)
+                for (int y = 0; y < h; y++)
+                {
+                    var cell = new Vector3Int(x, y, 0);
+                    if (!(map.GetTile(cell) is RoomTile rt) || rt.kind != TileKind.Rope) continue;
+                    if (hand.ropes.GetTile(cell) == null) hand.ropes.SetTile(cell, rt);
+                    map.SetTile(cell, null);
+                    moved++;
+                }
+            }
+            return moved;
         }
 
         /// <summary>Older hand rooms don't have the Lock Spikes layer yet; add it.</summary>
@@ -224,6 +289,19 @@ namespace Raccooninja.EditorTools
             return t;
         }
 
+        private static DoorMarker FreeMarker(Transform parent, Side side, Rect opening, bool on)
+        {
+            var go = new GameObject($"Door_{side}_{opening.x:0}_{opening.y:0}");
+            go.transform.SetParent(parent, false);
+            var m = go.AddComponent<DoorMarker>();
+            m.side = side;
+            m.free = true;
+            m.opening = opening;
+            m.isDoor = on;
+            m.reachable = side != Side.Up;
+            return m;
+        }
+
         private static DoorMarker Marker(Transform parent, Vector2Int cell, Side side, int slot, bool on)
         {
             var go = new GameObject($"Door_{side}_{cell.x}_{cell.y}_s{slot}");
@@ -258,6 +336,23 @@ namespace Raccooninja.EditorTools
             BakeAsset(path);
         }
 
+        [MenuItem("Raccooninja/Room Tools/Bake All Hand Rooms", priority = 3)]
+        public static void BakeAllMenu()
+        {
+            var stage = PrefabStageUtility.GetCurrentPrefabStage();
+            if (stage != null) StageUtility.GoToMainStage(); // close an open room first (it's auto-saved)
+            int rooms = 0, notes = 0;
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { HandDir }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (go == null || go.GetComponent<HandRoom>() == null) continue;
+                notes += BakeAsset(path).Count;
+                rooms++;
+            }
+            Debug.Log($"Baked {rooms} hand-made room(s) ({notes} note(s) in total; see the warnings above).");
+        }
+
         public static List<string> BakeAsset(string path)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(path);
@@ -272,14 +367,14 @@ namespace Raccooninja.EditorTools
             var hand = root.GetComponent<HandRoom>();
             var tiles = EnsureTiles();
             Vector2Int size = template.sizeInCells;
-            int w = Mathf.RoundToInt(size.x * DoorGeometry.CellSize.x), h = Mathf.RoundToInt(size.y * DoorGeometry.CellSize.y);
+            int w = Mathf.RoundToInt(template.SizeInUnits.x), h = Mathf.RoundToInt(template.SizeInUnits.y);
 
             // 1) door holes: chosen doors are open in the wall; every other door spot is solid wall
             foreach (var m in hand.doorMarkers.Where(m => m))
             {
                 foreach (var cell in DoorCells(m, size))
                 {
-                    if (m.isDoor) { hand.solid.SetTile(cell, null); hand.hazards.SetTile(cell, null); }
+                    if (m.isDoor) { hand.solid.SetTile(cell, null); hand.hazards.SetTile(cell, null); if (hand.ropes) hand.ropes.SetTile(cell, null); }
                     else if (hand.solid.GetTile(cell) == null)
                         hand.solid.SetTile(cell, m.side == Side.Down ? tiles["Floor"] : m.side == Side.Up ? tiles["Ceiling"] : tiles["Wall"]);
                 }
@@ -288,7 +383,10 @@ namespace Raccooninja.EditorTools
             // 1b) lock spikes: their own layer, switched on only while the room is locked.
             //     Only spike tiles belong there; anything else painted on it by mistake moves to Solid.
             EnsureLockLayer(hand);
+            EnsureRopeLayer(hand);
             var notes = new List<string>();
+            int ropesMoved = MoveRopesToRopeLayer(hand, w, h);
+            if (ropesMoved > 0) notes.Add($"Moved {ropesMoved} rope tile(s) to the Ropes layer (ropes can overlap other tiles there).");
             int moved = 0;
             for (int x = 0; x < w; x++)
             for (int y = 0; y < h; y++)
@@ -343,6 +441,7 @@ namespace Raccooninja.EditorTools
             }
             Collect(hand.solid);
             Collect(hand.hazards);
+            Collect(hand.ropes);
 
             var surfaces = new List<Rect>();
             int n = 0;
@@ -363,7 +462,18 @@ namespace Raccooninja.EditorTools
                 Box($"Thorns_{n++}", baked, new Rect(r.x, r.y, r.width, 0.5f), enemyAttack, true).AddComponent<Hazard>();
             foreach (var r in Merge(kinds[TileKind.Sap], w, h, rowsOnly: true))
                 Box($"Sap_{n++}", baked, new Rect(r.x, r.y, r.width, 0.6f), 0, true).AddComponent<SapSurface>();
-            // ropes: each vertical run of rope tiles is one climbable strip (trigger, so you pass through it)
+            // ropes: each vertical run of rope tiles is one climbable strip (trigger, so you pass through it).
+            // A rope continues through jump-through planks: rope above and below a plank is one rope (a ladder through it).
+            // A plank right on top of a rope is part of it (the rope leads up through the plank you climb onto).
+            bool RopeAt(int x, int y) => kinds[TileKind.Rope][x, y] ||
+                (kinds[TileKind.OneWay][x, y] && y > 0 && (kinds[TileKind.Rope][x, y - 1] || kinds[TileKind.OneWay][x, y - 1] && RopeAt(x, y - 1)));
+            bool RopeAbove(int x, int y)
+            {
+                // skip any planks stacked here; true if rope carries on above them
+                int k = y + 1;
+                while (k < h && kinds[TileKind.OneWay][x, k]) k++;
+                return k < h && kinds[TileKind.Rope][x, k];
+            }
             for (int x = 0; x < w; x++)
             {
                 int y = 0;
@@ -371,10 +481,54 @@ namespace Raccooninja.EditorTools
                 {
                     if (!kinds[TileKind.Rope][x, y]) { y++; continue; }
                     int y0 = y;
-                    while (y < h && kinds[TileKind.Rope][x, y]) y++;
+                    while (y < h && RopeAt(x, y)) y++;
                     Box($"Rope_{n++}", baked, new Rect(x + 0.3f, y0, 0.4f, y - y0), 0, true).AddComponent<Climbable>();
                 }
             }
+            // spike traps: solid floor, plus a pressure trap on top of each row of trap tiles
+            var trapSpikes = GreyboxSetup.LoadLevelSprite($"{ArtTiles}/Room_TrapSpikes.png", true);
+            foreach (var r in Merge(kinds[TileKind.SpikeTrap], w, h, rowsOnly: true))
+            {
+                Box($"TrapBase_{n++}", baked, r, ground, false);
+                surfaces.Add(r);
+                var trapGo = new GameObject($"SpikeTrap_{n++}");
+                trapGo.transform.SetParent(baked, false);
+                trapGo.transform.localPosition = new Vector3(r.center.x, r.yMax, 0f); // on the surface
+                var sensor = trapGo.AddComponent<BoxCollider2D>();
+                sensor.isTrigger = true;
+                sensor.size = new Vector2(r.width - 0.2f, 0.6f);
+                sensor.offset = new Vector2(0f, 0.3f);
+                var pivot = new GameObject("Spikes").transform;               // scaled up from the floor line
+                pivot.SetParent(trapGo.transform, false);
+                var art = new GameObject("Art");
+                art.transform.SetParent(pivot, false);
+                art.transform.localPosition = new Vector3(0f, 0.5f, 0f);
+                var sr = art.AddComponent<SpriteRenderer>();
+                sr.sprite = trapSpikes;
+                sr.drawMode = SpriteDrawMode.Tiled;
+                sr.size = new Vector2(r.width, 1f);
+                sr.sortingOrder = 1;
+                var hurtGo = new GameObject("Hurt") { layer = enemyAttack };
+                hurtGo.transform.SetParent(trapGo.transform, false);
+                var hurt = hurtGo.AddComponent<BoxCollider2D>();
+                hurt.isTrigger = true;
+                hurt.size = new Vector2(r.width - 0.1f, 0.7f);
+                hurt.offset = new Vector2(0f, 0.35f);
+                hurtGo.AddComponent<Hazard>();
+                var trap = trapGo.AddComponent<SpikeTrap>();
+                trap.spikes = pivot;
+                trap.hurtBox = hurt;
+                trap.sensor = sensor;
+            }
+            // air currents: each merged block of wind tiles becomes one wind area
+            foreach (var (kind, dir, speed) in new[] { (TileKind.WindUp, Vector2.up, 9f), (TileKind.WindDown, Vector2.down, 9f),
+                                                       (TileKind.WindLeft, Vector2.left, 6f), (TileKind.WindRight, Vector2.right, 6f) })
+                foreach (var r in Merge(kinds[kind], w, h, rowsOnly: false))
+                {
+                    var air = Box($"Wind_{kind}_{n++}", baked, r, 0, true).AddComponent<AirCurrent>();
+                    air.direction = dir;
+                    air.speed = speed;
+                }
             // jump-through planks: solid only from above (PlatformEffector2D); Down drops you through
             foreach (var r in Merge(kinds[TileKind.OneWay], w, h, rowsOnly: true))
             {
@@ -402,7 +556,8 @@ namespace Raccooninja.EditorTools
                 GameObject b = blockerSprite
                     ? GreyboxSetup.SkinBox($"Blocker_{m.side}_{m.cell.x}_{m.cell.y}_s{m.slot}", blockers, o.position, o.size, blockerSprite, ground, true, 1)
                     : Box($"Blocker_{m.side}", blockers, o, ground, false);
-                template.doors.Add(new RoomTemplate2.Door { cell = m.cell, side = m.side, slot = m.slot, reachable = m.reachable, blocker = b });
+                template.doors.Add(new RoomTemplate2.Door { cell = m.cell, side = m.side, slot = m.slot, reachable = m.reachable, blocker = b,
+                                                            free = m.free, opening = m.free ? m.opening : default });
             }
 
             // 5) fallback enemy spawn points (rooms normally spawn on their real surfaces)
@@ -414,7 +569,7 @@ namespace Raccooninja.EditorTools
             }
             foreach (Transform t in points.Cast<Transform>().Where(t => t.name.StartsWith("Enemy_")).ToList())
                 Object.DestroyImmediate(t.gameObject);
-            var doorCenters = template.doors.Select(d => DoorGeometry.Opening(RoomTemplate2.ToDoorInfo(d), size).center).ToList();
+            var doorCenters = template.doors.Select(d => template.OpeningOf(d).center).ToList();
             var chosen = new List<Vector2>();
             foreach (var s in surfaces.Where(s => s.width >= 3f && s.yMax < h - 3f).OrderBy(s => s.y))
             {

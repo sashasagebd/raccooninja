@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
@@ -18,6 +19,7 @@ namespace Raccooninja
         private PlayerCombat combat;
         private Health health;
         private PlayerStats stats;
+        private PlayerController player;
         private GUIStyle style;
         private Texture2D pixel;
 
@@ -29,7 +31,7 @@ namespace Raccooninja
 
         private void Start()
         {
-            var player = FindAnyObjectByType<PlayerController>();
+            player = FindAnyObjectByType<PlayerController>();
             if (player == null) return;
             combat = player.GetComponent<PlayerCombat>();
             health = player.GetComponent<Health>();
@@ -108,6 +110,7 @@ namespace Raccooninja
 
         private void DrawMinimap(FloorGenerator gen)
         {
+            if (gen.LayoutV3 != null) { DrawMinimapV3(gen); return; }
             // Smaller cells for V2's finer grid.
             float cell = gen.LayoutV2 != null ? 14f : 18f, gap = gen.LayoutV2 != null ? 4f : 4f;
             float w = gen.GridWidth * (cell + gap);
@@ -150,6 +153,76 @@ namespace Raccooninja
                 }
             }
         }
+
+        /// <summary>V3: real room shapes (scaled to fit), corridors in a lighter shade. Only places you've visited.</summary>
+        private void DrawMinimapV3(FloorGenerator gen)
+        {
+            IRect b = gen.LayoutV3.Bounds;
+            float scale = Mathf.Min(300f / Mathf.Max(1, b.w), 200f / Mathf.Max(1, b.h));
+            float w = b.w * scale, h = b.h * scale;
+            float x0 = Screen.width - w - 16f, y0 = 16f;
+            Fill(new Rect(x0 - 4, y0 - 4, w + 8, h + 8), new Color(0f, 0f, 0f, 0.35f));
+            Rect ToScreen(Rect r) => new(x0 + (r.xMin - b.x) * scale, y0 + (b.yMax - r.yMax) * scale,
+                                         Mathf.Max(2f, r.width * scale), Mathf.Max(2f, r.height * scale));
+            // corridors first (under the rooms)
+            foreach (Room room in gen.AllRooms)
+            {
+                if (room.Type != RoomType.Corridor || (!room.Visited && room != gen.CurrentRoom)) continue;
+                Fill(ToScreen(room.Bounds), room == gen.CurrentRoom ? new Color(0.75f, 0.75f, 0.7f) : new Color(0.5f, 0.52f, 0.5f));
+            }
+            foreach (Room room in gen.AllRooms)
+            {
+                if (room.Type == RoomType.Corridor || (!room.Visited && room != gen.CurrentRoom)) continue;
+                Rect rect = ToScreen(room.Bounds);
+                Color col = RoomColor(room);
+                if (room.Zone == RoomZone.Outside)
+                    Fill(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), new Color(0.35f, 0.9f, 0.35f));
+                Fill(rect, col);
+                if (room.ExitDoor != null) Fill(new Rect(rect.center.x - 3, rect.yMax - 2, 6, 3), new Color(0.3f, 1f, 0.5f));
+
+                // Once a room is clear, show its doors: bright = leads somewhere you haven't been, dim = explored.
+                if (room.State == Room.RoomState.Cleared)
+                    foreach (var (side, local) in room.OpenExits)
+                    {
+                        Rect world = new(room.Bounds.position + local.position, local.size);
+                        Vector2 outward = side switch
+                        {
+                            Side.Left => Vector2.left, Side.Right => Vector2.right, Side.Up => Vector2.up, _ => Vector2.down,
+                        };
+                        bool explored = gen.AllRooms.Any(r => r != room && r.Visited && r.Contains(world.center + outward * 1.5f));
+                        Rect s = ToScreen(world);
+                        const float poke = 4f, thick = 3f;
+                        Rect mark = side switch
+                        {
+                            Side.Left => new Rect(s.xMin - poke, s.center.y - thick * 0.5f, poke + 2f, thick),
+                            Side.Right => new Rect(s.xMax - 2f, s.center.y - thick * 0.5f, poke + 2f, thick),
+                            Side.Up => new Rect(s.center.x - thick * 0.5f, s.yMin - poke, thick, poke + 2f),
+                            _ => new Rect(s.center.x - thick * 0.5f, s.yMax - 2f, thick, poke + 2f),
+                        };
+                        Fill(mark, explored ? new Color(0.75f, 0.7f, 0.5f, 0.8f) : DoorMarkColor);
+                    }
+            }
+            // you are here
+            if (player)
+            {
+                Vector2 p = player.transform.position;
+                Fill(new Rect(x0 + (p.x - b.x) * scale - 3, y0 + (b.yMax - p.y) * scale - 3, 6, 6), Color.white);
+            }
+        }
+
+        private static Color RoomColor(Room room) => room.Type switch
+        {
+            RoomType.Start => new Color(0.5f, 0.5f, 0.5f),
+            RoomType.Exit => new Color(0.3f, 1f, 0.5f),
+            RoomType.Treasure => new Color(1f, 0.85f, 0.2f),
+            RoomType.Shop => new Color(0.4f, 0.7f, 1f),
+            RoomType.Bath => new Color(0.55f, 0.95f, 0.9f),
+            RoomType.Challenge when room.State != Room.RoomState.Cleared => new Color(1f, 0.45f, 0.15f),
+            RoomType.Traversal => new Color(0.75f, 0.65f, 0.35f),
+            RoomType.Secret => new Color(0.85f, 0.6f, 1f),
+            RoomType.Boss => new Color(0.8f, 0.2f, 0.8f),
+            _ => room.State == Room.RoomState.Cleared ? new Color(0.35f, 0.35f, 0.4f) : new Color(0.8f, 0.3f, 0.3f),
+        };
 
         private static readonly Color DoorMarkColor = new(1f, 0.92f, 0.45f);
 

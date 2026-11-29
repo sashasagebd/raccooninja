@@ -8,6 +8,7 @@ namespace Raccooninja
     {
         [Tooltip("Same-size rooms, fixed door positions (original).")] V1_SameSizeRooms,
         [Tooltip("Varied room sizes on a 24×16 cell grid, doors in slots at different heights.")] V2_VariedRooms,
+        [Tooltip("Rooms of any size placed freely and joined by corridors (Gungeon-style). Uses the V2 room lists.")] V3_Corridors,
     }
 
     [CreateAssetMenu(menuName = "Raccooninja/Floor Config", fileName = "Floor_")]
@@ -24,6 +25,17 @@ namespace Raccooninja
         public List<RoomTemplate2> v2Templates = new();
         [Tooltip("Templates for outside (leafy outcrop) rooms. Empty = use V2 Templates.")]
         public List<RoomTemplate2> v2OutsideTemplates = new();
+
+        [Header("V3: corridors (sprites are set by Raccooninja ▸ Use Generation V3)")]
+        public Sprite corridorWall;
+        public Sprite corridorRope;
+        public Sprite corridorThorns;
+        public Sprite corridorOrb;
+        public Color corridorWallTint = Color.white;
+        public Color corridorBackdrop = new(0.08f, 0.1f, 0.09f);
+        [Range(0f, 1f)] public float corridorShinyChance = 0.3f;
+        [Range(0f, 1f)] public float corridorEnemyChance = 0.2f;
+        [Range(0f, 1f)] public float longCorridorChance = 0.15f;
 
         [Header("Layout")]
         public int gridWidth = 5;
@@ -87,6 +99,18 @@ namespace Raccooninja
 
         public bool IsOutside(RoomNode node) => useTrunkZones && node.Zone == RoomZone.Outside;
         public bool IsOutsideZone(RoomZone zone) => useTrunkZones && zone == RoomZone.Outside;
+
+        public LayoutSettingsV3 ToLayoutSettingsV3()
+        {
+            var s = LayoutSettingsV3.Default(roomCount);
+            s.IncludeShop = includeShop;
+            s.UseZones = useTrunkZones;
+            s.OutsideChance = outsideBranchChance;
+            s.ShinyChance = corridorShinyChance;
+            s.EnemyChance = corridorEnemyChance;
+            s.LongCorridorChance = longCorridorChance;
+            return s;
+        }
 
         public LayoutSettingsV2 ToLayoutSettingsV2() => new()
         {

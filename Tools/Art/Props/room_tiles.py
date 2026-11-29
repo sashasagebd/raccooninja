@@ -55,3 +55,55 @@ PLANK = [
 PAL.update({'r': ('#b08850', 255), 'R': ('#7a5a30', 255), 'b': ('#d9b47a', 255), 'B': ('#a07a46', 255), 'h': ('#f3dca8', 255), 'k': ('#6b4a28', 255)})
 png(os.path.join(out, 'Room_Rope.png'), build(ROPE), 16, 16)
 png(os.path.join(out, 'Room_Plank.png'), build(PLANK), 16, 16)
+
+# Plain wood block: the Floor tile's wood with no grass on top (horizontal grain, tiles seamlessly)
+WOOD = [  # the Floor tile's own wood grain (rows below its grass), extended to 16 rows
+"mmmmmmmDDDDDmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmDDDDDDDDm", "mmmmDDDDDDDDmmmm", "mmmmmmLLmmmmmmmm", "mDDDmmmmmmmmmmmm",
+"mmmmmmmmmmmmmmmm", "mmmmLLmmmmmmmmmm", "mmmmDDDDDDDDmmmm", "mmmmmmmmmmmmLLmm", "mmmmmmmmmmmmLLmm", "DDDDLLmmDDDDDDDD",
+"mmmmmmmmmmmmmmmm", "mmDDDDDDmmmmmmmm", "mmmmmmmmmmLLmmmm", "mmmmmmmmDDDDDmmm",
+]
+PAL.update({'m': ('#5c3d24', 255), 'D': ('#3a2618', 255), 'L': ('#7d5634', 255)})  # the Floor tile's wood colors
+png(os.path.join(out, 'Room_Wood.png'), build(WOOD), 16, 16)
+
+# Log end: a log seen end-on (facing the player): bark corners, bark ring, alternating growth rings, pith and a crack
+import math
+LOG = []
+for y in range(16):
+    row = ''
+    for x in range(16):
+        r = math.hypot(x - 7.5, y - 7.5)
+        if r > 7.6: ch = 'D'                       # bark filling the corners (keeps the block solid)
+        elif r > 6.4: ch = 'B'                     # bark ring
+        elif r < 1.2: ch = 'm'                     # pith
+        else: ch = 'h' if int(r * 1.15) % 2 == 0 else 'L'
+        if x == y + 1 and 2 <= x <= 7: ch = 'm'    # a radial crack
+        row += ch
+    LOG.append(row)
+PAL.update({'B': ('#4a3020', 255), 'h': ('#a8794a', 255)})
+png(os.path.join(out, 'Room_LogEnd.png'), build(LOG), 16, 16)
+
+# Wind: faint air with two chevrons pointing UP (the tiles rotate it for down/left/right)
+WIND = [
+"aaaaaaaaaaaaaaaa", "aaaaaaawwaaaaaaa", "aaaaaawwwwaaaaaa", "aaaaawwaawwaaaaa", "aaaawwaaaawwaaaa", "aaaaaaaaaaaaaaaa",
+"aaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaa", "aaaaaaawwaaaaaaa", "aaaaaawwwwaaaaaa", "aaaaawwaawwaaaaa",
+"aaaawwaaaawwaaaa", "aaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaa",
+]
+PAL.update({'a': ('#bfe6ff', 40), 'w': ('#f0fbff', 170)})
+png(os.path.join(out, 'Room_Wind.png'), build(WIND), 16, 16)
+
+# Spike trap base: the wood block with an iron plate on top, slotted where the spikes come out
+TRAP = [
+"KKKKKKKKKKKKKKKK", "KsKKsKKsKKsKKsKK", "KKKKKKKKKKKKKKKK", "DDDDDDDDDDDDDDDD",
+"mmmmmmmDDDDDmmmm", "mmmmmmmmmmmmmmmm", "mmmmmmmDDDDDDDDm", "mmmmDDDDDDDDmmmm", "mmmmmmLLmmmmmmmm", "mDDDmmmmmmmmmmmm",
+"mmmmmmmmmmmmmmmm", "mmmmLLmmmmmmmmmm", "mmmmDDDDDDDDmmmm", "mmmmmmmmmmmmLLmm", "mmmmmmmmmmmmLLmm", "DDDDLLmmDDDDDDDD",
+]
+# Trap spikes (the part that shoots up): tall steel spikes, one full tile high, transparent between them
+TRAPSPIKES = [  # sits on the trap's surface: empty space on top, spike bases at the bottom edge
+"................", "................", "................", "................",
+".r...r...r...r..", ".k...k...k...k..", ".k...k...k...k..", "kkk.kkk.kkk.kkk.", "kKk.kKk.kKk.kKk.", "kKk.kKk.kKk.kKk.",
+"kKk.kKk.kKk.kKk.", "KKKkKKKkKKKkKKKk", "KKKkKKKkKKKkKKKk", "KKKKKKKKKKKKKKKK", "KKKKKKKKKKKKKKKK", "KKKKKKKKKKKKKKKK",
+]
+PAL.update({'K': ('#6f7480', 255), 's': ('#23252f', 255), 'k': ('#d8dde8', 255), 'r': ('#e04848', 255),
+            'm': ('#5c3d24', 255), 'D': ('#3a2618', 255), 'L': ('#7d5634', 255)})
+png(os.path.join(out, 'Room_SpikeTrap.png'), build(TRAP), 16, 16)
+png(os.path.join(out, 'Room_TrapSpikes.png'), build(TRAPSPIKES), 16, 16)

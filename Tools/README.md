@@ -31,3 +31,9 @@ Code plays enemy tags by name (`EnemyBase.PlayAnim`), so a missing tag just keep
 ## Props: `Art/Props/totem.py`
 `python3 Tools/Art/Props/totem.py Assets/_Project/Art/Resources/Props` writes the item totem, `ItemTotem.png` and
 `ItemTotem_Spent.png` (dark eyes). It's loaded at runtime from Resources, so no prefab is needed.
+
+## Generation tests: `Tests/LayoutV3/`
+Stress test for the V3 (corridor) generator, run outside Unity:
+`cd Tools/Tests/LayoutV3 && DOTNET_ROLL_FORWARD=Major dotnet run -c Release`. It builds 10,000 floors per profile and checks
+for overlaps, corridors meeting their exits, a main path that never goes up, two-way branches and required rooms.
+It also writes `map0-2.txt`; `python3 draw.py` turns them into PNG pictures of example floors.

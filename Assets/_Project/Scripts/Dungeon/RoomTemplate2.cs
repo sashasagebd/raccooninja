@@ -25,6 +25,10 @@ namespace Raccooninja
             public bool reachable = true;
             [Tooltip("Fills the opening when the door isn't connected, and while the room is locked for combat.")]
             public GameObject blocker;
+            [Tooltip("Free placement (V3 rooms of any size): use 'opening' instead of cell + slot.")]
+            public bool free;
+            [Tooltip("Free doors: the opening in room-local units.")]
+            public Rect opening;
         }
 
         public RoomTypeMask allowedTypes = RoomTypeMask.All;
@@ -34,6 +38,11 @@ namespace Raccooninja
         public string idea = "";
         public List<Door> doors = new();
 
+        [Header("Enemies")]
+        [Tooltip("Optional: this room only spawns these enemy types (the amount still comes from the floor's scaling). " +
+                 "Empty = the floor's usual enemies.")]
+        public List<GameObject> enemyTypes = new();
+
         [Header("Points")]
         public Transform playerSpawn;
         public Transform rewardSpawn;
@@ -41,7 +50,39 @@ namespace Raccooninja
 
         private void OnValidate() => sizeInCells = Vector2Int.Max(sizeInCells, Vector2Int.one);
 
-        public Vector2 SizeInUnits => Vector2.Scale(sizeInCells, DoorGeometry.CellSize);
+        [Tooltip("Rooms of any size (V3 only), in tiles, e.g. 16×24. Zero = sizeInCells × 24×16.")]
+        public Vector2Int customSize;
+
+        public Vector2 SizeInUnits => customSize != Vector2Int.zero ? (Vector2)customSize : Vector2.Scale(sizeInCells, DoorGeometry.CellSize);
+
+        /// <summary>Fits the V2 cell grid (no custom size, no free doors). V3 can use every room.</summary>
+        public bool IsGridRoom => customSize == Vector2Int.zero && doors.TrueForAll(d => !d.free);
+
+        /// <summary>A door's opening in room-local units (free doors store it; grid doors compute it from cell + slot).</summary>
+        public Rect OpeningOf(Door d) => d.free ? d.opening : DoorGeometry.Opening(ToDoorInfo(d), sizeInCells);
+
+        /// <summary>V3 (free placement) view: every door becomes an exit with its opening in room-local tiles.</summary>
+        public TemplateV3 ToInfoV3()
+        {
+            Vector2 size = SizeInUnits;
+            var t = new TemplateV3 { W = Mathf.RoundToInt(size.x), H = Mathf.RoundToInt(size.y), Allowed = allowedTypes,
+                                     Weight = weight, Idea = idea ?? "", Source = this };
+            for (int i = 0; i < doors.Count; i++)
+            {
+                var d = doors[i];
+                Rect o = OpeningOf(d);
+                bool side = d.side == Side.Left || d.side == Side.Right;
+                t.Exits.Add(new ExitV3
+                {
+                    Side = d.side,
+                    A = Mathf.RoundToInt(side ? o.yMin : o.xMin),
+                    Len = side ? Mathf.FloorToInt(o.height) : Mathf.RoundToInt(o.width),
+                    Reachable = d.reachable,
+                    Door = i,
+                });
+            }
+            return t;
+        }
 
         public TemplateInfo ToInfo()
         {
@@ -58,23 +99,24 @@ namespace Raccooninja
         {
             Vector2 origin = transform.position;
             Vector2 cs = DoorGeometry.CellSize;
-            // cell grid
+            // cell grid (grid rooms only)
             Gizmos.color = new Color(1f, 1f, 1f, 0.15f);
-            for (int x = 0; x < sizeInCells.x; x++)
+            for (int x = 0; x < (customSize == Vector2Int.zero ? sizeInCells.x : 0); x++)
             for (int y = 0; y < sizeInCells.y; y++)
                 Gizmos.DrawWireCube(origin + new Vector2((x + 0.5f) * cs.x, (y + 0.5f) * cs.y), cs);
             Gizmos.color = new Color(1f, 1f, 1f, 0.5f);
             Gizmos.DrawWireCube(origin + SizeInUnits * 0.5f, SizeInUnits);
 
-            // every possible slot (faint), so authors can see where doors may go
+            // every possible slot (faint), so authors can see where doors may go (grid rooms only)
             Gizmos.color = new Color(1f, 1f, 1f, 0.12f);
-            for (int x = 0; x < sizeInCells.x; x++)
+            int gridX = customSize == Vector2Int.zero ? sizeInCells.x : 0, gridY = customSize == Vector2Int.zero ? sizeInCells.y : 0;
+            for (int x = 0; x < gridX; x++)
             for (int s = 0; s < 3; s++)
             {
                 DrawOpening(origin, new DoorInfo { Cell = new Vector2Int(x, 0), Side = Side.Up, Slot = s });
                 DrawOpening(origin, new DoorInfo { Cell = new Vector2Int(x, sizeInCells.y - 1), Side = Side.Down, Slot = s });
             }
-            for (int y = 0; y < sizeInCells.y; y++)
+            for (int y = 0; y < gridY; y++)
             for (int s = 0; s < 3; s++)
             {
                 DrawOpening(origin, new DoorInfo { Cell = new Vector2Int(0, y), Side = Side.Left, Slot = s });
@@ -82,9 +124,10 @@ namespace Raccooninja
             }
 
             // Room design guide overlays: drop lanes (blue), floor-hole keep-clear (blue), door safe zones (orange).
-            foreach (var d in doors)
+            bool guides = !(GetComponent<HandRoom>() is HandRoom hr && !hr.showGuides);
+            foreach (var d in guides ? doors : new List<Door>())
             {
-                Rect o = DoorGeometry.Opening(ToDoorInfo(d), sizeInCells);
+                Rect o = OpeningOf(d);
                 if (d.side == Side.Up)
                 {
                     Gizmos.color = new Color(0.3f, 0.6f, 1f, 0.12f);
@@ -108,7 +151,8 @@ namespace Raccooninja
             foreach (var d in doors)
             {
                 Gizmos.color = d.reachable ? new Color(0.3f, 1f, 0.4f, 0.9f) : new Color(1f, 0.6f, 0.2f, 0.9f);
-                DrawOpening(origin, ToDoorInfo(d), solid: true);
+                Rect r = OpeningOf(d);
+                Gizmos.DrawCube(origin + r.center, r.size);
             }
         }
 
