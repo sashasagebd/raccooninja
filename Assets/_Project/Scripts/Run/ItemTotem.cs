@@ -4,10 +4,11 @@ using UnityEngine;
 namespace Raccooninja
 {
     /// <summary>
-    /// A carved raccoon totem that offers a 1-of-3 item choice. Walk up to it and the cards pop up
-    /// (<see cref="CardPicker"/>). Pick one and the totem goes dark; skip and you can come back
-    /// (step away and return). The offer is rolled the first time you reach it, from what you own then,
-    /// and stays the same if you come back. Used in treasure rooms and reward combat rooms.
+    /// A carved raccoon totem that offers items. Walk up to it and the cards pop up (<see cref="CardPicker"/>).
+    /// Isaac-style (Nov 28): treasure rooms hold ONE item (take it or leave it); challenge, secret and reward-fight
+    /// totems offer a choice of 2–3 with better rarity odds. Pick one and the totem goes dark; skip and you can come
+    /// back (step away and return). The offer is rolled the first time you reach it and kept, except that an item
+    /// you've since taken elsewhere is swapped for a new one (one of each item per run).
     /// </summary>
     public class ItemTotem : MonoBehaviour
     {
@@ -16,6 +17,7 @@ namespace Raccooninja
         private System.Random rng;
         private int floorIndex;
         private string heading;
+        private int choices = 3, rarityBonus;
         private bool used, armed = true;
         private SpriteRenderer sprite, glow;
         private Sprite spentSprite;
@@ -23,8 +25,10 @@ namespace Raccooninja
         private Vector3 baseScale = Vector3.one;
 
         /// <summary>Place a totem standing on the ground below <paramref name="near"/>.</summary>
+        /// <param name="choices">How many items it offers (1 = a single item: take it or leave it).</param>
+        /// <param name="rarityBonus">Rolls rarity as if this many floors deeper.</param>
         public static ItemTotem Spawn(Vector2 near, Transform parent, IReadOnlyList<Upgrade> pool, int seed, int floorIndex,
-                                      string heading = "Choose an item", bool rise = false)
+                                      string heading = "Choose an item", bool rise = false, int choices = 3, int rarityBonus = 0)
         {
             // stand on the floor under the given point
             Physics2D.SyncTransforms(); // the room may have been placed this frame
@@ -39,6 +43,8 @@ namespace Raccooninja
             t.rng = new System.Random(seed);
             t.floorIndex = floorIndex;
             t.heading = heading;
+            t.choices = Mathf.Max(1, choices);
+            t.rarityBonus = rarityBonus;
 
             var glowGo = new GameObject("Glow");
             glowGo.transform.SetParent(go.transform, false);
@@ -105,7 +111,12 @@ namespace Raccooninja
             if (hp && hp.IsDead) return;
 
             armed = false;
-            offer ??= LootTable.RollOffer(pool, stats, floorIndex, 3, rng);
+            offer ??= LootTable.RollOffer(pool, stats, floorIndex, choices, rng, rarityBonus: rarityBonus);
+            // one of each per run: anything you've taken since this offer was rolled is replaced
+            offer.RemoveAll(u => u == null || stats.Count(u) > 0);
+            if (offer.Count < choices)
+                offer.AddRange(LootTable.RollOffer(pool, stats, floorIndex, choices - offer.Count, rng, wildcard: false,
+                                                   rarityBonus: rarityBonus, exclude: offer));
             if (offer.Count == 0) return;
             Sfx.Play("totem_open", 1f, 0f);
             CardPicker.Open(offer, stats, item =>
@@ -115,7 +126,7 @@ namespace Raccooninja
                 if (spentSprite) sprite.sprite = spentSprite;
                 FxSprite.Ring(transform.position + Vector3.up * 1.3f, 1.6f, ItemText.RarityColor(item.rarity), 0.3f);
                 DebugHUD.Message($"Got {item.displayName}");
-            }, onSkip: null, heading);
+            }, onSkip: null, heading, choices == 1 ? "Leave it" : "Skip");
         }
     }
 }

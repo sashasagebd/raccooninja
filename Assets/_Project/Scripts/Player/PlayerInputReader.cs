@@ -18,6 +18,7 @@ namespace Raccooninja
 
         public Vector2 Move { get; private set; }
         public bool JumpHeld => jump.IsPressed();
+        public bool AttackHeld => attack.IsPressed();
         public bool FocusHeld => focus.IsPressed();
 
         private void Awake()

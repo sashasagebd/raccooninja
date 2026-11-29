@@ -71,7 +71,8 @@ namespace Raccooninja
                 switch (room.Type)
                 {
                     case RoomType.Treasure:
-                        ItemTotem.Spawn(RewardPoint(room), room.transform, upgradePool, rng.Next(), floorIndex, "Treasure");
+                        // Isaac-style: one item on the treasure totem, take it or leave it
+                        ItemTotem.Spawn(RewardPoint(room), room.transform, upgradePool, rng.Next(), floorIndex, "Treasure", choices: 1);
                         break;
                     case RoomType.Shop: SpawnShop(room, owner, floorIndex, upgradePool, pickupPrefab, rng); break;
                     case RoomType.Bath: BathSpring.Spawn(RewardPoint(room) + Vector2.right * 3.5f, room.transform); break;
@@ -82,14 +83,15 @@ namespace Raccooninja
                         room.ForceElite = true;
                         int challengeSeed = rng.Next();
                         room.Cleared += r =>
-                            ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, challengeSeed, floorIndex, "Challenge", rise: true);
+                            ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, challengeSeed, floorIndex, "Challenge", rise: true,
+                                            choices: 3, rarityBonus: 2); // a real choice, rarer items
                         break;
                     }
                     case RoomType.Secret:
                     {
                         Vector2 at = RewardPoint(room);
                         if (rng.NextDouble() < 0.5)
-                            ItemTotem.Spawn(at, room.transform, upgradePool, rng.Next(), floorIndex, "Secret");
+                            ItemTotem.Spawn(at, room.transform, upgradePool, rng.Next(), floorIndex, "Secret", choices: 2, rarityBonus: 2);
                         for (int i = 0; i < 4; i++)
                             ShinyPickup.Spawn(at + new Vector2(3f + i * 1.2f, -0.4f), room.transform, 2);
                         break;
@@ -105,7 +107,7 @@ namespace Raccooninja
                 rewardRoom.GivesRewardOnClear = true;
                 int totemSeed = rng.Next();
                 rewardRoom.Cleared += r =>
-                    ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, totemSeed, floorIndex, "Spoils", rise: true);
+                    ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, totemSeed, floorIndex, "Spoils", rise: true, choices: 2);
             }
 
             CurrentRoom = null;
@@ -450,12 +452,34 @@ namespace Raccooninja
                                  new Color(0.7f, 0.55f, 0.32f), 0, true, true, 1);
                 rope.AddComponent<Climbable>();
             }
+            foreach (var r in cor.Planks) // jump-through: solid only from above (Down drops you through)
+            {
+                // the whole tile is drawn (the plank art), the collider is its top half (like baked rooms)
+                var plank = Piece(go.transform, "Plank", ToRect(r), config.corridorPlank,
+                                  new Color(0.75f, 0.55f, 0.35f), ground, true, false, 1);
+                var box = plank.GetComponent<BoxCollider2D>();
+                box.size = new Vector2(r.w, 0.5f);
+                box.offset = new Vector2(0f, 0.25f);
+                if (!config.corridorPlank) // scaled placeholder square: the box is in local (scaled) units
+                {
+                    box.size = new Vector2(1f, 0.5f);
+                    box.offset = new Vector2(0f, 0.25f);
+                }
+                box.usedByEffector = true;
+                var eff = plank.AddComponent<PlatformEffector2D>();
+                eff.useOneWay = true;
+                eff.surfaceArc = 160f;
+            }
             foreach (var r in cor.Thorns)
                 Piece(go.transform, "Thorns", new Rect(r.x, r.y, r.w, 0.5f), config.corridorThorns, new Color(0.9f, 0.25f, 0.3f),
                       enemyAttack, true, true, 1).AddComponent<Hazard>();
             foreach (var r in cor.PogoOrbs)
-                Piece(go.transform, "PogoOrb", new Rect(r.x + 0.1f, r.y + 0.1f, 0.8f, 0.8f), config.corridorOrb,
-                      new Color(0.45f, 0.75f, 1f), enemyAttack, true, true, 2).AddComponent<Pogoable>();
+            {
+                var orb = Piece(go.transform, "PogoOrb", new Rect(r.x + 0.1f, r.y + 0.1f, 0.8f, 0.8f), config.corridorOrb,
+                                new Color(0.45f, 0.75f, 1f), enemyAttack, true, true, 2);
+                orb.AddComponent<Pogoable>();
+                orb.AddComponent<PogoOrb>(); // landing on it bounces you too
+            }
 
             var b = cor.Bounds;
             var room = go.AddComponent<Room>();

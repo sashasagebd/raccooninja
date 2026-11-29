@@ -65,6 +65,8 @@ namespace Raccooninja
         /// <summary>Walls/floors/ceilings to build (world tiles), plus stepping stones inside hazard corridors.</summary>
         public List<IRect> Solids = new();
         public List<IRect> Ropes = new();
+        /// <summary>Jump-through planks (one tile tall rows): the landing at the top of a climbable shaft.</summary>
+        public List<IRect> Planks = new();
         public List<IRect> Thorns = new();
         public List<IRect> PogoOrbs = new();
         /// <summary>Floor tiles you can stand on (for shinies / a lone enemy).</summary>
@@ -394,8 +396,16 @@ namespace Raccooninja
                     cor.Interior.Add(new IRect(xl, fl, sxL - xl, TunnelHeight));
                     cor.Interior.Add(new IRect(sxL, low, ShaftWidth, top - low));
                     cor.Interior.Add(new IRect(sxL + ShaftWidth, fr, xr - sxL - ShaftWidth, TunnelHeight));
-                    // rope: branches (walk back) and any shaft you'd have to climb
-                    if (cor.TwoWay || dy > 0) cor.Ropes.Add(new IRect(sxL + ShaftWidth / 2, low, 1, top - low - 1));
+                    // rope: branches (walk back) and any shaft you'd have to climb. It runs up through a jump-through
+                    // plank level with the upper tunnel's floor, so at the top you climb onto the plank and walk off
+                    // (a rope ending in open air left you stuck: fixed Nov 28). Coming down: Down drops through it or
+                    // grabs the rope.
+                    if (cor.TwoWay || dy > 0)
+                    {
+                        int high = Math.Max(fl, fr);
+                        cor.Planks.Add(new IRect(sxL, high - 1, ShaftWidth, 1));
+                        cor.Ropes.Add(new IRect(sxL + ShaftWidth / 2, low, 1, high - low));
+                    }
                     break;
                 }
                 default:

@@ -4,7 +4,7 @@ namespace Raccooninja
 {
     /// <summary>
     /// Mushroom cap (Hollow Trunk). Landing on top launches the player upward like a pogo and
-    /// refreshes air jumps/dash. Gives vertical options to players without movement upgrades.
+    /// refreshes air jumps (not the dash). Gives vertical options to players without movement upgrades.
     /// Use a solid (non-trigger) collider on the Ground layer.
     /// </summary>
     [RequireComponent(typeof(Collider2D))]

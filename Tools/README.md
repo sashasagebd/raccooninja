@@ -44,6 +44,11 @@ Stress test for the V3 (corridor) generator, run outside Unity:
 for overlaps, corridors meeting their exits, a main path that never goes up, two-way branches and required rooms.
 It also writes `map0-2.txt`; `python3 draw.py` turns them into PNG pictures of example floors.
 
+**Reproduce one in-game floor:** `REPRO=<run seed>,<floor index from 0>,<rooms file> dotnet run -c Release` rebuilds
+the exact layout a run made (same seed math as `RunManager`; the rooms file must list the FloorConfig's rooms in its
+order, with weight, allowed-types mask and idea on each `T` line: `T <name> <w> <h> <weight> <mask> <idea>`). It
+prints every room and corridor and writes `repro.txt` for drawing. Used Nov 28 to find a stuck spot from a screenshot.
+
 **Real-room mode:** `ROOMS=<file> DOTNET_ROLL_FORWARD=Major dotnet run -c Release` runs 10,000 Canopy floors with the
 project's own rooms instead of synthetic ones, and reports unsolvable floors, how often each room appears and which
 rooms end floors. The file lists each room as `T <name> <width> <height>` followed by one `E <side> <start> <length>

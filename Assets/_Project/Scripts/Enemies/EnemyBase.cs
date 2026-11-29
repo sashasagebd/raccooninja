@@ -80,6 +80,18 @@ namespace Raccooninja
         public virtual bool IsStaggered => IsGenericStaggered;
         public bool IsDead { get; private set; }
 
+        // ---- slow (Sap Claws): moves at a fraction of its speed for a while
+        private float slowUntil, slowFactor = 1f;
+        public bool IsSlowed => Time.time < slowUntil;
+        /// <summary>Slow this enemy: it moves at <paramref name="factor"/> of its speed for <paramref name="seconds"/>.
+        /// A stronger or longer slow replaces a weaker one.</summary>
+        public void Slow(float factor, float seconds)
+        {
+            if (IsDead) return;
+            if (!IsSlowed || factor <= slowFactor) slowFactor = Mathf.Clamp01(factor);
+            slowUntil = Mathf.Max(slowUntil, Time.time + seconds);
+        }
+
         private float staggeredUntil;
         private bool genericStaggerActive;
         private bool slammedThisKnockback;
@@ -284,7 +296,16 @@ namespace Raccooninja
                 v = IdleDecel(v);
             }
             else
+            {
                 v = Think(v, now);
+                // slowed: walkers on the ground and flyers move slower (mid-jump arcs are left alone so jumps still land)
+                if (IsSlowed)
+                {
+                    bool flyer = rb.gravityScale == 0f;
+                    if (flyer || IsGrounded) v.x *= slowFactor;
+                    if (flyer) v.y *= slowFactor;
+                }
+            }
 
             rb.linearVelocity = v;
             UpdateTint(now);
@@ -685,6 +706,7 @@ namespace Raccooninja
             if (now < flashUntil) { c = hitFlashColor; strength = hitFlashStrength; }
             else if (IsGenericStaggered) { c = staggerTint; strength = tintStrength; }
             else { c = TintColor(now); strength = c == baseColor ? 0f : tintStrength; }
+            if (IsSlowed && strength == 0f) { c = new Color(0.95f, 0.7f, 0.3f); strength = tintStrength * 0.45f; } // sap amber
 
             // Flash shader: rgb = color to blend toward, alpha = 1 - amount (see SpriteFlash.shader).
             // Plain sprites (placeholder boxes): just tint.

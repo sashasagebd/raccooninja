@@ -280,6 +280,17 @@ namespace Raccooninja
                     input.ClearJump();
                     Jumped?.Invoke(false);
                 }
+                else if (PogoOrb.TryJumpOff(col.bounds, out float orbVelocity))
+                {
+                    // Cuphead-style: jump off a pogo orb you're touching (before using the double jump). Fixed height
+                    // like a pogo, and it refreshes the air jump (not the dash).
+                    v.y = orbVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f);
+                    isJumping = false;
+                    jumpWasCut = false;
+                    airJumpsUsed = 0;
+                    input.ClearJump();
+                    Jumped?.Invoke(true);
+                }
                 else if (airJumpsUsed < maxAirJumps)
                 {
                     float heightMult = stats ? stats.Multiplier(StatType.AirJumpHeight) : 1f;
@@ -643,14 +654,13 @@ namespace Raccooninja
             nextDashBonusUntil = expiresAt;
         }
 
-        /// <summary>Bounce upward after a successful down-slash. Refreshes air jumps and dash.</summary>
+        /// <summary>Bounce upward (down-slash pogo, mushroom pad). Refreshes air jumps, not the dash (decided Nov 28).</summary>
         public void Pogo(float upwardVelocity)
         {
             CancelDash();
             isJumping = false; // pogo height is fixed; releasing jump doesn't cut it
             jumpWasCut = false;
             airJumpsUsed = 0;
-            airDashAvailable = true;
             Vector2 v = rb.linearVelocity;
             rb.linearVelocity = new Vector2(v.x, upwardVelocity);
         }

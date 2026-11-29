@@ -124,6 +124,7 @@ namespace Raccooninja
             config = floorConfig;
             rng = random;
             ApplyVariants();
+            PogoOrb.AttachAll(transform); // rooms baked before Nov 28: their orbs bounce you when you land on them too
             // Enemies path within the room (platform graph built lazily from the room's colliders).
             navArea = GetComponent<NavArea>();
             if (navArea == null) navArea = gameObject.AddComponent<NavArea>(); // (no ?? : Unity fake-null)
@@ -184,9 +185,17 @@ namespace Raccooninja
             List<GameObject> enemies = config.IsOutsideZone(Zone) && config.outsideEnemyPrefabs.Count > 0
                 ? config.outsideEnemyPrefabs
                 : config.enemyPrefabs;
-            // a room can choose its own enemy types (the amount still comes from the floor's scaling)
+            // Enemies unlock floor by floor: the floor's lists are what this floor allows (empty = no limit, e.g. tests).
+            var unlocked = new HashSet<GameObject>(config.enemyPrefabs.Concat(config.outsideEnemyPrefabs).Where(e => e));
+            bool Allowed(GameObject e) => e && (unlocked.Count == 0 || unlocked.Contains(e));
+            // a room can choose its own enemy types (the amount still comes from the floor's scaling); only the ones this
+            // floor has unlocked count, and if none are, the room uses the floor's pool
             var template = GetComponent<RoomTemplate2>();
-            if (template && template.enemyTypes.Count(e => e) > 0) enemies = template.enemyTypes.Where(e => e).ToList();
+            if (template)
+            {
+                var own = template.enemyTypes.Where(Allowed).ToList();
+                if (own.Count > 0) enemies = own;
+            }
             if (enemies.Count == 0) return;
 
             int min = Mathf.Max(0, config.enemiesPerRoom.x);
@@ -200,7 +209,8 @@ namespace Raccooninja
             foreach (var marker in GetComponentsInChildren<EnemySpawnMarker>())
             {
                 if (rng.NextDouble() >= marker.chance) continue;
-                GameObject prefab = marker.enemy ? marker.enemy : PickFor(enemies, budget);
+                // a marker for an enemy this floor hasn't unlocked yet spawns one the room can use instead
+                GameObject prefab = Allowed(marker.enemy) ? marker.enemy : PickFor(enemies, budget);
                 if (prefab == null) continue;
                 if (marker.countsTowardBudget) budget -= Cost(prefab);
                 Vector2 at = marker.transform.position;

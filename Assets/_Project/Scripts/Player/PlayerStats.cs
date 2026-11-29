@@ -21,6 +21,9 @@ namespace Raccooninja
         EffectDamage,       // multiplier bonus on all effect damage (Whetstone)
         HurtInvulnerability,// additive seconds of extra invulnerability after taking damage (Thick Fur)
         PogoHeight,         // multiplier bonus on pogo bounce height (Acorn Cap)
+        EnemyPogos,         // additive: extra pogos off enemies before you land (Springy Tail); the base is 1
+        AttackRange,        // multiplier bonus on attack hitbox size/reach (Long Claws)
+        SpearMode,          // > 0: side attacks become a charge-up spear thrust (Bamboo Spear)
     }
 
     /// <summary>

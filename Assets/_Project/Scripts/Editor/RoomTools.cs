@@ -552,7 +552,11 @@ namespace Raccooninja.EditorTools
             for (int x = 0; x < w; x++)
             for (int y = 0; y < h; y++)
                 if (kinds[TileKind.PogoOrb][x, y])
-                    Box($"PogoOrb_{n++}", baked, new Rect(x + 0.1f, y + 0.1f, 0.8f, 0.8f), enemyAttack, true).AddComponent<Pogoable>();
+                {
+                    var orb = Box($"PogoOrb_{n++}", baked, new Rect(x + 0.1f, y + 0.1f, 0.8f, 0.8f), enemyAttack, true);
+                    orb.AddComponent<Pogoable>();
+                    orb.AddComponent<PogoOrb>(); // landing on it bounces you too
+                }
 
             // 4) doors: blockers + the door list the generator reads
             var blockerSprite = GreyboxSetup.LoadLevelSprite($"{ArtTiles}/Canopy_BrambleDoor.png", true);

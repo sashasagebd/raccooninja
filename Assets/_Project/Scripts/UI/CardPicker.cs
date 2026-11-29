@@ -24,6 +24,7 @@ namespace Raccooninja
         private PlayerStats owner;
         private Action<Upgrade> onPick;
         private Action onSkip;
+        private string skipLabel = "Skip";
         private int selected;          // 0..n-1 = cards, n = Skip
         private float openedAt;
         private float stickRepeatAt;
@@ -41,7 +42,7 @@ namespace Raccooninja
 
         /// <summary>Show a choice of items. onPick gets the chosen item; onSkip runs if the player skips.</summary>
         public static void Open(List<Upgrade> items, PlayerStats owner, Action<Upgrade> onPick, Action onSkip,
-                                string heading = "Choose an item")
+                                string heading = "Choose an item", string skipLabel = "Skip")
         {
             if (items == null || items.Count == 0) { onSkip?.Invoke(); return; }
             if (instance == null)
@@ -56,6 +57,7 @@ namespace Raccooninja
             p.onPick = onPick;
             p.onSkip = onSkip;
             p.heading = heading;
+            p.skipLabel = skipLabel;
             p.selected = Mathf.Min(1, items.Count - 1); // start on the middle card
             p.openedAt = Time.unscaledTime;
             p.flipsPlayed = 0;
@@ -224,7 +226,7 @@ namespace Raccooninja
                 if (Event.current.type == EventType.MouseDown) { Event.current.Use(); Skip(); }
             }
             skipStyle.normal.textColor = skipSel ? new Color(1f, 0.85f, 0.45f) : new Color(0.65f, 0.67f, 0.7f);
-            GUI.Label(skipRect, skipSel ? "› Skip" : "Skip", skipStyle);
+            GUI.Label(skipRect, skipSel ? "› " + skipLabel : skipLabel, skipStyle);
         }
 
         private void DrawCard(Rect r, Upgrade u, float s, float alpha, bool highlighted)

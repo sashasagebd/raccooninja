@@ -122,7 +122,10 @@ Tuning numbers live in the Inspector on `PlayerController` / `PlayerCombat`.
   enemy anywhere, **including landing on its head**, deals contact damage. You can only
   stand on (and jump off) **immobilized** enemies safely. To hit enemies from above, use the down-slash pogo. *(Changed from the
   Hollow Knight-style pass-through. Phantom Step, §6, is the item that lets you dash through enemies.)*
-- Down-slashing an enemy or a spike **pogos** you up and refreshes dash and air jumps.
+- Down-slashing an enemy or a spike **pogos** you up and refreshes air jumps. **Enemy pogos are limited (decided
+  Nov 28): once per airtime**, reset when you touch the ground (the Uncommon **Springy Tail** adds one more). Orbs,
+  spikes, bombs and everything else always bounce. **Momentum** (built on long pogo chains) was cut. **It doesn't refresh the dash**
+  (decided Nov 28; same for mushroom pads and pogo orbs). Landing, ropes and Shadow Riposte still do.
 
 ### Movement feel (decided, tuned)
 History: the first pass felt "slidy, like a web game". The fixes were snappier turning, calmer camera look-ahead,
@@ -320,10 +323,14 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
   a generic stagger (stops acting, blue tint), and the Ronin Rat/Termite/Beetle use their own stagger states.
   Exploit Weakness and the ×2 stagger damage apply to all of them.
 
-**Spawn pools (built)**
+**Spawn pools (built). Canopy enemies unlock floor by floor (decided Nov 28):** each floor's list is what it allows.
+A room's own enemy types only use the unlocked ones (if none are unlocked, the room uses the floor's list), and a
+spawn marker for a locked enemy spawns an unlocked one instead, in the same spot.
 | Floors | Inside / main | Outside (outcrops) |
 |---|---|---|
-| Canopy (1–3) | Ronin Rat, Caterpillar Crawler, Crow Bomber, Weaver Spider, Quill Brute, Leaf Mantis, Pillbug Roller, Wasp Nest | — |
+| Canopy 1 | Ronin Rat, Caterpillar Crawler, Crow Bomber, Pillbug Roller | — |
+| Canopy 2 | + Leaf Mantis, Spore Puff, Bark Beetle | — |
+| Canopy 3 | + Weaver Spider (the hardest so far), Quill Brute, Wasp Nest, Termite Soldier | — |
 | Trunk (4–6) | Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis, Pillbug Roller, Wasp Nest | Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider, Leaf Mantis |
 
 
@@ -444,7 +451,10 @@ instead of every room fitting a 24×16 grid. That also gives tall rooms (16×24,
   - **Corridor shapes:**
     - **Tunnel** (55%): 2–10 long, flat or one step up to 3.
     - **Shaft** (26%): a 4-wide vertical piece between two tunnel runs, for a 4–10 height change. Main path: down only.
-      Branches: either way, always with a **rope**.
+      Branches: either way, always with a **rope**. **The rope runs up through a jump-through plank** level with the
+      upper tunnel's floor, so at the top you climb onto the plank and walk off (fixed Nov 28: a rope ending in open
+      air left players stuck at the bottom of treasure/branch shafts). Going down, Down drops through it or grabs
+      the rope. Main-path shafts (fall only) have no rope or plank. The harness checks every rope ends at a plank.
     - **Hazard** (~14%): 16–24 long, 6 tall, a thorn floor crossed by stepping stones or pogo orbs. The thorns start
       **5 tiles in from each doorway** (decided Nov 28), so you don't run straight into them.
     - **Drop** (6%): straight down from a floor exit into a ceiling exit (main path only).
@@ -539,7 +549,7 @@ chambers. Outcrop halls are a long branch out into the open.
 ### Hand-made rooms: tools (built Nov 28)
 - **Paint tiles** (palette "Raccooninja Rooms"):
   - **Solid layer:** Wall, Floor, Ceiling and Bark (full blocks), Platform (top half, thin), Mushroom (bounces you),
-    **Pogo Orb** (not solid; down-slash it to bounce; one orb per tile), **Rope** (a vertical run of rope tiles is
+    **Pogo Orb** (not solid; one orb per tile. **Cuphead-style (Nov 28): in the air, touch it and press Jump to spring off it**, as high as a pogo; it refreshes your air jump (not your dash) and is used before your double jump. Down-slashing it still pogos you. Added so platforming doesn't demand the pogo, which is already strong against enemies; `PogoOrb`), **Rope** (a vertical run of rope tiles is
     one climbable rope), **Plank** (jump-through platform, top half of the cell).
   - **Ropes layer** (added Nov 28): ropes live on their own layer, drawn over Solid, so a rope can run through planks,
     floors or platforms. Every bake moves rope tiles from any other layer onto it. **Room Tools ▸ Bake All Hand Rooms**
@@ -766,7 +776,7 @@ the Canopy art direction.
 |---|---|---|---|
 | Spikes / thorns / splinters | `Hazard` | 1 damage, knockback, pogoable | ✅ |
 | Sap | `SapSurface` | Run speed ×0.45 and jump speed ×0.75 while you're in it | ✅ |
-| Mushroom cap | `BouncePad` | Landing on it launches you (like a pogo) and refreshes jumps/dash | ✅ |
+| Mushroom cap | `BouncePad` | Landing on it launches you (like a pogo) and refreshes air jumps (not the dash, since Nov 28) | ✅ |
 | Pogo target | `Pogoable` | Down-slash bounces off it | ✅ |
 | Bark wall | — | Wall-clingable surface (ability gate) | 📝 needs wall cling |
 
@@ -941,7 +951,7 @@ never a specific one.
 3. **Ninja tools** (1.0): one active item slot on a cooldown or Ki cost, for example
    smoke bomb, kunai fan, grappling hook or decoy log. Swappable when you find a new one.
 
-### Stacking model: Risk of Rain-style (decided)
+### Stacking model: Risk of Rain-style (replaced Nov 28 by one-of-each items, below; kept for reference)
 **Every item can stack.** An item's first copy gives its effect; each extra copy increases
 that item's key stat. New *kinds* of behavior come from *other* items, not from stacking.
 (Example: stacking Shadow Dash makes the dash longer; a damaging trail is a separate item,
@@ -1257,7 +1267,30 @@ not 6–8 (Hades-like).
 - New stats: `DashDistance`, `AirJumpHeight`. New events: `DashStarted/Ended`, `Landed`, `Pogoed`.
 - `PlayerStats.TagCount(tag)` is ready for synergy bonuses.
 
-### Item rewards: totems, cards, loot table (decided and built, Nov 28)
+### Isaac-style items: one of each per run (decided and built Nov 28)
+Replaces Risk of Rain-style stacking (the user wants to try The Binding of Isaac's model).
+- **One of each item per run.** Owned items are never offered again (totems, cards, shops). For now an item leaves the
+  pool **only once taken** (skipped items can come back). **Planned change once there are more items:** leave the pool
+  **once shown**, as in Isaac.
+- **Where items come from (a mix):** the **treasure room** holds **one item** (take it or leave it, "Leave it");
+  the floor's **reward fight** offers 1 of 2; the **challenge room** 1 of 3 at rarity odds 2 floors deeper; a **secret
+  room** (half the time) 1 of 2 at the same better odds; **shops** sell 3 (an item you've since picked up can't be
+  bought); **bosses** (planned) 1 of 3, Legendary-leaning. A totem's offer is kept if you come back, but anything
+  you've taken since is swapped out.
+- **Stat items are stronger** single copies (e.g. Sharp Claws +35%), and three new Commons let stats still grow:
+  **Bottle Shard** (+20% damage), **Coffee Bean** (+15% attack speed, +8% move speed), **Ripe Persimmon** (+1 mask,
+  +0.2 s hurt invulnerability).
+- **Legendaries:** **Lucky Bottle Cap** and **Ringtail Talisman** were **cut**. New build-defining Legendaries:
+  **Thousand Claws** (every 4th slash hit: a ring of 8 claw waves, 40% each) and **Moon Mirror** (a parry hits every
+  enemy on screen for 150% and staggers them 0.8 s). Ripple Charm stays.
+- **35 items** now (14 Common, 17 Uncommon, 4 Legendary; added Nov 28: **Long Claws** +25% reach, **Sap Claws** slows
+  slashed enemies, **Bamboo Spear** turns side attacks into a charge-up thrust, Momentum cut, Springy Tail added);
+  aim for about 40 by the playtest. New systems: enemy **slow** (`EnemyBase.Slow`), attack **reach** stat, spear mode. Effect items keep their
+  first-copy values until the balance pass. Full list: `Docs/Items.md`.
+- *(The proc system's ExtraRolls and the BoostsOtherEffects hook have no users now; kept in case a future item
+  needs them.)*
+
+### Item rewards: totems, cards, loot table (decided and built, Nov 28; see the Isaac-style changes above)
 - **Item totems:** treasure rooms hold a carved raccoon totem (glowing eyes, ringed body). Reward combat rooms raise one
   out of the floor when cleared. **Walk up to it and the cards pop up.** Pick one and the totem goes dark. Skip, and
   you can step away and come back to the same offer, which is rolled the first time you reach the totem.
@@ -1548,7 +1581,8 @@ straight into the project. Hand-made files with the same names replace them.
   Down to grab), per-room enemy types and spawn markers, door checkboxes and a Show guides toggle in the room
   inspector, and Bake All Hand Rooms.
 - **User's rooms:** Canopy_Hand_01–03 (hand-made, V3 floors).
-- **Uncommitted** at this point: everything since commit baba558 (ask before committing).
+- **Committed:** `4f1cafb` (enemies, 20 mock-up rooms, Canopy on hand-made rooms). **Uncommitted** since then: everything
+  in "Since commit 4f1cafb" below (ask before committing; the user pushes).
 - **Known Unity issue:** two editor freezes while using Tile Palette dropdowns (Linux/Wayland). Switch layers by
   clicking Grid ▸ <layer> in the Hierarchy instead. If Unity freezes, press Esc, or the process can be stopped (rooms
   auto-save in prefab mode).
@@ -1570,6 +1604,32 @@ straight into the project. Hand-made files with the same names replace them.
 - **Offered, not decided:** a bake note for solid-looking blocks painted on Decor; 5-wide centered doors for
   odd-width rooms (on hold).
 
+**Since commit 4f1cafb (Nov 28, late night; uncommitted, not yet played in Unity unless noted):**
+- **Enemies unlock floor by floor** on the Canopy (floor 1 Rat, Caterpillar, Crow, Pillbug; 2 + Mantis, Puff, Beetle;
+  3 + Spider, Brute, Nest, Termite). Rooms only use unlocked types; locked spawn markers spawn an unlocked enemy. The
+  floor files were edited directly (no Unity step).
+- **Isaac-style items:** one of each per run (leaves the pool once taken; "once shown" later), treasure = one item,
+  spoils 1 of 2, challenge 1 of 3 (+2 floors rarity), secret 1 of 2 (+2), shops skip owned items. Stat items
+  strengthened; new Bottle Shard, Coffee Bean, Ripe Persimmon. Lucky Bottle Cap and Ringtail Talisman **cut**; new
+  Legendaries **Thousand Claws** and **Moon Mirror**.
+- **Pogo changes:** pogo orbs are **Cuphead-style** (in the air, touch one and press Jump to spring off; refreshes the
+  air jump, not the dash; down-slash still works). **Pogos, mushroom pads and orbs no longer refresh the dash.**
+  **Enemy pogos: once per airtime** (orbs, spikes, bombs etc. unlimited). New Uncommon **Springy Tail** (+1 enemy
+  pogo). **Momentum cut** (relied on pogo chains).
+- **New items:** **Long Claws** (Common, +25% reach), **Sap Claws** (Uncommon, slashed enemies at half speed 1.5 s;
+  new `EnemyBase.Slow`), **Bamboo Spear** (Legendary: side attacks become a long thrust; hold to charge up to 250%
+  damage + lunge). **35 items** (14 Common, 17 Uncommon, 4 Legendary).
+- **Fixes:** Spore Spring redesigned (mushrooms bounce ≈4.5 tiles, not 8; the room checker now knows); stuck at the
+  bottom of corridor shafts (the climb-back rope ended in mid-air: shafts with a rope now have a jump-through plank at
+  the top that the rope runs through; harness checks it); Termite showed the Ronin Rat's art (Setup Enemy Art now
+  detects art from another enemy's file).
+- **Tools:** V3 harness **REPRO mode** rebuilds an in-game floor from its run seed (used to find the stuck shaft);
+  room layouts + reachability checker saved in `Tools/Rooms/`.
+- **To apply in Unity (user):** *Build Upgrade Items* (new/cut items), *Room Tools ▸ Build Mockup Rooms* (rebuilds the
+  deleted old Spore Spring), *Setup Enemy Art* (Termite art) if not done yet.
+- **Next:** playtest these, then the plan below (balance pass next; Boss 1 choice and "Canopy-only prototype?" still
+  open).
+
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**
 Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cleared" end screen, good enough for the
 ~5-person playtest. Trunk work waits (pillar 5).
@@ -1584,8 +1644,8 @@ Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cl
    - **Floor 2:** + Weaver Spider, Leaf Mantis, Spore Puff.
    - **Floor 3:** + Quill Brute, Wasp Nest, Termite, Beetle; elites more likely.
 3. **Balance pass (Phase 2, item 3, waiting until now).** Hits-to-kill breakpoints for every enemy (e.g. Ronin Rat
-   40 → 36), damage per floor, item rates over a 3-floor run (about how many items by the boss?), and a decision on
-   Lucky Bottle Cap and Ringtail Talisman.
+   40 → 36), damage per floor, item rates over a 3-floor run (about how many items by the boss?), and single-copy
+   values for effect items (they were tuned assuming stacking).
 4. **Boss 1 (Phase 3).** Pick the boss (Great Horned Owl or the egg-thief bird). Build a **boss floor on V3**
    (a short path into a hand-made arena; boss floors still fall back to V1 today), the boss (3–4 attacks, telegraphs,
    a parryable combo + an unparryable move, 2 phases), a health bar and a **Legendary reward**, then the run end
@@ -1600,9 +1660,15 @@ Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cl
 8. **Cleanup (any time, small):** remove the dead V1 room code in `GreyboxSetup`, maybe rename it, keep the room
    checker in `Tools/` so new layouts are checked before building.
 
-**Decisions needed before steps 2–4:** (a) the enemy progression above, or keep "everything everywhere"? (b) Boss 1:
-Owl or egg-thief bird? (c) Is the prototype run **Canopy only** (3 floors + boss), with the Trunk hidden until later?
-(d) Lucky Bottle Cap and Ringtail Talisman: rework or cut?
+**Decided Nov 28:** (a) **enemies unlock floor by floor** (built; the user moved **Weaver Spiders to floor 3**, the
+hardest so far, and Bark Beetle moved up to floor 2 to keep the floors even): floor 1 Rat, Caterpillar, Crow, Pillbug;
+floor 2 + Mantis, Puff, Beetle; floor 3 + Spider, Brute, Nest, Termite.
+**Isaac-style items (decided and built Nov 28, see §6):** one of each item per run (leaves the pool once taken, for
+now; "once shown" later), treasure rooms hold one item, choices elsewhere, stronger stat items, 3 new Commons, Lucky
+Bottle Cap and Ringtail Talisman cut for Thousand Claws and Moon Mirror. **To apply in Unity:** *Raccooninja ▸ Build
+Upgrade Items*.
+**Still open:** (b) Boss 1: Owl or egg-thief bird? (c) Is the prototype run **Canopy only** (3 floors + boss), with
+the Trunk hidden until later? (d) ~~Lucky Bottle Cap / Ringtail~~ (cut).
 
 **Open decisions (older):** run length beyond the prototype (currently 2 levels × 3 floors).
 

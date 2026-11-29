@@ -463,7 +463,6 @@ namespace Raccooninja.EditorTools
             var smoke = CreateOrLoad<SmokeTrailEffect>($"{EffectDir}/Effect_SmokeTrail.asset");
             var phantom = CreateOrLoad<PhantomStepEffect>($"{EffectDir}/Effect_PhantomStep.asset");
             var shockwave = CreateOrLoad<ShockwaveEffect>($"{EffectDir}/Effect_Shockwave.asset");
-            var momentum = CreateOrLoad<MomentumEffect>($"{EffectDir}/Effect_Momentum.asset");
             var counter = CreateOrLoad<CounterSlashEffect>($"{EffectDir}/Effect_CounterSlash.asset");
             var exploit = CreateOrLoad<ExploitWeaknessEffect>($"{EffectDir}/Effect_ExploitWeakness.asset");
             var wallSlam = CreateOrLoad<WallSlamEffect>($"{EffectDir}/Effect_WallSlam.asset");
@@ -472,8 +471,9 @@ namespace Raccooninja.EditorTools
             var ember = CreateOrLoad<EmberClawsEffect>($"{EffectDir}/Effect_EmberClaws.asset");
             var scavenger = CreateOrLoad<ScavengerEffect>($"{EffectDir}/Effect_Scavenger.asset");
             var thorns = CreateOrLoad<ThornMantleEffect>($"{EffectDir}/Effect_ThornMantle.asset");
-            var lucky = CreateOrLoad<LuckyBottleCapEffect>($"{EffectDir}/Effect_LuckyBottleCap.asset");
-            var ringtail = CreateOrLoad<RingtailTalismanEffect>($"{EffectDir}/Effect_RingtailTalisman.asset");
+            var thousand = CreateOrLoad<ThousandClawsEffect>($"{EffectDir}/Effect_ThousandClaws.asset");
+            var moon = CreateOrLoad<MoonMirrorEffect>($"{EffectDir}/Effect_MoonMirror.asset");
+            var sap = CreateOrLoad<SapClawsEffect>($"{EffectDir}/Effect_SapClaws.asset");
             var ripple = CreateOrLoad<RippleCharmEffect>($"{EffectDir}/Effect_RippleCharm.asset");
             var clawWave = CreateOrLoad<ClawWaveEffect>($"{EffectDir}/Effect_ClawWave.asset");
             var bell = CreateOrLoad<TempleBellEffect>($"{EffectDir}/Effect_TempleBell.asset");
@@ -484,48 +484,56 @@ namespace Raccooninja.EditorTools
                             StatModifier[] first, StatModifier[] extra, UpgradeEffect effect)[]
             {
                 // ---- General stat items
-                ("SharpClaws", "Sharp Claws", "+25% slash damage (+25% per stack)",
-                    new Color(1f, 0.5f, 0.4f), BuildTag.None, C, new[] { Mod(StatType.Damage, 0.25f) }, none, null),
-                ("QuickPaws", "Quick Paws", "+20% attack speed (+20% per stack)",
-                    new Color(1f, 0.8f, 0.3f), BuildTag.None, C, new[] { Mod(StatType.AttackSpeed, 0.2f) }, none, null),
-                ("HeavyPaws", "Heavy Paws", "+50% knockback (+25% per stack)",
-                    new Color(0.9f, 0.6f, 0.3f), BuildTag.None, C, new[] { Mod(StatType.Knockback, 0.5f) },
+                ("SharpClaws", "Sharp Claws", "+35% slash damage",
+                    new Color(1f, 0.5f, 0.4f), BuildTag.None, C, new[] { Mod(StatType.Damage, 0.35f) }, none, null),
+                ("LongClaws", "Long Claws", "+25% attack reach (every direction)",
+                    new Color(0.85f, 0.8f, 0.6f), BuildTag.None, C, new[] { Mod(StatType.AttackRange, 0.25f) }, none, null),
+                ("BottleShard", "Bottle Shard", "+20% slash damage",
+                    new Color(0.55f, 0.85f, 0.6f), BuildTag.None, C, new[] { Mod(StatType.Damage, 0.2f) }, none, null),
+                ("QuickPaws", "Quick Paws", "+25% attack speed",
+                    new Color(1f, 0.8f, 0.3f), BuildTag.None, C, new[] { Mod(StatType.AttackSpeed, 0.25f) }, none, null),
+                ("CoffeeBean", "Coffee Bean", "+15% attack speed and +8% move speed",
+                    new Color(0.55f, 0.38f, 0.25f), BuildTag.None, C, new[] { Mod(StatType.AttackSpeed, 0.15f), Mod(StatType.MoveSpeed, 0.08f) }, none, null),
+                ("HeavyPaws", "Heavy Paws", "+60% knockback",
+                    new Color(0.9f, 0.6f, 0.3f), BuildTag.None, C, new[] { Mod(StatType.Knockback, 0.6f) },
                     new[] { Mod(StatType.Knockback, 0.25f) }, null),
-                ("TrashLidArmor", "Trash-Lid Armor", "+1 max mask (+1 per stack)",
+                ("TrashLidArmor", "Trash-Lid Armor", "+1 max mask",
                     new Color(0.8f, 0.8f, 0.9f), BuildTag.None, C, new[] { Mod(StatType.MaxHealth, 1f) }, none, null),
-                ("Whetstone", "Whetstone", "+15% damage for all item effects (+15% per stack)",
-                    new Color(0.7f, 0.75f, 0.85f), BuildTag.None, C, new[] { Mod(StatType.EffectDamage, 0.15f) }, none, null),
-                ("ThickFur", "Thick Fur", "+0.3 s invulnerability after being hit (+0.3 s per stack)",
-                    new Color(0.65f, 0.55f, 0.45f), BuildTag.None, C, new[] { Mod(StatType.HurtInvulnerability, 0.3f) }, none, null),
+                ("RipePersimmon", "Ripe Persimmon", "+1 max mask and +0.2 s invulnerability after being hit",
+                    new Color(1f, 0.55f, 0.2f), BuildTag.None, C, new[] { Mod(StatType.MaxHealth, 1f), Mod(StatType.HurtInvulnerability, 0.2f) }, none, null),
+                ("Whetstone", "Whetstone", "+25% damage for all item effects",
+                    new Color(0.7f, 0.75f, 0.85f), BuildTag.None, C, new[] { Mod(StatType.EffectDamage, 0.25f) }, none, null),
+                ("ThickFur", "Thick Fur", "+0.5 s invulnerability after being hit",
+                    new Color(0.65f, 0.55f, 0.45f), BuildTag.None, C, new[] { Mod(StatType.HurtInvulnerability, 0.5f) }, none, null),
 
                 // ---- Shadow (dash)
-                ("ShadowDash", "Shadow Dash", "Dash grants invulnerability. Extra stacks: +20% dash distance",
+                ("ShadowDash", "Shadow Dash", "Dash grants invulnerability",
                     new Color(0.5f, 0.4f, 0.8f), BuildTag.Shadow, U, new[] { Mod(StatType.DashInvulnerable, 1f) },
                     new[] { Mod(StatType.DashDistance, 0.2f) }, null),
-                ("FleetFeet", "Fleet Feet", "+12% move speed (+12% per stack, max +50%)",
-                    new Color(0.5f, 1f, 0.6f), BuildTag.Shadow, C, new[] { Mod(StatType.MoveSpeed, 0.12f) }, none, null),
+                ("FleetFeet", "Fleet Feet", "+15% move speed",
+                    new Color(0.5f, 1f, 0.6f), BuildTag.Shadow, C, new[] { Mod(StatType.MoveSpeed, 0.15f) }, none, null),
                 ("SmokeTrail", "Smoke Trail", "Dashing leaves smoke: 30% damage per tick (+15% per stack)",
                     new Color(0.75f, 0.75f, 0.8f), BuildTag.Shadow, U, none, none, smoke),
                 ("PhantomStep", "Phantom Step", "Dash through enemies, hitting each for 100% (+50% per stack)",
                     new Color(0.6f, 0.5f, 1f), BuildTag.Shadow, U, none, none, phantom),
 
                 // ---- Pogo master (aerial)
-                ("CloudStep", "Cloud Step", "Double jump. Extra stacks: +15% air-jump height",
+                ("CloudStep", "Cloud Step", "Double jump",
                     new Color(0.6f, 0.9f, 1f), BuildTag.Pogo, U, new[] { Mod(StatType.ExtraAirJumps, 1f) },
                     new[] { Mod(StatType.AirJumpHeight, 0.15f) }, null),
                 ("Shockwave", "Shockwave", "Pogo bounces burst for 50% in radius 2 (+25%, +0.5 radius per stack)",
                     new Color(0.55f, 0.9f, 1f), BuildTag.Pogo, U, none, none, shockwave),
-                ("Momentum", "Momentum", "Each pogo in a chain: down-slash +5% (+3% per stack). Resets on landing",
-                    new Color(0.4f, 0.75f, 1f), BuildTag.Pogo, U, none, none, momentum),
-                ("AcornCap", "Acorn Cap", "Pogo bounces 12% higher (+12% per stack)",
-                    new Color(0.75f, 0.55f, 0.3f), BuildTag.Pogo, C, new[] { Mod(StatType.PogoHeight, 0.12f) }, none, null),
+                ("SpringyTail", "Springy Tail", "Pogo off enemies one more time before you land",
+                    new Color(0.65f, 0.9f, 0.75f), BuildTag.Pogo, U, new[] { Mod(StatType.EnemyPogos, 1f) }, none, null),
+                ("AcornCap", "Acorn Cap", "Pogo bounces 20% higher",
+                    new Color(0.75f, 0.55f, 0.3f), BuildTag.Pogo, C, new[] { Mod(StatType.PogoHeight, 0.2f) }, none, null),
 
                 // ---- Riposte (parry)
-                ("KeenEyes", "Keen Eyes", "+0.06 s parry window (+0.03 s per stack, max 0.36 s)",
-                    new Color(1f, 1f, 0.7f), BuildTag.Riposte, C, new[] { Mod(StatType.ParryWindow, 0.06f) },
+                ("KeenEyes", "Keen Eyes", "+0.08 s parry window",
+                    new Color(1f, 1f, 0.7f), BuildTag.Riposte, C, new[] { Mod(StatType.ParryWindow, 0.08f) },
                     new[] { Mod(StatType.ParryWindow, 0.03f) }, null),
-                ("InnerKi", "Inner Ki", "+50% Ki gain (+50% per stack)",
-                    new Color(0.5f, 0.8f, 1f), BuildTag.Riposte, C, new[] { Mod(StatType.KiGain, 0.5f) }, none, null),
+                ("InnerKi", "Inner Ki", "+75% Ki gain",
+                    new Color(0.5f, 0.8f, 1f), BuildTag.Riposte, C, new[] { Mod(StatType.KiGain, 0.75f) }, none, null),
                 ("CounterSlash", "Counter-Slash", "Parrying strikes the attacker for 100% (+50% per stack)",
                     new Color(1f, 0.95f, 0.6f), BuildTag.Riposte, U, none, none, counter),
                 ("ExploitWeakness", "Exploit Weakness", "Staggered enemies take +25% damage (+15% per stack)",
@@ -548,16 +556,20 @@ namespace Raccooninja.EditorTools
                     new Color(1f, 0.55f, 0.2f), BuildTag.None, U, none, none, ember),
 
                 // ---- Slash / parry payoffs
+                ("SapClaws", "Sap Claws", "Slashed enemies move at half speed for 1.5 s",
+                    new Color(0.95f, 0.7f, 0.3f), BuildTag.None, U, none, none, sap),
                 ("ClawWave", "Claw Wave", "Every slash flings a small wave that passes through enemies for 20% (+10% per stack)",
                     new Color(0.8f, 0.95f, 1f), BuildTag.None, U, none, none, clawWave),
                 ("TempleBell", "Temple Bell", "Parrying rings a bell: 120% damage to enemies within 3 (+40%, +0.5 radius per stack)",
                     new Color(1f, 0.85f, 0.4f), BuildTag.Riposte, U, none, none, bell),
 
                 // ---- Legendary (build-wide multipliers)
-                ("LuckyBottleCap", "Lucky Bottle Cap", "Every chance-based item rolls one extra time and keeps the best (+1 roll per stack)",
-                    new Color(1f, 0.85f, 0.25f), BuildTag.None, L, none, none, lucky),
-                ("RingtailTalisman", "Ringtail Talisman", "+1 stack to every other effect item you own (+1 per stack)",
-                    new Color(0.85f, 0.85f, 0.95f), BuildTag.None, L, none, none, ringtail),
+                ("ThousandClaws", "Thousand Claws", "Every 4th slash hit bursts into a ring of 8 claw waves (40% each)",
+                    new Color(1f, 0.85f, 0.45f), BuildTag.None, L, none, none, thousand),
+                ("BambooSpear", "Bamboo Spear", "Side attacks become a spear thrust with long reach. Hold attack to charge: up to 250% damage and a lunge",
+                    new Color(0.6f, 0.8f, 0.4f), BuildTag.None, L, new[] { Mod(StatType.SpearMode, 1f) }, none, null),
+                ("MoonMirror", "Moon Mirror", "Parrying hits every enemy on screen for 150% and staggers them 0.8 s",
+                    new Color(0.75f, 0.85f, 1f), BuildTag.Riposte, L, none, none, moon),
                 ("RippleCharm", "Ripple Charm", "Item effect damage can trigger on-hit items at 50% chance (+25% per stack, max 100%)",
                     new Color(0.4f, 0.7f, 1f), BuildTag.None, L, none, none, ripple),
             };
@@ -587,19 +599,23 @@ namespace Raccooninja.EditorTools
                 ("SmokeTrail", new[] { "ShadowRiposte", "Whetstone", "RippleCharm", "ExploitWeakness" }),
                 ("PhantomStep", new[] { "ShadowRiposte", "Whetstone" }),
                 ("ShadowRiposte", new[] { "KeenEyes", "CounterSlash" }),
-                ("Shockwave", new[] { "Momentum", "CloudStep", "AcornCap", "QuickPaws", "Whetstone", "ExploitWeakness", "RippleCharm" }),
-                ("Momentum", new[] { "CloudStep", "AcornCap", "QuickPaws" }),
+                ("Shockwave", new[] { "SpringyTail", "CloudStep", "AcornCap", "QuickPaws", "Whetstone", "ExploitWeakness", "RippleCharm" }),
+                ("SpringyTail", new[] { "CloudStep", "AcornCap" }),
                 ("CloudStep", new[] { "AcornCap" }),
                 ("CounterSlash", new[] { "ExploitWeakness", "KeenEyes", "Whetstone" }),
                 ("ExploitWeakness", new[] { "WallSlam", "EmberClaws", "ThornMantle", "StaticWhiskers" }),
                 ("WallSlam", new[] { "HeavyPaws", "CounterSlash" }),
-                ("Scavenger", new[] { "InnerKi", "LuckyBottleCap" }),
+                ("Scavenger", new[] { "InnerKi" }),
                 ("ThornMantle", new[] { "ThickFur", "CounterSlash", "Whetstone" }),
-                ("StaticWhiskers", new[] { "LuckyBottleCap", "RippleCharm", "Whetstone" }),
-                ("EmberClaws", new[] { "LuckyBottleCap", "RippleCharm", "Whetstone" }),
+                ("StaticWhiskers", new[] { "RippleCharm", "Whetstone", "ThousandClaws" }),
+                ("EmberClaws", new[] { "RippleCharm", "Whetstone", "ThousandClaws" }),
                 ("ClawWave", new[] { "QuickPaws", "SharpClaws", "Whetstone", "RippleCharm" }),
                 ("TempleBell", new[] { "CounterSlash", "KeenEyes", "ExploitWeakness", "Whetstone", "ShadowRiposte" }),
-                ("RingtailTalisman", new[] { "SmokeTrail", "Shockwave", "StaticWhiskers", "EmberClaws", "WallSlam", "CounterSlash" }),
+                ("ThousandClaws", new[] { "QuickPaws", "CoffeeBean", "Whetstone", "RippleCharm", "SharpClaws" }),
+                ("MoonMirror", new[] { "KeenEyes", "ExploitWeakness", "CounterSlash", "TempleBell", "Whetstone" }),
+                ("BottleShard", new[] { "ClawWave" }),
+                ("BambooSpear", new[] { "LongClaws", "SapClaws", "SharpClaws", "BottleShard", "ExploitWeakness", "HeavyPaws" }),
+                ("SapClaws", new[] { "ClawWave", "ThousandClaws", "LongClaws" }),
             };
             foreach (var u in list) u.synergies = new List<Upgrade>();
             foreach (var (item, with) in synergies)
@@ -1319,7 +1335,8 @@ namespace Raccooninja.EditorTools
         }
 
         /// <summary>
-        /// Canopy floors: Ronin Rat, Caterpillar Crawler, Crow Bomber, Weaver Spider, Quill Brute, Leaf Mantis, Pillbug, Wasp Nest.
+        /// Canopy floors (unlocked floor by floor): 1 = Ronin Rat, Caterpillar, Crow, Pillbug; 2 = + Leaf Mantis, Spore Puff,
+        /// Bark Beetle; 3 = + Weaver Spider, Quill Brute, Wasp Nest, Termite Soldier. Rooms only use unlocked types.
         /// Trunk floors: inside = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis,
         ///               Pillbug, Wasp Nest; outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider,
         ///               Leaf Mantis. (Wasps only come from nests.)
@@ -1343,7 +1360,16 @@ namespace Raccooninja.EditorTools
                     f.enemyPrefabs = L(termite, beetle, puff, ronin, brute, spider, mantis, pillbug, nest);
                     f.outsideEnemyPrefabs = L(ronin, crow, crawler, spider, mantis);
                 }
-                else f.enemyPrefabs = L(ronin, crawler, crow, spider, brute, mantis, pillbug, nest);
+                else
+                {
+                    // Canopy: enemies unlock floor by floor (spiders last: the hardest so far)
+                    var m = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
+                    int n = m.Success ? int.Parse(m.Groups[1].Value) : 3;
+                    var pool = L(ronin, crawler, crow, pillbug);                       // floor 1
+                    if (n >= 2) pool.AddRange(L(mantis, puff, beetle));               // floor 2
+                    if (n >= 3) pool.AddRange(L(spider, brute, nest, termite));       // floor 3
+                    f.enemyPrefabs = pool;
+                }
                 EditorUtility.SetDirty(f);
             }
         }
@@ -2164,7 +2190,8 @@ namespace Raccooninja.EditorTools
         public static void UseGenerationV3()
         {
             Sprite T(string n) => LoadLevelSprite($"Assets/_Project/Art/Canopy/Tiles/{n}.png", true);
-            Sprite wall = T("Canopy_LeafWall"), rope = T("Room_Rope"), thorns = T("Canopy_Thorns"), orb = T("Room_PogoOrb");
+            Sprite wall = T("Canopy_LeafWall"), rope = T("Room_Rope"), thorns = T("Canopy_Thorns"), orb = T("Room_PogoOrb"),
+                   plank = T("Room_Plank");
             int n = 0;
             foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
             {
@@ -2175,6 +2202,7 @@ namespace Raccooninja.EditorTools
                 f.corridorRope = rope;
                 f.corridorThorns = thorns;
                 f.corridorOrb = orb;
+                f.corridorPlank = plank;
                 f.corridorWallTint = f.useTrunkZones ? new Color(0.8f, 0.62f, 0.45f) : Color.white;
                 f.corridorBackdrop = f.useTrunkZones ? new Color(0.12f, 0.08f, 0.06f) : new Color(0.08f, 0.13f, 0.1f);
                 EditorUtility.SetDirty(f);

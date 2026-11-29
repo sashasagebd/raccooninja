@@ -35,6 +35,14 @@ namespace Raccooninja
         [SerializeField] private float enemyKnockback = 16f;
         [SerializeField] private float sideRecoil = 7f;
         [SerializeField] private float pogoVelocity = 12.5f;
+        [Header("Bamboo Spear (item: side attacks become a charge-up thrust)")]
+        [SerializeField] private HitboxShape spearHitbox = new() { offset = new Vector2(2f, 0.1f), size = new Vector2(3.8f, 0.7f) };
+        [Tooltip("Hold attack this long for a full charge.")]
+        [SerializeField] private float spearChargeTime = 0.6f;
+        [Tooltip("Damage multiplier at full charge (a tap does ×1).")]
+        [SerializeField] private float spearFullChargeDamage = 2.5f;
+        [Tooltip("Full charge lunges you forward at this speed.")]
+        [SerializeField] private float spearLungeSpeed = 16f;
         [SerializeField] private float hitStopOnHit = 0.04f;
         [SerializeField] private float hitStopOnKill = 0.09f;
 
@@ -72,7 +80,7 @@ namespace Raccooninja
         public event Action<Vector2> Pogoed;
 
         /// <summary>
-        /// Extra multiplier on slash damage per target (upgrade effects like Momentum / Exploit Weakness).
+        /// Extra multiplier on slash damage per target (upgrade effects like Exploit Weakness).
         /// Set by PlayerEffects. Different sources multiply together.
         /// </summary>
         public Func<Health, AttackDirection, float> OutgoingDamageModifier;
@@ -124,6 +132,11 @@ namespace Raccooninja
         private float attackActiveUntil;
         private int attackFacing;
         private bool pogoUsedThisSwing;
+        private int enemyPogosUsed;   // pogos off enemies since you last touched the ground
+        private float chargeStart = -1f;   // ≥ 0 while charging a spear thrust
+        private float attackDamageMult = 1f, attackKnockbackMult = 1f;
+        private bool spearSwing;
+        private float nextChargeFx;
         private bool recoilUsedThisSwing;
         private readonly HashSet<Health> hitThisSwing = new();
         private readonly List<Collider2D> overlapResults = new();
@@ -164,11 +177,15 @@ namespace Raccooninja
 
             UpdateParryWindow();
             UpdateFocus();
+            if (controller.IsGrounded) enemyPogosUsed = 0;
 
-            if (!IsFocusing && !IsParrying && Time.time >= parryLockedUntil && !controller.IsClimbing
+            if (chargeStart >= 0f) UpdateSpearCharge();
+            else if (!IsFocusing && !IsParrying && Time.time >= parryLockedUntil && !controller.IsClimbing
                 && Time.time >= nextAttackTime && input.ConsumeAttack(attackBuffer))
             {
-                StartAttack();
+                // Bamboo Spear: side attacks charge while you hold the button, and thrust when you let go
+                if (HasSpear && AttackDirectionFromInput() == AttackDirection.Side) { chargeStart = Time.time; nextChargeFx = 0f; }
+                else StartAttack();
             }
 
             if (!IsFocusing && !IsAttacking && Time.time >= parryLockedUntil && input.ConsumeParry(parryBuffer))
@@ -182,12 +199,53 @@ namespace Raccooninja
 
         // ---------------- Attack ----------------
 
-        private void StartAttack()
+        /// <summary>Pogos off enemies allowed per airtime: 1, plus Springy Tail.</summary>
+        public int MaxEnemyPogos => 1 + (stats ? Mathf.RoundToInt(stats.Get(StatType.EnemyPogos)) : 0);
+        /// <summary>Enemy pogos left before you land (for UI and effects).</summary>
+        public int EnemyPogosLeft => Mathf.Max(0, MaxEnemyPogos - enemyPogosUsed);
+
+        /// <summary>Bamboo Spear owned: side attacks are a charge-up thrust.</summary>
+        public bool HasSpear => stats && stats.Get(StatType.SpearMode) > 0f;
+        /// <summary>0..1 while charging a spear thrust, otherwise -1 (for UI/animation).</summary>
+        public float SpearCharge => chargeStart < 0f ? -1f : Mathf.Clamp01((Time.time - chargeStart) / spearChargeTime);
+
+        private AttackDirection AttackDirectionFromInput()
         {
             float y = input.Move.y;
-            CurrentAttack = y > 0f ? AttackDirection.Up
-                          : (y < 0f && !controller.IsGrounded) ? AttackDirection.Down
-                          : AttackDirection.Side;
+            return y > 0f ? AttackDirection.Up : (y < 0f && !controller.IsGrounded) ? AttackDirection.Down : AttackDirection.Side;
+        }
+
+        /// <summary>Charging: glints while it builds, flashes at full; letting go (or getting interrupted) thrusts.</summary>
+        private void UpdateSpearCharge()
+        {
+            float t = SpearCharge;
+            if (Time.time >= nextChargeFx)
+            {
+                nextChargeFx = Time.time + (t >= 1f ? 0.25f : 0.12f);
+                Vector2 tip = (Vector2)transform.position + new Vector2(controller.Facing * 1.2f, 0.1f);
+                FxSprite.Ring(tip, 0.3f + 0.5f * t, t >= 1f ? new Color(1f, 0.95f, 0.6f, 0.9f) : new Color(1f, 1f, 1f, 0.5f), 0.1f);
+            }
+            if (t >= 1f && Time.time - chargeStart - spearChargeTime < Time.deltaTime) Sfx.Play("telegraph", 0.6f, 0f, 1.6f);
+            bool interrupted = controller.IsClimbing || IsParrying || IsFocusing;
+            if (input.AttackHeld && !interrupted) return;
+            chargeStart = -1f;
+            if (interrupted) return;
+            // tap = a quick jab (×1); full charge = ×2.5 damage, more knockback and a forward lunge
+            attackDamageMult = Mathf.Lerp(1f, spearFullChargeDamage, t);
+            attackKnockbackMult = Mathf.Lerp(1f, 1.8f, t);
+            StartAttack(forceSide: true);
+            if (t >= 1f)
+            {
+                controller.Recoil(controller.Facing * spearLungeSpeed, 0.14f);
+                CameraShake.Add(0.12f);
+            }
+        }
+
+        private void StartAttack(bool forceSide = false)
+        {
+            CurrentAttack = forceSide ? AttackDirection.Side : AttackDirectionFromInput();
+            spearSwing = HasSpear && CurrentAttack == AttackDirection.Side;
+            if (!forceSide) { attackDamageMult = 1f; attackKnockbackMult = 1f; }
 
             float speed = stats ? stats.Multiplier(StatType.AttackSpeed) : 1f;
             nextAttackTime = Time.time + Mathf.Max(minAttackCooldown, attackCooldown / Mathf.Max(0.1f, speed));
@@ -202,12 +260,19 @@ namespace Raccooninja
             DoHitCheck(); // hit on the first frame
         }
 
-        private HitboxShape CurrentShape() => CurrentAttack switch
+        private HitboxShape CurrentShape()
         {
-            AttackDirection.Up => upHitbox,
-            AttackDirection.Down => downHitbox,
-            _ => sideHitbox,
-        };
+            HitboxShape s = CurrentAttack switch
+            {
+                AttackDirection.Up => upHitbox,
+                AttackDirection.Down => downHitbox,
+                _ => spearSwing ? spearHitbox : sideHitbox,
+            };
+            // Long Claws: longer reach in every direction (the hitbox grows away from you)
+            float range = stats ? stats.Multiplier(StatType.AttackRange) : 1f;
+            if (range != 1f) { s.size *= range; s.offset *= range; }
+            return s;
+        }
 
         private Vector2 HitboxCenter(HitboxShape shape, int facing) =>
             (Vector2)transform.position + new Vector2(shape.offset.x * facing, shape.offset.y);
@@ -219,7 +284,8 @@ namespace Raccooninja
             int count = Physics2D.OverlapBox(center, shape.size, 0f, hitFilter, overlapResults);
 
             bool landed = false;
-            bool pogo = false;
+            bool pogoFree = false;   // orbs, spikes, bombs, enemy projectiles: always bounce
+            bool pogoEnemy = false;  // enemies: limited per airtime (EnemyPogos)
             bool killed = false;
 
             for (int i = 0; i < count; i++)
@@ -230,21 +296,26 @@ namespace Raccooninja
                 if (CurrentAttack == AttackDirection.Down)
                 {
                     var pogoable = c.GetComponentInParent<Pogoable>();
-                    if (target != null || pogoable != null) pogo = true;
+                    if (pogoable != null) pogoFree = true;
+                    else if (target != null)
+                    {
+                        if (target.GetComponentInParent<EnemyBase>() != null) pogoEnemy = true;
+                        else pogoFree = true;
+                    }
                     if (pogoable != null && !pogoUsedThisSwing) pogoable.NotifyPogoed();
                 }
 
                 if (target == null || target == health || !target.CanBeHurtBy(Team.Player) || !hitThisSwing.Add(target))
                     continue;
 
-                float raw = SlashDamage * (OutgoingDamageModifier?.Invoke(target, CurrentAttack) ?? 1f);
+                float raw = SlashDamage * attackDamageMult * (OutgoingDamageModifier?.Invoke(target, CurrentAttack) ?? 1f);
                 // Round half up (12.5 → 13). Mathf.RoundToInt would round half to even (12.5 → 12).
                 int damage = Mathf.Max(1, Mathf.FloorToInt(raw + 0.5f));
                 bool applied = target.TakeDamage(new DamageInfo
                 {
                     Amount = damage,
                     SourcePosition = transform.position,
-                    Knockback = enemyKnockback * (stats ? stats.Multiplier(StatType.Knockback) : 1f),
+                    Knockback = enemyKnockback * attackKnockbackMult * (stats ? stats.Multiplier(StatType.Knockback) : 1f),
                     Parryable = false,
                     SourceTeam = Team.Player,
                     Source = gameObject,
@@ -262,16 +333,20 @@ namespace Raccooninja
             {
                 HitStop.Do(killed ? hitStopOnKill : hitStopOnHit);
                 CameraShake.Add(killed ? 0.35f : 0.15f);
-                if (CurrentAttack == AttackDirection.Side && !recoilUsedThisSwing)
+                if (CurrentAttack == AttackDirection.Side && !spearSwing && !recoilUsedThisSwing) // a spear thrust doesn't push you back
                 {
                     recoilUsedThisSwing = true;
                     controller.Recoil(-attackFacing * sideRecoil);
                 }
             }
 
-            if (pogo && !pogoUsedThisSwing)
+            // Pogo off enemies only MaxEnemyPogos times before you touch the ground again (decided Nov 28: pogo was
+            // too strong against enemies). Orbs, spikes and everything else always bounce.
+            bool enemyPogoAllowed = pogoEnemy && enemyPogosUsed < MaxEnemyPogos;
+            if ((pogoFree || enemyPogoAllowed) && !pogoUsedThisSwing)
             {
                 pogoUsedThisSwing = true;
+                if (!pogoFree) enemyPogosUsed++;
                 // Bounce height grows with velocity², so scale the velocity by √(height bonus).
                 controller.Pogo(pogoVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f));
                 Pogoed?.Invoke(transform.position);

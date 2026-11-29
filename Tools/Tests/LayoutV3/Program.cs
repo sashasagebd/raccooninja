@@ -19,11 +19,18 @@ class P {
     return list;
   }
   /// <summary>Real rooms exported from the project ("T name W H" then "E side A len reachable" lines; side 1 up 2 down 4 left 8 right).</summary>
+  static readonly Dictionary<TemplateV3,string> Names = new();
   static List<TemplateV3> FromFile(string path) {
     var list = new List<TemplateV3>(); TemplateV3 t = null; int d = 0;
     foreach (var line in System.IO.File.ReadAllLines(path)) {
       var p = line.Split(' ');
-      if (p[0]=="T") { t = new TemplateV3{ W=int.Parse(p[2]), H=int.Parse(p[3]), Idea=p[1], Weight=3f }; list.Add(t); d=0; }
+      if (p[0]=="T") {
+        t = new TemplateV3{ W=int.Parse(p[2]), H=int.Parse(p[3]), Idea=p[1], Weight=3f };
+        // optional: weight, allowed mask, idea text (exact in-game picks need the real values)
+        if (p.Length > 4) t.Weight = float.Parse(p[4], System.Globalization.CultureInfo.InvariantCulture);
+        if (p.Length > 5) t.Allowed = (RoomTypeMask)int.Parse(p[5]);
+        if (p.Length > 6) t.Idea = string.Join(" ", p.Skip(6));
+        Names[t] = p[1]; list.Add(t); d=0; }
       else if (p[0]=="E") t.Exits.Add(new ExitV3{ Side=(Side)int.Parse(p[1]), A=int.Parse(p[2]), Len=int.Parse(p[3]), Reachable=p[4]=="1", Door=d++ });
     }
     return list;
@@ -42,6 +49,21 @@ class P {
   static void Main() {
     for (int k=0;k<3;k++){ var s0=LayoutSettingsV3.Default(10); s0.IncludeShop=true; s0.IncludeBath=k==1; var L0=FloorLayoutGeneratorV3.Generate(s0, Templates(k), Templates(k), new Random(100+k)); Dump(L0, $"map{k}.txt"); }
     if (Environment.GetEnvironmentVariable("DUMP_ONLY")=="1") return;
+    string repro = Environment.GetEnvironmentVariable("REPRO");
+    if (repro != null) {
+      // Rebuild one in-game floor: REPRO=<run seed>,<floor index>,<rooms file> (rooms in the FloorConfig's order).
+      var a = repro.Split(','); int runSeed=int.Parse(a[0]), floorIndex=int.Parse(a[1]);
+      var real = FromFile(a[2]);
+      var bathRng = new Random(unchecked(runSeed * 31 + 7)); int bathFloor = bathRng.Next(1, 3); // one level of 3 floors
+      var s = LayoutSettingsV3.Default(int.Parse(Environment.GetEnvironmentVariable("ROOMCOUNT") ?? "8"));
+      s.IncludeShop = true; s.UseZones = false; s.OutsideChance = 0.5f; s.ShinyChance = 0.3f; s.EnemyChance = 0.2f; s.LongCorridorChance = 0.15f;
+      s.IncludeBath = bathFloor == floorIndex;
+      var L = FloorLayoutGeneratorV3.Generate(s, real, real, new Random(unchecked(runSeed + floorIndex * 7919)));
+      Dump(L, "repro.txt");
+      foreach (var r in L.Rooms) Console.WriteLine($"room {r.Id} {(Names.TryGetValue(r.T, out var nm) ? nm : r.T.Idea)} {r.Type} at {r.X},{r.Y} size {r.T.W}x{r.T.H}");
+      foreach (var c in L.Corridors) Console.WriteLine($"corridor {c.Kind} {c.A.Id}->{c.B.Id} bounds {c.Bounds.x},{c.Bounds.y} {c.Bounds.w}x{c.Bounds.h} twoWay {c.TwoWay} ropes {c.Ropes.Count}");
+      return;
+    }
     string roomsFile = Environment.GetEnvironmentVariable("ROOMS");
     if (roomsFile != null) {
       // Real-room mode: 10,000 Canopy floors from the project's own rooms (see the README for exporting them).
@@ -92,6 +114,8 @@ class P {
             if (!c.TwoWay) err="branch corridor one-way";
             if (!c.ExitB.Reachable || !c.ExitA.Reachable) err="branch exit unreachable";
             if (c.Kind==CorridorKind.Shaft && c.Ropes.Count==0) err="branch shaft without rope";
+            // a rope must end at a plank you can climb onto (a rope ending in open air left players stuck, Nov 28)
+            foreach (var rp in c.Ropes) if (!c.Planks.Any(pk => pk.y + 1 == rp.yMax && rp.x >= pk.x && rp.x < pk.xMax)) err="rope doesn't end at a plank";
           }
         }
         if (L.Exit.FloorExit==null || L.Exit.FloorExit.Side!=Side.Down) err="no floor exit";

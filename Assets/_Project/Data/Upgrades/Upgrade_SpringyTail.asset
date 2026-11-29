@@ -10,15 +10,19 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 194322adee71a503380fc4cc63ea803f, type: 3}
-  m_Name: Upgrade_LuckyBottleCap
+  m_Name: Upgrade_SpringyTail
   m_EditorClassIdentifier: Assembly-CSharp::Raccooninja.Upgrade
-  displayName: Lucky Bottle Cap
-  description: Every chance-based item rolls one extra time and keeps the best (+1 roll per stack)
+  displayName: Springy Tail
+  description: Pogo off enemies one more time before you land
   icon: {fileID: 0}
-  color: {r: 1, g: 0.85, b: 0.25, a: 1}
-  tags: 0
-  rarity: 2
-  synergies: []
-  modifiers: []
+  color: {r: 0.65, g: 0.9, b: 0.75, a: 1}
+  tags: 2
+  rarity: 1
+  synergies:
+  - {fileID: 11400000, guid: de4404c8e6bbfac74838d73862f4808e, type: 2}
+  - {fileID: 11400000, guid: c22511b03db27e1df9e1bad3027da9f1, type: 2}
+  modifiers:
+  - Stat: 14
+    Amount: 1
   extraCopyModifiers: []
-  effect: {fileID: 11400000, guid: 72a1d74cc10cc65328552299e09d12f2, type: 2}
+  effect: {fileID: 0}

@@ -13,11 +13,17 @@ Threat cost, spawn spot and max per room are in each enemy's script.
 - **Tells:** yellow/white blink = parryable, red = not.
 - **Stagger / stun:** can't act, no contact damage, takes ×2 damage.
 - **Knockback resist:** 0 = full push from your hits, 1 = immovable.
+- **Pogo (Nov 28):** you can pogo off an enemy **once per airtime** (Springy Tail: twice); wasps count as enemies.
+- **Slowed (Nov 28, Sap Claws):** half movement speed for 1.5 s, amber tint; enemies mid-jump keep their arc, attack
+  windups aren't slowed.
 - **Elites** (5% per room, +2% per floor, always in challenge rooms, never a Crawler): ×1.8 HP, +0.3 knockback resist
   (max 0.9), shinies ×2 + 2, golden aura.
 - **Threat cost:** a room's budget is (the floor's enemies-per-room roll + 1 per extra cell) × 2 × pacing (0.75× → 1.25×
   along the path; challenge rooms 1.6×). Enemies are bought from it.
 - **Hits to kill** lines: plain slashes at 0 / 1 / 2 / 3 / 4 / 5 Sharp Claws (10 / 13 / 15 / 18 / 20 / 23 damage).
+
+**Canopy unlocks (Nov 28):** floor 1 = Rat, Caterpillar, Crow, Pillbug · floor 2 = + Mantis, Puff, Beetle · floor 3 =
++ Spider, Brute, Nest, Termite. Rooms only use what the floor has unlocked.
 
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ needs changes
 
@@ -27,7 +33,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 ---
 
 ## Caterpillar Crawler
-**Canopy; Trunk outcrops · Filler · ✅**
+**Canopy floor 1+; Trunk outcrops · Filler · ✅**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -39,7 +45,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Hits to kill:** 2 · 2 · 2 · 2 · 1 · 1 · staggered 1 · never elite
 
 ## Crow Bomber
-**Canopy; Trunk outcrops · Ranged · ✅**
+**Canopy floor 1+; Trunk outcrops · Ranged · ✅**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -52,7 +58,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Hits to kill:** 2 · 2 · 2 · 2 · 1 · 1 · staggered 1 · elite 36 HP: 4 hits
 
 ## Spore Puff
-**Trunk inside · Ranged · ✅**
+**Canopy floor 2+; Trunk inside · Ranged · ✅**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -64,7 +70,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Hits to kill:** 3 · 3 · 2 · 2 · 2 · 2 · staggered 2 · elite 54 HP: 6 hits
 
 ## Ronin Rat
-**Canopy; Trunk inside and outcrops · Melee · ✅**
+**Canopy floor 1+; Trunk inside and outcrops · Melee · ✅**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -78,7 +84,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Balance note:** misses the 1st-upgrade breakpoint (13 × 3 = 39). **36 HP** would make 1 Sharp Claws drop it to 3 hits.
 
 ## Weaver Spider
-**Canopy; Trunk inside and outcrops · Ranged · 🧪 new**
+**Canopy floor 3; Trunk inside and outcrops · Ranged · 🧪 new**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -99,7 +105,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Balance question:** is the guaranteed pounce on a webbed player too punishing before you learn to dash out?
 
 ## Bark Beetle
-**Trunk inside · Melee · ✅**
+**Canopy floor 2+; Trunk inside · Melee · ✅**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -113,7 +119,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Hits to kill:** 5 · 4 · 4 · 3 · 3 · 3 · staggered 3 · elite 90 HP: 9 hits
 
 ## Termite Soldier
-**Trunk inside · Ranged · ✅**
+**Canopy floor 3; Trunk inside · Ranged · ✅**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -130,7 +136,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Hits to kill:** 6 · 5 · 4 · 4 · 3 · 3 · staggered 3 · elite 108 HP: 11 hits
 
 ## Quill Brute
-**Canopy; Trunk inside · Melee (tank) · 🧪 new**
+**Canopy floor 3; Trunk inside · Melee (tank) · 🧪 new**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -151,7 +157,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Balance question:** is 160 HP too much? It's meant to be cracked with parries and wall stuns.
 
 ## Leaf Mantis
-**Canopy; Trunk inside and outcrops · Melee (duelist) · 🧪 new**
+**Canopy floor 2+; Trunk inside and outcrops · Melee (duelist) · 🧪 new**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -172,7 +178,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Hits to kill:** 5 · 4 · 4 · 3 · 3 · 3 · staggered 3 · elite 90 HP: 9 hits
 
 ## Pillbug Roller
-**Canopy; Trunk inside · Melee · 🧪 new**
+**Canopy floor 1+; Trunk inside · Melee · 🧪 new**
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -189,7 +195,7 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 - **Hits to kill:** 5 · 4 · 3 · 3 · 3 · 2 · staggered 3 · elite 81 HP: 9 hits
 
 ## Wasp Nest (+ Wasp)
-**Canopy; Trunk inside · Ranged (spawner) · 🧪 new**
+**Canopy floor 3; Trunk inside · Ranged (spawner) · 🧪 new**
 
 | | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|---|
@@ -222,4 +228,6 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 
 ## Change log
 - **Nov 28:** list created. Added the Quill Brute and the Weaver Spider (untested first values). Reorganized into one
-  section per enemy. Added the Leaf Mantis, Pillbug Roller and Wasp Nest + Wasp (untested first values).
+  section per enemy. Added the Leaf Mantis, Pillbug Roller and Wasp Nest + Wasp (untested first values). Canopy enemies now unlock
+  floor by floor (spiders on floor 3).
+- **Nov 28:** enemy pogos limited to once per airtime; new slowed state (Sap Claws).

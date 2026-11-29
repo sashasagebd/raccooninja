@@ -31,6 +31,8 @@ namespace Raccooninja
         public Sprite corridorRope;
         public Sprite corridorThorns;
         public Sprite corridorOrb;
+        [Tooltip("Jump-through plank at the top of climbable corridor shafts (the rope runs up through it).")]
+        public Sprite corridorPlank;
         public Color corridorWallTint = Color.white;
         public Color corridorBackdrop = new(0.08f, 0.1f, 0.09f);
         [Range(0f, 1f)] public float corridorShinyChance = 0.3f;

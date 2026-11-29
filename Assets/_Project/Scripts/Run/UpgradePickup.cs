@@ -47,6 +47,17 @@ namespace Raccooninja
             if (stats == null || upgrade == null) return;
 
             var run = RunManager.Instance;
+            // shop items: one of each per run (you may have picked this one up elsewhere since the shop was stocked)
+            if (price > 0 && stats.Count(upgrade) > 0)
+            {
+                if (Time.time > nextDeniedMessage)
+                {
+                    nextDeniedMessage = Time.time + 1f;
+                    Sfx.Play("deny");
+                    DebugHUD.Message($"You already have {upgrade.displayName}");
+                }
+                return;
+            }
             if (price > 0)
             {
                 if (run == null || !run.TrySpendShinies(price))

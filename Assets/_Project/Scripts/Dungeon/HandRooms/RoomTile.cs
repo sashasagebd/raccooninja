@@ -11,7 +11,7 @@ namespace Raccooninja
         Thorns,    // bottom half, hurts (Hazard)
         Sap,       // bottom of the cell, slows you (SapSurface)
         Mushroom,  // full block that bounces you (BouncePad)
-        PogoOrb,   // not solid: down-slash it to bounce (Pogoable). One orb per painted tile.
+        PogoOrb,   // not solid: in the air, touch it and press Jump to spring off (PogoOrb), or down-slash it (Pogoable). One per tile.
         Rope,      // climbable (hold Up to grab); a column of rope tiles becomes one rope
         OneWay,    // jump-through plank: solid only from above, Down drops through (top half of the cell)
         WindUp,    // air currents (not solid): lift you / push you down / push you sideways
