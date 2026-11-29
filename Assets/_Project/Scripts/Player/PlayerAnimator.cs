@@ -39,6 +39,7 @@ namespace Raccooninja
         [SerializeField] private string hurt = "hurt";
         [SerializeField] private string focus = "focus";
         [SerializeField] private string death = "death";
+        [SerializeField] private string climb = "climb";
 
         [Header("Timing")]
         [Tooltip("Used for one-shot animations (attacks, land…) when the clip length can't be read.")]
@@ -67,7 +68,7 @@ namespace Raccooninja
             {
                 [fall] = jump, [jump] = idle, [land] = idle, [run] = idle, [dash] = run,
                 [attackUp] = attackSide, [attackDown] = attackSide, [attackSide] = idle,
-                [parrySuccess] = parry, [parry] = idle, [hurt] = idle, [focus] = idle, [death] = hurt,
+                [parrySuccess] = parry, [parry] = idle, [hurt] = idle, [focus] = idle, [death] = hurt, [climb] = jump,
             };
 
             if (visual == null) return;
@@ -163,6 +164,7 @@ namespace Raccooninja
 
             string next = controller.State switch
             {
+                MoveState.Climb => climb,
                 MoveState.Dash => dash,
                 MoveState.Hurt => hurt,
                 MoveState.Jump => jump,
@@ -173,6 +175,8 @@ namespace Raccooninja
             if (combat && combat.IsFocusing) next = focus;
             else if (combat && combat.IsParrying) next = parry;
             Play(next);
+            // climbing: the cycle only plays while moving along the rope
+            Animator.speed = controller.State == MoveState.Climb && Mathf.Abs(controller.ClimbSpeed) < 0.1f ? 0f : 1f;
         }
 
         private void PlayOneShot(string name)

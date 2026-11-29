@@ -25,6 +25,7 @@ namespace Raccooninja
                 controller.Jumped += OnJumped;
                 controller.Landed += OnLanded;
                 controller.DashStarted += OnDash;
+                controller.Mantled += OnMantle;
             }
             if (combat)
             {
@@ -50,6 +51,7 @@ namespace Raccooninja
                 controller.Jumped -= OnJumped;
                 controller.Landed -= OnLanded;
                 controller.DashStarted -= OnDash;
+                controller.Mantled -= OnMantle;
             }
             if (combat)
             {
@@ -77,6 +79,7 @@ namespace Raccooninja
         }
 
         private void OnDash(int _) => Sfx.Play("dash");
+        private void OnMantle() => Sfx.Play("land", 0.45f, 0.05f, 1.25f);
         private void OnAttack(AttackDirection _) => Sfx.Play("slash", 0.8f, 0.1f);
         private void OnHit(Health target) => Sfx.Play(target && target.IsDead ? "kill" : "hit");
         private void OnPogo(Vector2 _) => Sfx.Play("pogo");

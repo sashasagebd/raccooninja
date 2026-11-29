@@ -1,0 +1,26 @@
+using UnityEngine;
+using UnityEngine.Tilemaps;
+
+namespace Raccooninja
+{
+    /// <summary>What a painted tile becomes when a hand-made room is baked.</summary>
+    public enum TileKind
+    {
+        Solid,     // full block: walls, floors, ledges (Ground)
+        Platform,  // top half of the cell (Ground), drawn as a thin leaf platform
+        Thorns,    // bottom half, hurts (Hazard)
+        Sap,       // bottom of the cell, slows you (SapSurface)
+        Mushroom,  // full block that bounces you (BouncePad)
+        PogoOrb,   // not solid: down-slash it to bounce (Pogoable). One orb per painted tile.
+        Rope,      // climbable (hold Up to grab); a column of rope tiles becomes one rope
+        OneWay,    // jump-through plank: solid only from above, Down drops through (top half of the cell)
+        // (append new kinds at the end: tile assets store these as numbers)
+    }
+
+    /// <summary>A paintable room tile. Painting is visual; "Bake &amp; Validate" turns tiles into colliders.</summary>
+    [CreateAssetMenu(menuName = "Raccooninja/Room Tile", fileName = "RoomTile_")]
+    public class RoomTile : Tile
+    {
+        public TileKind kind;
+    }
+}

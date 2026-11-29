@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Raccooninja
 {
-    public enum MoveState { Idle, Run, Jump, Fall, Dash, Hurt }
+    public enum MoveState { Idle, Run, Jump, Fall, Dash, Hurt, Climb }
 
     /// <summary>
     /// Hollow Knight-style platforming: near-instant accel, custom gravity (heavier falling),
@@ -71,6 +71,41 @@ namespace Raccooninja
 
         [Tooltip("Shadow Dash: invulnerability that lingers after the dash ends.")]
         [SerializeField] private float shadowDashGrace = 0.15f;
+
+        [Header("Mantle (pull up onto a ledge you almost made)")]
+        [SerializeField] private bool mantleEnabled = true;
+        [Tooltip("How far above your feet a ledge top can be and still be mantled (player is 1.5 tall).")]
+        [SerializeField] private float mantleReach = 0.9f;
+        [Tooltip("Only while not rising faster than this (a jump that will clear the ledge isn't interrupted).")]
+        [SerializeField] private float mantleMaxRiseSpeed = 2.5f;
+        [SerializeField] private float mantleTime = 0.1f;
+
+        [Header("Ropes")]
+        [SerializeField] private float climbUpSpeed = 4.5f;
+        [SerializeField] private float climbDownSpeed = 6.5f;
+        [Tooltip("Jumping off a rope: fraction of a normal jump.")]
+        [SerializeField] private float ropeJumpMultiplier = 0.85f;
+
+        [Header("Jump-through platforms")]
+        [Tooltip("How long collision with a jump-through platform stays off after pressing Down on it.")]
+        [SerializeField] private float dropThroughTime = 0.3f;
+
+        /// <summary>On a rope.</summary>
+        public bool IsClimbing => rope != null;
+        public float ClimbSpeed => IsClimbing ? rb.linearVelocity.y : 0f;
+        private Climbable rope;
+        private float nextGrabAllowed;
+        private readonly Collider2D[] probe = new Collider2D[8];
+        private bool downWasHeld;
+        private readonly System.Collections.Generic.List<(Collider2D col, float until)> droppingThrough = new();
+
+        /// <summary>Pulled up onto a ledge (for sound/animation).</summary>
+        public event Action Mantled;
+        public bool IsMantling => mantleUntil > 0f;
+        private float mantleStart, mantleUntil, nextMantleAllowed;
+        private Vector2 mantleFrom, mantleTo;
+        private int mantleDir;
+        private int ledgeMask = -1;
 
         [Header("Upgrade caps")]
         [Tooltip("Soft cap on the move-speed bonus from upgrades (0.5 = +50%).")]
@@ -167,6 +202,33 @@ namespace Raccooninja
                 airDashAvailable = true;
             }
 
+            RestoreDropThrough(now);
+
+            // --- Rope: climbing replaces normal movement ---
+            if (!IsDashing && !IsMantling && UpdateRope(ref v, now)) return;
+
+            // --- Jump-through platforms: Down while standing on one drops you through it ---
+            bool downHeld = input.Move.y < 0f;
+            if (downHeld && !downWasHeld && IsGrounded && !IsDashing) TryDropThrough(ref v, now);
+            downWasHeld = downHeld;
+
+            // --- Mantle: finish the pull-up before anything else ---
+            if (IsMantling)
+            {
+                float k = Mathf.Clamp01((now - mantleStart) / mantleTime);
+                // up first, then over the edge (reads as a pull-up rather than a slide)
+                Vector2 p = new(Mathf.Lerp(mantleFrom.x, mantleTo.x, k * k), Mathf.Lerp(mantleFrom.y, mantleTo.y, Mathf.Sqrt(k)));
+                rb.MovePosition(p);
+                rb.linearVelocity = Vector2.zero;
+                if (k >= 1f)
+                {
+                    mantleUntil = 0f;
+                    rb.position = mantleTo;
+                    rb.linearVelocity = new Vector2(mantleDir * maxSpeed * 0.6f, 0f); // keep flowing forward
+                }
+                return;
+            }
+
             // --- Dash overrides everything ---
             if (IsDashing)
             {
@@ -251,9 +313,55 @@ namespace Raccooninja
                 return;
             }
 
+            if (TryMantle(v, moveX, controlLocked, now)) return;
+
             rb.linearVelocity = v;
             UpdateState(v);
             surfaceSpeedMultiplier = surfaceJumpMultiplier = 1f;
+        }
+
+        /// <summary>
+        /// Ledge forgiveness: in the air, holding toward a ledge whose top is just above your feet (≤ mantleReach) with
+        /// room to stand on it → pull up onto it. Doesn't trigger on enemies, while rising fast, or right after a mantle.
+        /// </summary>
+        private bool TryMantle(Vector2 v, float moveX, bool controlLocked, float now)
+        {
+            if (!mantleEnabled || IsGrounded || controlLocked || Rooted || moveX == 0f || now < nextMantleAllowed) return false;
+            if (v.y > mantleMaxRiseSpeed) return false;
+            if (ledgeMask < 0) ledgeMask = LayerMask.GetMask("Ground");
+            int dir = (int)Mathf.Sign(moveX);
+            Bounds b = col.bounds;
+            float front = dir > 0 ? b.max.x : b.min.x;
+
+            // something solid right in front of the lower body (we're against a ledge's side)
+            var wallProbe = new Vector2(front + dir * 0.08f, b.min.y + 0.15f);
+            if (Physics2D.OverlapBox(wallProbe, new Vector2(0.12f, 0.2f), 0f, ledgeMask) == null) return false;
+
+            // find the ledge top just ahead, scanning down from above the reach
+            var from = new Vector2(front + dir * 0.25f, b.min.y + mantleReach + 0.05f);
+            if (Physics2D.OverlapPoint(from, ledgeMask)) return false;        // wall goes higher than we can reach
+            RaycastHit2D hit = Physics2D.Raycast(from, Vector2.down, mantleReach + 0.1f, ledgeMask);
+            if (!hit || hit.normal.y < 0.7f) return false;
+            float top = hit.point.y;
+            if (top <= b.min.y + 0.05f) return false;                         // already level: just walk on
+
+            // room to stand up there
+            float halfW = b.extents.x, centerAboveFeet = b.center.y - b.min.y;
+            var standCenter = new Vector2(front + dir * (halfW + 0.1f), top + centerAboveFeet + 0.03f);
+            if (Physics2D.OverlapBox(standCenter, new Vector2(b.size.x * 0.9f, b.size.y * 0.95f), 0f, ledgeMask)) return false;
+
+            mantleDir = dir;
+            mantleStart = now;
+            mantleUntil = now + mantleTime;
+            nextMantleAllowed = now + mantleTime + 0.2f;
+            Vector2 offset = rb.position - (Vector2)b.center; // rigidbody position vs collider center
+            mantleFrom = rb.position;
+            mantleTo = standCenter + offset;
+            rb.linearVelocity = Vector2.zero;
+            isJumping = false;
+            State = MoveState.Jump;
+            Mantled?.Invoke();
+            return true;
         }
 
         private void UpdateGrounded(Vector2 v)
@@ -261,7 +369,127 @@ namespace Raccooninja
             Bounds b = col.bounds;
             var center = new Vector2(b.center.x, b.min.y - groundCheckDepth * 0.5f);
             var size = new Vector2(b.size.x * 0.9f, groundCheckDepth);
-            IsGrounded = v.y <= 0.01f && Physics2D.OverlapBox(center, size, 0f, groundMask) != null;
+            IsGrounded = false;
+            if (v.y > 0.01f) return;
+            int n = Physics2D.OverlapBox(center, size, 0f, new ContactFilter2D { useLayerMask = true, layerMask = groundMask }, probe);
+            for (int i = 0; i < n; i++)
+            {
+                if (probe[i] == null || IsDroppingThrough(probe[i])) continue;
+                // a jump-through platform only holds you if your feet are above its top (not while passing up through it)
+                if (probe[i].GetComponent<PlatformEffector2D>() && b.min.y < probe[i].bounds.max.y - 0.1f) continue;
+                IsGrounded = true;
+                return;
+            }
+        }
+
+        // ---------------------------------------------------------------- ropes
+
+        /// <summary>Grab a rope (hold Up while touching it) or move along the one you're on. True while climbing.</summary>
+        private bool UpdateRope(ref Vector2 v, float now)
+        {
+            if (rope == null)
+            {
+                if (input.Move.y <= 0f || now < nextGrabAllowed || Rooted || now < controlLockedUntil) return false;
+                Climbable found = FindRope();
+                if (found == null) return false;
+                rope = found;
+                isJumping = false;
+                airJumpsUsed = 0;
+                airDashAvailable = true;
+            }
+            if (rope == null || !rope.isActiveAndEnabled) { LeaveRope(now); return false; }
+
+            Bounds b = col.bounds;
+            float y = input.Move.y;
+            float vy = y > 0f ? climbUpSpeed : y < 0f ? -climbDownSpeed : 0f;
+            // stop at the top (hands at the end of the rope); fall off past the bottom
+            if (vy > 0f && b.center.y >= rope.Top - 0.4f) vy = 0f;
+            if (b.max.y < rope.Bottom + 0.2f || (vy < 0f && IsGrounded)) { LeaveRope(now); return false; }
+
+            // jump off (left/right aims it)
+            if (input.JumpBuffered(jumpBuffer))
+            {
+                input.ClearJump();
+                LeaveRope(now);
+                float dir = input.Move.x != 0f ? Mathf.Sign(input.Move.x) : 0f;
+                v = new Vector2(dir * maxSpeed, jumpVelocity * ropeJumpMultiplier);
+                isJumping = true;
+                jumpWasCut = false;
+                rb.linearVelocity = v;
+                Jumped?.Invoke(false);
+                return true;
+            }
+            // dash off
+            if (now >= nextDashTime && input.DashBuffered(dashBuffer))
+            {
+                LeaveRope(now);
+                return false; // normal dash code handles it this step
+            }
+
+            if (input.Move.x != 0f && !FacingLocked) SetFacing((int)Mathf.Sign(input.Move.x));
+            // hug the rope: slide toward its center
+            float dx = rope.X - b.center.x;
+            v = new Vector2(Mathf.Clamp(dx / Time.fixedDeltaTime, -10f, 10f) * 0.5f, vy);
+            rb.linearVelocity = v;
+            State = MoveState.Climb;
+            return true;
+        }
+
+        private Climbable FindRope()
+        {
+            Bounds b = col.bounds;
+            var filter = new ContactFilter2D { useTriggers = true };
+            filter.NoFilter();
+            int n = Physics2D.OverlapBox(b.center, new Vector2(b.size.x * 0.8f, b.size.y * 0.8f), 0f, filter, probe);
+            for (int i = 0; i < n; i++)
+                if (probe[i] && probe[i].GetComponent<Climbable>() is Climbable c) return c;
+            return null;
+        }
+
+        /// <summary>Let go of the rope (brief cooldown so holding Up doesn't re-grab instantly).</summary>
+        public void LeaveRope(float now)
+        {
+            if (rope == null) return;
+            rope = null;
+            nextGrabAllowed = now + 0.25f;
+        }
+
+        // ---------------------------------------------------------------- jump-through platforms
+
+        private void TryDropThrough(ref Vector2 v, float now)
+        {
+            Bounds b = col.bounds;
+            var center = new Vector2(b.center.x, b.min.y - groundCheckDepth);
+            int n = Physics2D.OverlapBox(center, new Vector2(b.size.x * 0.9f, groundCheckDepth * 2f), 0f,
+                new ContactFilter2D { useLayerMask = true, layerMask = groundMask }, probe);
+            bool any = false;
+            for (int i = 0; i < n; i++)
+            {
+                if (probe[i] == null || probe[i].GetComponent<PlatformEffector2D>() == null) continue;
+                Physics2D.IgnoreCollision(col, probe[i], true);
+                droppingThrough.Add((probe[i], now + dropThroughTime));
+                any = true;
+            }
+            if (!any) return;
+            IsGrounded = false;
+            lastGroundedTime = float.NegativeInfinity; // no coyote jump back up
+            v.y = -3f;
+        }
+
+        private bool IsDroppingThrough(Collider2D c)
+        {
+            foreach (var d in droppingThrough) if (d.col == c) return true;
+            return false;
+        }
+
+        private void RestoreDropThrough(float now)
+        {
+            for (int i = droppingThrough.Count - 1; i >= 0; i--)
+            {
+                if (droppingThrough[i].until > now && droppingThrough[i].col) continue;
+                if (droppingThrough[i].col) Physics2D.IgnoreCollision(col, droppingThrough[i].col, false);
+                droppingThrough.RemoveAt(i);
+            }
         }
 
         private void UpdateState(Vector2 v)
@@ -354,6 +582,7 @@ namespace Raccooninja
         public void Knockback(Vector2 velocity, float lockDuration)
         {
             CancelDash();
+            LeaveRope(Time.time);
             rb.linearVelocity = velocity;
             controlLockedUntil = Time.time + lockDuration;
             hurtLock = true;
@@ -363,6 +592,8 @@ namespace Raccooninja
         public void Teleport(Vector2 position)
         {
             CancelDash();
+            mantleUntil = 0f;
+            LeaveRope(Time.time);
             rb.position = position;
             transform.position = position;
             rb.linearVelocity = Vector2.zero;

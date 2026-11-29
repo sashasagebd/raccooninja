@@ -435,6 +435,8 @@ namespace Raccooninja
         {
             foreach (var (blocker, connected) in doors)
                 if (blocker) blocker.SetActive(!connected || sealAll);
+            // Lock Spikes etc.: only there while the room is sealed for a fight
+            foreach (var l in GetComponentsInChildren<LockedOnly>(true)) l.SetShown(sealAll);
             if (navArea) navArea.MarkDirty(); // doors changed the walkable floor
         }
 

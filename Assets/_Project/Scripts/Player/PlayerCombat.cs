@@ -165,7 +165,7 @@ namespace Raccooninja
             UpdateParryWindow();
             UpdateFocus();
 
-            if (!IsFocusing && !IsParrying && Time.time >= parryLockedUntil
+            if (!IsFocusing && !IsParrying && Time.time >= parryLockedUntil && !controller.IsClimbing
                 && Time.time >= nextAttackTime && input.ConsumeAttack(attackBuffer))
             {
                 StartAttack();

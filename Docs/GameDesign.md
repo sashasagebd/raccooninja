@@ -148,6 +148,23 @@ squash and stretch, and a 100 Hz physics step. Then the jump was made **floatier
 - **Physics:** Project Settings ▸ Time ▸ **Fixed Timestep 0.01** (100 Hz) for lower input latency.
 - **Squash & stretch (`PlayerFeel`):** stretch on jump/pogo/dash, squash on landing. Note: it distorts pixel art, so keep it subtle.
 
+**Ropes (decided and built, Nov 28):** hold **Up** while touching a rope to grab it.
+- **Climbing:** Up / Down climbs at 4.5 / 6.5 units per second. The `climb` animation only plays while moving.
+- **Getting off:** jump off (Left/Right aims it, 85% of a normal jump), dash off, climb down past the bottom, or get
+  hit. Grabbing again has a 0.25 s cooldown.
+- **Rules:** no slashing on a rope, and you stop at the top. Grabbing a rope refreshes your air jumps and air dash,
+  so ropes work as mid-air rest points.
+
+**Jump-through platforms (decided and built, Nov 28):** planks you jump up through from below and land on. Press
+**Down** while standing on one to drop through it (collision off for 0.3 s, no coyote jump back up). They're built
+with `PlatformEffector2D`, and the validator doesn't count them as low ceilings.
+
+**Mantle (decided and built, Nov 28):** when you *almost* make a jump, the raccoon pulls itself up. In the air,
+holding toward a ledge whose top is above your feet by **≤ 0.9** (the player is 1.5 tall), with room to stand on it and
+not rising faster than 2.5, you're lifted onto it over **0.1 s** and keep moving at 60% run speed. It never
+triggers on enemies, on walls taller than the reach, or right after another mantle. Tuning lives on the Player
+(Mantle section). Room design note: the "steps ≤ 3.4" rule stays as written; the mantle is forgiveness, not extra reach to design around.
+
 ### Parry (important, not central)
 The parry is a strong optional tool. You can finish a run without it, and some builds
 are built around it. The base version is deliberately solid but modest; upgrades make it shine.
@@ -405,6 +422,22 @@ chambers. Outcrop halls are a long branch out into the open.
    automatically after *Build Generation V2 Content*.
 3. **Scene-view overlays** on `RoomTemplate2`: blue drop lanes and floor-hole zones, orange door safe-zone circles,
    plus the existing cell grid, slots and doors.
+
+### Hand-made rooms: tools (built Nov 28)
+- **Paint tiles** (palette "Raccooninja Rooms"):
+  - **Solid layer:** Wall, Floor, Ceiling and Bark (full blocks), Platform (top half, thin), Mushroom (bounces you),
+    **Pogo Orb** (not solid; down-slash it to bounce; one orb per tile), **Rope** (a vertical run of rope tiles is
+    one climbable rope), **Plank** (jump-through platform, top half of the cell).
+  - **LockSpikes layer:** spikes that pop up when the room locks for a fight and retract when it's cleared (paint
+    anywhere, even in doorways). The door buttons ignore clicks while a paint tool is active.
+  - **Hazards layer:** Thorns (bottom half, hurts), Sap (slows you).
+  - **Decor layer:** anything, with no collision.
+
+  Tiles are 1 unit; a 1×1 room is 24×16 tiles.
+- **Door spots:** side doors are 3 tiles tall (slots at 1, 6 and 11 tiles up in each cell); top and bottom doors are
+  4 tiles wide (slots 3, 10 and 17 tiles in). Baking opens the chosen ones and walls up the rest.
+- **Baking** merges tiles into rectangles (rows first), because the physics, enemy AI and validator all work on boxes.
+- Hand rooms get **weight 3** (the placeholders have 1), and **Build Generation V2 Content keeps them** in the floors.
 
 ### Hand-made rooms: the beginner approach (agreed Nov 28)
 1. **Order:** 4 pockets (1×1) → 3 halls (2×1) → 3 shafts (1×2, 1×3) → 2 arenas (2×2). That's about 12 Canopy rooms.
@@ -1258,6 +1291,10 @@ from source at `~/src/aseprite/build/bin/aseprite` (personal use).
 | Setup Enemy Art | Puts `Art/Enemies/<Name>.aseprite` into `Enemy_<Name>` (1.25× scale, flash material) | Safe prefab editing |
 | Apply Enemy AI Profiles | Movement abilities per enemy | Safe prefab editing |
 | Rebuild Termite as Shooter | Converts the Termite to `EnemyShooter`, sets 1.5 s level shots | Safe prefab editing |
+| Room Tools ▸ New V2 Room… | A hand-made room prefab in `Prefabs/RoomsV2/Hand`: size, biome, idea; frame painted, door spots marked; opens it with the Tile Palette | Nothing (refuses existing names) |
+| Room Tools ▸ Bake & Validate | Tiles → box colliders, chosen doors → openings + blockers, fallback spawn points; runs the validator; adds the room to its biome's floors | That room's `Baked` child and door list |
+| Room Tools ▸ Play This Room | Bakes, then runs just that room in `Scenes/RoomTest.unity` (R = new fight, dying restarts) | RoomTest scene settings |
+| Room Tools ▸ Create Tiles & Palette | The paint tiles (`Art/Canopy/RoomTiles`) and the "Raccooninja Rooms" palette | Those tiles |
 
 **Rules of thumb:**
 - Click into Unity and **wait for compiling to finish** before running a menu (otherwise the old version runs).
@@ -1299,8 +1336,8 @@ straight into the project. Hand-made files with the same names replace them.
 1. Encounters (built).
 2. Variant layers and idea tags (built).
 3. Floor pacing plus traversal, challenge and secret rooms (built).
-4. **Next:** Tilemap room tools (the "New V2 Room" menu, door markers, validator), then the user hand-paints rooms
-   (beginner approach in the room design guide).
+4. Tilemap room tools (**built Nov 28**: New V2 Room, paint tiles + palette, clickable door markers, Bake & Validate,
+   Play This Room). **Next: the user hand-paints rooms** (beginner approach in the room design guide).
 5. Readability: landmarks, exit cues, minimap reveal (the minimap already shows only visited rooms).
 6. Biome mechanics (Canopy: wind, swaying branches, bounce leaves; Trunk: sap, mushrooms, breakable bark floors).
 

@@ -17,17 +17,17 @@ namespace Raccooninja.EditorTools
     {
         private const string Root = "Assets/_Project";
         private const string ArtDir = Root + "/Art/Placeholder";
-        private const string PrefabDir = Root + "/Prefabs";
+        internal const string PrefabDir = Root + "/Prefabs";
         private const string RoomDir = PrefabDir + "/Rooms";
         private const string DataDir = Root + "/Data";
         private const string UpgradeDir = DataDir + "/Upgrades";
-        private const string FloorDir = DataDir + "/Floors";
+        internal const string FloorDir = DataDir + "/Floors";
         private const string ScenePath = "Assets/Scenes/Tower.unity";
-        private const string TemplateScene = "Assets/Scenes/SampleScene.unity";
+        internal const string TemplateScene = "Assets/Scenes/SampleScene.unity";
 
         private static readonly Vector2 RoomSize = new(40f, 24f);
         private static readonly Color WallColor = new(0.32f, 0.32f, 0.38f);
-        private static readonly Color BlockerColor = new(0.55f, 0.4f, 0.25f);
+        internal static readonly Color BlockerColor = new(0.55f, 0.4f, 0.25f);
         private static readonly Color PlatformColor = new(0.42f, 0.42f, 0.48f);
 
         private static int groundLayer, playerLayer, enemyLayer, enemyAttackLayer;
@@ -1326,7 +1326,7 @@ namespace Raccooninja.EditorTools
         }
 
         /// <summary>Pixel Perfect Camera (16 PPU, 384×216, Stretch Fill) on the camera of each given scene. Saves them.</summary>
-        private static void ApplyPixelCamera(params string[] scenePaths)
+        internal static void ApplyPixelCamera(params string[] scenePaths)
         {
             foreach (string scenePath in scenePaths)
             {
@@ -1459,7 +1459,7 @@ namespace Raccooninja.EditorTools
         /// Box with a tiled sprite instead of a stretched square: the art repeats at its native pixel size
         /// over the whole area, and the collider matches the area exactly.
         /// </summary>
-        private static GameObject SkinBox(string name, Transform parent, Vector2 min, Vector2 size, Sprite sprite,
+        internal static GameObject SkinBox(string name, Transform parent, Vector2 min, Vector2 size, Sprite sprite,
                                           int layer, bool collider, int order = 0)
         {
             var go = new GameObject(name) { layer = layer };
@@ -1476,7 +1476,7 @@ namespace Raccooninja.EditorTools
         }
 
         /// <summary>Configure a level-art PNG for tiling (center pivot, full-rect mesh) and load it as a sprite.</summary>
-        private static Sprite LoadLevelSprite(string path, bool repeat)
+        internal static Sprite LoadLevelSprite(string path, bool repeat)
         {
             if (!(AssetImporter.GetAtPath(path) is TextureImporter imp)) return null;
             imp.textureType = TextureImporterType.Sprite;
@@ -2082,6 +2082,7 @@ namespace Raccooninja.EditorTools
                     f.v2Templates = new List<RoomTemplate2>(canopyRooms);
                     f.v2OutsideTemplates = new List<RoomTemplate2>();
                 }
+                RoomTools.AddHandRoomsTo(f); // keep your hand-made rooms in the mix
                 EditorUtility.SetDirty(f);
             }
             AssetDatabase.SaveAssets();

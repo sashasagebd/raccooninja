@@ -21,6 +21,7 @@ namespace Raccooninja.EditorTools
             public Rect Rect;
             public string Name;
             public bool IsBlocker;
+            public bool IsOneWay; // jump-through: you pass up through it, so it's never low headroom
         }
 
         private struct Surface
@@ -89,7 +90,8 @@ namespace Raccooninja.EditorTools
             foreach (var col in root.GetComponentsInChildren<BoxCollider2D>(true))
             {
                 if (col.isTrigger || col.gameObject.layer != LayerMask.NameToLayer("Ground")) continue;
-                solids.Add(new Solid { Rect = LocalRect(root, col), Name = col.name, IsBlocker = blockerSet.Contains(col.gameObject) });
+                solids.Add(new Solid { Rect = LocalRect(root, col), Name = col.name, IsBlocker = blockerSet.Contains(col.gameObject),
+                                       IsOneWay = col.GetComponent<PlatformEffector2D>() != null });
             }
             var geometry = solids.Where(s => !s.IsBlocker).ToList();
 
@@ -169,6 +171,7 @@ namespace Raccooninja.EditorTools
             {
                 foreach (var o in geometry)
                 {
+                    if (o.IsOneWay) continue; // you jump up through these
                     float overlap = Mathf.Min(s.xMax, o.Rect.xMax) - Mathf.Max(s.xMin, o.Rect.xMin);
                     if (overlap < 1f) continue;
                     float clearance = o.Rect.yMin - s.top;

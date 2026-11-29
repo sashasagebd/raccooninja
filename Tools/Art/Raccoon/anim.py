@@ -83,7 +83,7 @@ ARM_PRAY = at(["", "....................pp", "...................ddp"], 14)
 ARM_LIMP = at(["..................dd", "...................pp"], 17)
 
 def frame(legs=None, scarf=SCARF_A, arm=ARM_IDLE, torso=(0, 0), head=(0, 0), tailp=((1.5, 10), (1.0, 21.5)), eye='open',
-          legs_dy=0, blade_layer=False):
+          legs_dy=0, blade_layer=False, arm_dy=0):
     tx, ty = torso; hx, hy = head
     L = {n: blank() for n in ('Tail', 'Legs', 'Body', 'Head', 'Scarf', 'Blade')}
     L['Tail'] = tail(tailp[0], tailp[1], dx=tx, dy=ty)
@@ -91,7 +91,7 @@ def frame(legs=None, scarf=SCARF_A, arm=ARM_IDLE, torso=(0, 0), head=(0, 0), tai
     stamp(L['Body'], BODY, tx, ty)
     stamp(L['Head'], eyes(HEAD, eye), tx + hx, ty + hy)
     stamp(L['Scarf'], scarf, tx + hx, ty + hy)
-    stamp(L['Blade' if blade_layer else 'Body'], arm, tx, ty)
+    stamp(L['Blade' if blade_layer else 'Body'], arm, tx, ty + arm_dy)
     L['Outline'] = outline_layer([L[n] for n in ('Tail', 'Legs', 'Body', 'Head', 'Scarf', 'Blade')])
     return L
 
@@ -132,6 +132,15 @@ ANIMS.append(('focus', [(frame(LEGS_CROSS, s, ARM_PRAY, (0, b), eye='closed', ta
 ANIMS.append(('death', [(frame(LEGS_DANGLE, SCARF_UP, ARM_FLAIL, (-1, 0), (-1, -1), tailp=TAIL_UP, eye='closed'), 0.12),
                         (frame(LEGS_KNEEL, SCARF_DOWN, ARM_LIMP, (0, 3), (1, 1), tailp=TAIL_LIMP, eye='closed'), 0.18),
                         (frame(LEGS_SPLAY, SCARF_DOWN, ARM_LIMP, (0, 5), (3, 6), tailp=TAIL_LIMP, eye='closed'), 1.0)], False))
+
+# ---------------------------------------------------------------- climbing (rope): arms reaching up, legs alternating
+# dark arm wraps so the reaching arm reads against the head
+ARM_CLIMB_HIGH = ["........................ppp", "........................ppp"] + [".........................pp"] * 17 + ["........................pp"]
+ARM_CLIMB_LOW = ["........................ppp", "........................ppp"] + [".........................pp"] * 12 + ["........................pp"]
+LEGS_CLIMB_A = at(["..............ddd..dd", "...............dd.dd", "...............pp..dd", "...................ppp"], 19)
+LEGS_CLIMB_B = at(["..............dd..ddd", "..............dd.dd", "..............dd..pp", ".............ppp"], 19)
+ANIMS.append(('climb', [(frame(LEGS_CLIMB_A, SCARF_DOWN, ARM_CLIMB_HIGH, (0, 0), (0, -1), tailp=TAIL_DOWN, blade_layer=True, arm_dy=-7), 0.12),
+                        (frame(LEGS_CLIMB_B, SCARF_DOWN, ARM_CLIMB_LOW, (0, 1), (0, 0), tailp=TAIL_DOWN, blade_layer=True, arm_dy=-2), 0.12)], True))
 
 ORDER = ['Outline', 'Tail', 'Legs', 'Body', 'Head', 'Scarf', 'Blade']
 
