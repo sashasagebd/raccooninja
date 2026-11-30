@@ -19,6 +19,8 @@ namespace Raccooninja
         WindLeft,
         WindRight,
         SpikeTrap, // solid floor block; step on it and spikes shoot up a second later
+        StairUp,   // jump-through ramp rising to the right along the cell's diagonal (OneWaySlope); Down drops through
+        StairDown, // the same, rising to the left
         // (append new kinds at the end: tile assets store these as numbers)
     }
 

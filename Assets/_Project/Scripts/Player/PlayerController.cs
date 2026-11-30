@@ -176,6 +176,10 @@ namespace Raccooninja
         private int dashDirection;
         private float controlLockedUntil;
         private bool hurtLock;
+        /// <summary>The stair ramp you're standing on (null on flat ground).</summary>
+        private OneWaySlope groundSlope;
+        /// <summary>Last step moved along a ramp (moving up it is still "grounded").</summary>
+        private bool slopeWalking;
         private bool wasGrounded = true;
         private float lastFallSpeed;
         private float nextDashMultiplier = 1f;
@@ -217,6 +221,8 @@ namespace Raccooninja
 
             if (groundMask.value == 0) groundMask = LayerMask.GetMask("Ground");
             if (standOnEnemies) groundMask |= LayerMask.GetMask("Enemy");
+            int slopeLayer = LayerMask.NameToLayer("Slope"); // stair ramps (OneWaySlope)
+            if (slopeLayer >= 0) groundMask |= 1 << slopeLayer;
             RecalculateJump();
         }
 
@@ -396,6 +402,16 @@ namespace Raccooninja
             if (IsGliding) v.y = Mathf.Max(v.y, -glideFallSpeed);
             if (IsClinging) v = IsClingingToCeiling ? new Vector2(v.x, 0.5f) : Vector2.zero;
 
+            // --- Stair ramps: follow the slope instead of falling (no sliding while standing still) ---
+            bool wasSlopeWalking = slopeWalking;
+            slopeWalking = false;
+            if (groundSlope != null && IsGrounded && !isJumping && !hurtLock && wind.y <= 0f && !IsClinging)
+            {
+                v.y = v.x * groundSlope.Gradient;
+                slopeWalking = true;
+            }
+            else if (wasSlopeWalking && IsGrounded && !isJumping && v.y > 0f) v.y = 0f; // stepped off the top onto flat ground
+
             // --- Dash start ---
             // --- Meteor Dive: Down + Dash in the air ---
             if (!controlLocked && !Rooted && now >= nextDashTime && !IsGrounded && input.Move.y < -0.5f &&
@@ -472,17 +488,27 @@ namespace Raccooninja
             var center = new Vector2(b.center.x, b.min.y - groundCheckDepth * 0.5f);
             var size = new Vector2(b.size.x * 0.9f, groundCheckDepth);
             IsGrounded = false;
-            if (v.y > 0.01f) return;
+            groundSlope = null;
+            if (v.y > 0.01f && !slopeWalking) return; // (walking up a ramp moves you upward but you're still on it)
             int n = Physics2D.OverlapBox(center, size, 0f, new ContactFilter2D { useLayerMask = true, layerMask = groundMask }, probe);
             for (int i = 0; i < n; i++)
             {
                 if (probe[i] == null || IsDroppingThrough(probe[i])) continue;
+                // a stair ramp holds you if your feet are on or above its surface where you stand (not while passing
+                // up through it); keep looking in case flat ground is under you too
+                if (probe[i].TryGetComponent(out OneWaySlope ramp))
+                {
+                    if (b.min.y < ramp.SurfaceY(b.center.x) - 0.12f) continue;
+                    IsGrounded = true;
+                    if (ramp.SpansX(b.center.x)) groundSlope = ramp;
+                    continue;
+                }
                 // a jump-through platform only holds you if your feet are above its top (not while passing up through it)
                 if (probe[i].GetComponent<PlatformEffector2D>() && b.min.y < probe[i].bounds.max.y - 0.1f) continue;
                 // an enemy is only ground while it can't hurt you (staggered, a dummy); otherwise its contact damage applies
                 if (probe[i].GetComponentInParent<EnemyBase>() is EnemyBase enemy && enemy.HurtsOnContact) continue;
                 IsGrounded = true;
-                return;
+                if (groundSlope == null) return;
             }
         }
 

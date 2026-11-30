@@ -10,7 +10,7 @@ namespace Raccooninja
     /// Subclasses implement <see cref="Think"/> (one physics step of AI) and optionally override the hooks.
     /// </summary>
     [RequireComponent(typeof(Rigidbody2D), typeof(Health))]
-    public abstract class EnemyBase : MonoBehaviour, IStaggerable
+    public abstract partial class EnemyBase : MonoBehaviour, IStaggerable
     {
         [Header("Senses")]
         [SerializeField] protected LayerMask groundMask;
@@ -136,9 +136,36 @@ namespace Raccooninja
         private List<NavEdge> path;
         private float nextRepath, crouchUntil, launchedAt, navStuckUntil, progressTime, airStillTime;
         private const float MaxAirTime = 2.5f;
-        private NavEdge pendingJump;
+        private NavEdge pendingJump, flyingEdge;
+        private NavGraph.JumpPlan pendingPlan;
         private Vector2 progressPos;
         private int stuckCount;
+        /// <summary>Jumps that failed for this enemy (came down where it started): left out of its routes for a while.</summary>
+        private readonly Dictionary<NavEdge, (int fails, float bannedUntil)> jumpFails = new();
+        private float reachCheckedAt = -10f;
+        private bool reachResult = true;
+        private Vector2 reachTarget;
+
+        /// <summary>
+        /// Can it get to the surface under <paramref name="target"/> (re-checked at most every 0.4 s)? False when you're
+        /// on a ledge it can't jump to: it then waits at the best spot it can reach instead of walking into a wall.
+        /// </summary>
+        protected bool CanReach(Vector2 target)
+        {
+            float now = Time.time;
+            if (now - reachCheckedAt < 0.4f && (target - reachTarget).sqrMagnitude < 1f) return reachResult;
+            reachCheckedAt = now;
+            reachTarget = target;
+            NavGraph g = navArea ? navArea.Graph : null;
+            if (g == null) return reachResult = true;
+            Vector2 feet = Feet;
+            int cur = g.SurfaceAt(feet.x, feet.y);
+            if (cur < 0) cur = g.SurfaceAt(feet.x, feet.y, 0.6f);
+            int goal = g.SurfaceBelow(target.x, target.y);
+            if (cur < 0 || goal < 0 || cur == goal) return reachResult = true;
+            if (!navProfile.CanNavigate) return reachResult = false;
+            return reachResult = g.FindPath(cur, feet.x, goal, navProfile, UsableEdge) != null;
+        }
         protected bool IsNavBusy => navMove != NavMove.Walking;
         protected bool IsCrouching => navMove == NavMove.Crouch;
 
@@ -165,6 +192,8 @@ namespace Raccooninja
 
             bodyCollider = GetComponent<Collider2D>();
             if (body != null) bodyBaseScale = body.transform.localScale;
+            RollPersonality();
+            health.HitMultiplier = SneakScale;
             var bodyCol = GetComponent<BoxCollider2D>();
             foreach (var hb in GetComponentsInChildren<EnemyHitbox>(true))
             {
@@ -207,6 +236,8 @@ namespace Raccooninja
         public virtual EnemyRole Role => EnemyRole.Melee;
         /// <summary>Most of this type in one room's group (big enemies like the Quill Brute: 1).</summary>
         public virtual int MaxPerRoom => 99;
+        /// <summary>Melee slots one attack from it uses (AttackTokens): heavy hitters like the Quill Brute use 2.</summary>
+        public virtual int AttackWeight => 1;
         /// <summary>Hangs from a ceiling (Wasp Nest): spawns only where there's a ceiling above, and snaps up to it.</summary>
         public virtual bool HangsFromCeiling => false;
 
@@ -279,6 +310,7 @@ namespace Raccooninja
         {
             health.Damaged += OnDamaged;
             health.Died += OnDied;
+            if (!AllActive.Contains(this)) AllActive.Add(this);
         }
 
         protected virtual void OnDisable()
@@ -286,12 +318,19 @@ namespace Raccooninja
             health.Damaged -= OnDamaged;
             health.Died -= OnDied;
             AttackTokens.Release(this);
+            AllActive.Remove(this);
         }
 
         protected virtual void Start()
         {
             var p = FindAnyObjectByType<PlayerController>();
-            if (p) player = p.transform;
+            if (p)
+            {
+                player = p.transform;
+                playerController = p;
+                playerCombatRef = p.GetComponent<PlayerCombat>();
+                playerBody = p.GetComponent<Collider2D>();
+            }
             room = GetComponentInParent<Room>();
             RoundBodyCorners();
             navArea = GetComponentInParent<NavArea>();
@@ -335,6 +374,7 @@ namespace Raccooninja
 
             rb.linearVelocity = v;
             UpdateTint(now);
+            if (NavDebug.ShowPaths) DrawIntent();
         }
 
         // ---------------------------------------------------------------- stagger
@@ -445,11 +485,14 @@ namespace Raccooninja
 
         private void UpdatePerception()
         {
+            UpdateAwareness();
             if (IsBlind) { Sees = false; return; } // keeps lastSeenPos: it goes to look where you were
             Sees = player && DistanceToPlayer < DetectRange && (CanSeePlayer() || CanSeePoint(player.position + Vector3.up * 0.6f));
+            if (Sees && !IsAlerted && CanNotice) BecomeAlerted(spread: true);
             // Once hunting, it keeps track of you nearby even without line of sight (standing on the platform above it
-            // blocks the view, but it still knows where you are).
-            bool tracking = Sees || (IsHunting && player && DistanceToPlayer < DetectRange * 1.3f);
+            // blocks the view, but it still knows where you are). Alerted (AI v3): it knows where you are for the rest
+            // of the fight, so it never gets lost, but it still needs line of sight to shoot or strike.
+            bool tracking = Sees || IsAlerted || (IsHunting && player && DistanceToPlayer < DetectRange * 1.3f);
             if (tracking)
             {
                 lastSeenPos = player.position;
@@ -481,13 +524,15 @@ namespace Raccooninja
 
         /// <summary>Walk toward an x on the current surface. Optionally refuses to walk off ledges.</summary>
         /// <param name="avoidRopes">Stop beside rope tops instead of on them (off for nav take-off points).</param>
-        protected Vector2 WalkToward(Vector2 v, float x, float speed, bool stopAtLedge = true, bool avoidRopes = true)
+        /// <param name="separate">Keep a little space from other enemies (off for precise moves like jump takeoffs).</param>
+        protected Vector2 WalkToward(Vector2 v, float x, float speed, bool stopAtLedge = true, bool avoidRopes = true, bool separate = true)
         {
             if (avoidRopes) x = AvoidRopeTop(x);
             float dx = x - transform.position.x;
             int dir = Mathf.Abs(dx) > 0.2f ? (dx > 0 ? 1 : -1) : 0;
             if (dir != 0) Face(dir);
-            v.x = dir == 0 || (stopAtLedge && !GroundAhead()) || WallAhead() ? 0f : dir * speed;
+            v.x = dir == 0 || (stopAtLedge && !GroundAhead()) || WallAhead() ? 0f : dir * speed * persona.speed;
+            if (separate) v.x += SeparationPush();
             return v;
         }
 
@@ -501,6 +546,7 @@ namespace Raccooninja
             float now = Time.time;
 
             // ---- mid-move states
+            NavGraph g = navArea ? navArea.Graph : null;
             if (navMove == NavMove.Airborne)
             {
                 // Landed, came to rest on something (another body, a corner), or took too long: back to walking.
@@ -511,6 +557,7 @@ namespace Raccooninja
                     navMove = NavMove.Walking;
                     path = null;
                     airStillTime = 0f;
+                    CheckJumpLanding(g);
                 }
                 else return v; // keep the ballistic arc
             }
@@ -518,14 +565,22 @@ namespace Raccooninja
             {
                 v.x = 0f;
                 if (now < crouchUntil) return v;
-                navMove = NavMove.Airborne;
-                launchedAt = now;
-                return Launch(pendingJump);
+                if (TryLaunch(g, pendingJump, out Vector2 launch))
+                {
+                    navMove = NavMove.Airborne;
+                    launchedAt = now;
+                    flyingEdge = pendingJump;
+                    return launch;
+                }
+                // no clean arc from where it ended up standing: leave this jump out for a while and re-plan
+                navMove = NavMove.Walking;
+                BanJump(pendingJump, 4f);
+                path = null;
+                return v;
             }
 
-            NavGraph g = navArea ? navArea.Graph : null;
             if (g == null || !navProfile.CanNavigate || now < navStuckUntil || !IsGrounded)
-                return WalkToward(v, target.x, speed);
+                return WalkToward(v, target.x, speed, separate: false);
 
             Vector2 feet = Feet;
             int cur = g.SurfaceAt(feet.x, feet.y);
@@ -534,18 +589,19 @@ namespace Raccooninja
             if (cur < 0 || goal < 0 || cur == goal)
             {
                 path = null;
-                return WalkToward(v, target.x, speed);
+                return WalkToward(v, target.x, speed, separate: false);
             }
 
             if (path == null || path.Count == 0 || path[0].From != cur || now >= nextRepath)
             {
-                path = g.FindPath(cur, feet.x, goal, navProfile);
+                path = g.FindPath(cur, feet.x, goal, navProfile, UsableEdge);
                 nextRepath = now + repathInterval * AIDifficulty.ReactionScale;
             }
             if (path == null || path.Count == 0)
             {
-                // Unreachable: get as close as possible without leaving this surface.
-                return WalkToward(v, target.x, speed);
+                // Unreachable: get as close as possible without leaving this surface (callers with a better idea check
+                // CanReach and pick a reachable spot instead).
+                return WalkToward(v, target.x, speed, separate: false);
             }
 
             NavEdge edge = path[0];
@@ -555,17 +611,21 @@ namespace Raccooninja
             if (edge.Kind == NavEdgeKind.Drop)
             {
                 // Walk past the edge and let gravity do the rest.
-                v = WalkToward(v, edge.TakeoffX + dirToLanding * 1.2f, speed, stopAtLedge: false, avoidRopes: false);
-                if (!GroundAhead(0.3f, 0.6f)) { navMove = NavMove.Airborne; launchedAt = now; }
+                v = WalkToward(v, edge.TakeoffX + dirToLanding * 1.2f, speed, stopAtLedge: false, avoidRopes: false, separate: false);
+                if (!GroundAhead(0.3f, 0.6f)) { navMove = NavMove.Airborne; launchedAt = now; flyingEdge = null; }
             }
             else
             {
-                float dx = edge.TakeoffX - transform.position.x;
-                bool atTakeoff = Mathf.Abs(dx) < 0.35f;
+                // the takeoff and landing that suit this body's size (a wide body starts further back)
+                var plan = g.PlanFor(edge, BodyHalf.x, BodyHalf.y, BodyGravity, Dt);
+                float dx = plan.takeoffX - transform.position.x;
+                bool atTakeoff = Mathf.Abs(dx) < 0.15f;
                 if (!atTakeoff)
                 {
-                    v = WalkToward(v, edge.TakeoffX, speed, avoidRopes: false);
-                    // Stopped short by a ledge or wall while heading to the takeoff: jump from here.
+                    // slow down for the last bit so it stops on the spot
+                    v = WalkToward(v, plan.takeoffX, Mathf.Min(speed, 1f + 4f * Mathf.Abs(dx)), avoidRopes: false, separate: false);
+                    // Stopped short by a ledge or wall while heading to the takeoff: jump from here (the launch re-plans
+                    // from where it stands, and leaves the jump out if there's no clean arc from there).
                     atTakeoff = Mathf.Abs(v.x) < 0.01f && Mathf.Abs(dx) < 1.2f;
                 }
                 if (atTakeoff)
@@ -573,6 +633,7 @@ namespace Raccooninja
                     Face(dirToLanding);
                     v.x = 0f;
                     pendingJump = edge;
+                    pendingPlan = plan;
                     navMove = NavMove.Crouch;
                     crouchUntil = now + jumpTelegraph * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f);
                 }
@@ -581,39 +642,57 @@ namespace Raccooninja
             return v;
         }
 
-        /// <summary>Velocity for an arc from here to the edge's landing point (solved from this body's real gravity).</summary>
-        private Vector2 Launch(NavEdge e)
+        /// <summary>Half the body's size (world units) and its gravity, for jump planning.</summary>
+        protected Vector2 BodyHalf => bodyCollider ? (Vector2)bodyCollider.bounds.extents : new Vector2(0.5f, 0.5f);
+        private float BodyGravity => -Physics2D.gravity.y * (rb ? rb.gravityScale : 1f);
+
+        /// <summary>Edges this enemy may route over: jumps its body has a clean arc for, minus ones that just failed.</summary>
+        private bool UsableEdge(NavEdge e)
         {
+            if (e.Kind != NavEdgeKind.Jump) return true;
+            if (jumpFails.TryGetValue(e, out var f) && Time.time < f.bannedUntil) return false;
             NavGraph g = navArea ? navArea.Graph : null;
-            float gravity = -Physics2D.gravity.y * rb.gravityScale;
-            if (g == null || e == null || gravity <= 0f) return rb.linearVelocity;
-            Vector2 from = transform.position;
-            float feetOffset = from.y - Feet.y;
-            var to = new Vector2(e.LandingX, g.Surfaces[e.To].y + feetOffset + 0.05f);
-            float apex = Mathf.Max(from.y, to.y) + 1.5f; // high enough to clear the target platform's corner
-            // ...and whatever stands in the way (the edge's Climb is measured from the takeoff surface, i.e. the feet)
-            apex = Mathf.Max(apex, from.y + e.Climb + 0.8f);
-            float vx = 0f, vy = 0f;
-            // Raise the arc until the whole body clears the obstacle's corners (the peak alone isn't enough: a wide body
-            // caught a stalk's corner on the way up, Nov 29).
-            float half = bodyCollider ? bodyCollider.bounds.extents.x : 0.5f;
-            for (int i = 0; i < 16; i++, apex += 0.3f)
-            {
-                vy = Mathf.Sqrt(2f * gravity * (apex - from.y));
-                float t = vy / gravity + Mathf.Sqrt(2f * Mathf.Max(0.01f, apex - to.y) / gravity);
-                vx = (to.x - from.x) / Mathf.Max(0.1f, t);
-                if (float.IsNegativeInfinity(e.ObstacleY) || Mathf.Abs(vx) < 0.01f) break;
-                bool clear = true;
-                foreach (float cx in new[] { e.ObstacleX0 - half, e.ObstacleX1 + half })
-                {
-                    float tc = (cx - from.x) / vx;
-                    if (tc <= 0f || tc >= t) continue; // that corner isn't between takeoff and landing
-                    float feet = from.y - feetOffset + vy * tc - 0.5f * gravity * tc * tc;
-                    if (feet < e.ObstacleY + 0.15f) { clear = false; break; }
-                }
-                if (clear) break;
-            }
-            return new Vector2(vx, vy);
+            return g == null || g.JumpFeasible(e, BodyHalf.x, BodyHalf.y, BodyGravity, Dt);
+        }
+
+        /// <summary>Velocity for a clean arc from where it stands to the jump's landing spot (false: there isn't one).</summary>
+        private bool TryLaunch(NavGraph g, NavEdge e, out Vector2 velocity)
+        {
+            velocity = Vector2.zero;
+            if (g == null || e == null || bodyCollider == null) return false;
+            Vector2 c = bodyCollider.bounds.center;
+            float landX = pendingPlan.ok ? pendingPlan.landX : e.LandingX;
+            if (!NavJump.Plan(g, e, c.x, c.y, landX, BodyHalf.x, BodyHalf.y, BodyGravity, Dt, out float vx, out float vy))
+                return false;
+            velocity = new Vector2(vx, vy);
+            return true;
+        }
+
+        /// <summary>
+        /// After a jump: came down back where it started (or nowhere)? Something knocked it off course (the player's
+        /// body, a slow). Once is bad luck; twice in a row and it leaves that jump out for 6 s and goes another way, so
+        /// it never repeats a jump into a wall (the Nov 29 Ronin Rat bug).
+        /// </summary>
+        private void CheckJumpLanding(NavGraph g)
+        {
+            NavEdge e = flyingEdge;
+            flyingEdge = null;
+            if (e == null || g == null) return;
+            Vector2 feet = Feet;
+            int at = g.SurfaceAt(feet.x, feet.y);
+            if (at < 0) at = g.SurfaceAt(feet.x, feet.y, 0.6f);
+            if (at == e.To) { jumpFails.Remove(e); return; }
+            if (at != e.From && at >= 0) return; // landed somewhere else useful: just re-plan from there
+            jumpFails.TryGetValue(e, out var f);
+            f.fails++;
+            if (f.fails >= 2) { f.fails = 0; f.bannedUntil = Time.time + 6f; }
+            jumpFails[e] = f;
+        }
+
+        private void BanJump(NavEdge e, float seconds)
+        {
+            if (e == null) return;
+            jumpFails[e] = (0, Time.time + seconds);
         }
 
         private void TrackProgress(Vector2 v)
@@ -661,7 +740,7 @@ namespace Raccooninja
             else
             {
                 float x = transform.position.x, clear = AvoidRopeTop(x);
-                v = clear != x ? WalkToward(v, clear, speed * 0.6f) : new Vector2(Mathf.MoveTowards(v.x, 0f, 40f * Dt), v.y);
+                v = clear != x ? WalkToward(v, clear, speed * 0.6f) : new Vector2(Mathf.MoveTowards(v.x, 0f, 40f * Dt) + SeparationPush(), v.y);
             }
             FacePlayer();
             return v;
@@ -677,7 +756,15 @@ namespace Raccooninja
         protected float AvoidRopeTop(float x)
         {
             if (!IsGrounded || bodyCollider == null) return x;
-            Vector2 feet = Feet;
+            return AvoidRopeTop(x, Feet.y, transform.position.x);
+        }
+
+        /// <summary><see cref="AvoidRopeTop(float)"/> for a spot on a surface at height <paramref name="feetY"/> (used when
+        /// rating spots to stand on). Returns x if there's no rope top there.</summary>
+        protected float AvoidRopeTop(float x, float feetY, float fromX)
+        {
+            if (bodyCollider == null) return x;
+            var feet = new Vector2(x, feetY);
             float half = bodyCollider.bounds.extents.x;
             int n = Physics2D.OverlapBoxNonAlloc(new Vector2(x, feet.y), new Vector2(2f * half + 2.4f, 1.2f), 0f, ropeHits);
             for (int i = 0; i < n; i++)
@@ -689,7 +776,7 @@ namespace Raccooninja
                 if (r.min.y > feet.y - 0.5f || r.max.y < feet.y - 0.6f) continue;
                 float keep = r.extents.x + half + 0.7f;
                 if (Mathf.Abs(x - r.center.x) >= keep) continue;
-                float here = transform.position.x - r.center.x;
+                float here = fromX - r.center.x;
                 float side = Mathf.Abs(here) > 0.05f ? Mathf.Sign(here) : (x != r.center.x ? Mathf.Sign(x - r.center.x) : facing);
                 return r.center.x + side * keep;
             }
@@ -731,6 +818,11 @@ namespace Raccooninja
         private void OnDamaged(DamageInfo info)
         {
             flashUntil = Time.time + 0.08f;
+            if (info.SourceTeam == Team.Player)
+            {
+                if (!IsAlerted) BecomeAlerted(spread: true);
+                MakeNoise(transform.position, AlertRadius); // the fight is loud: nearby enemies come to look
+            }
             OnHurt(info);
             if (info.Knockback <= 0f) return; // e.g. smoke ticks: damage without push/stun
             float kb = info.Knockback * (1f - hitKnockbackResist);
@@ -776,6 +868,7 @@ namespace Raccooninja
             foreach (var hb in GetComponentsInChildren<EnemyHitbox>()) hb.SetActive(false);
             OnDeath(info);
             AttackTokens.Release(this);
+            MakeNoise(transform.position, AlertRadius);
             if (RunManager.Instance) RunManager.Instance.AddShinies(shinyDrop);
             Killed?.Invoke(this);
             AnyKilled?.Invoke(this);

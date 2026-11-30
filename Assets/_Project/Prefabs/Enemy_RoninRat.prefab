@@ -37,7 +37,7 @@ Transform:
   - {fileID: 4665014373928643735}
   - {fileID: 5716976008466249102}
   - {fileID: 2804732438319997207}
-  - {fileID: 5085949825659928360}
+  - {fileID: 568348993536883754}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!50 &8972481148620752267
@@ -152,7 +152,7 @@ MonoBehaviour:
   bodyContactDamage: 1
   bodyContactKnockback: 10
   shinyDrop: 3
-  body: {fileID: 1843111942368006337}
+  body: {fileID: 6405190167253750723}
   staggerTint: {r: 0.5, g: 0.6, b: 1, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   tintStrength: 0.65
@@ -182,6 +182,8 @@ MonoBehaviour:
   parryableTell: {r: 1, g: 0.95, b: 0.6, a: 1}
   unparryableTell: {r: 1, g: 0.15, b: 0.15, a: 1}
   staggerColor: {r: 0.5, g: 0.6, b: 1, a: 1}
+  holdRange: {x: 3.2, y: 5}
+  feintEvery: {x: 1.5, y: 3}
 --- !u!1 &467574374422627110
 GameObject:
   m_ObjectHideFlags: 0
@@ -617,7 +619,7 @@ MonoBehaviour:
   knockback: 10
   parryable: 1
   team: 1
---- !u!1001 &3152917438380834853
+--- !u!1001 &7689522229453718311
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -690,13 +692,13 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: -8435245712485981826, guid: 2cd68ca2c4973bb16bb079f44f6b845f, type: 3}
---- !u!212 &1843111942368006337 stripped
-SpriteRenderer:
-  m_CorrespondingSourceObject: {fileID: 3626916397498700004, guid: 2cd68ca2c4973bb16bb079f44f6b845f, type: 3}
-  m_PrefabInstance: {fileID: 3152917438380834853}
-  m_PrefabAsset: {fileID: 0}
---- !u!4 &5085949825659928360 stripped
+--- !u!4 &568348993536883754 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7878350319992209165, guid: 2cd68ca2c4973bb16bb079f44f6b845f, type: 3}
-  m_PrefabInstance: {fileID: 3152917438380834853}
+  m_PrefabInstance: {fileID: 7689522229453718311}
+  m_PrefabAsset: {fileID: 0}
+--- !u!212 &6405190167253750723 stripped
+SpriteRenderer:
+  m_CorrespondingSourceObject: {fileID: 3626916397498700004, guid: 2cd68ca2c4973bb16bb079f44f6b845f, type: 3}
+  m_PrefabInstance: {fileID: 7689522229453718311}
   m_PrefabAsset: {fileID: 0}

@@ -119,7 +119,7 @@ NavMeshSettings:
     debug:
       m_Flags: 0
   m_NavMeshData: {fileID: 0}
---- !u!1001 &194194359
+--- !u!1001 &438270342
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -176,10 +176,10 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 9115d4372115ad72f89fcde9bb431550, type: 3}
---- !u!114 &194194360 stripped
+--- !u!114 &438270343 stripped
 MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 5250040422275128055, guid: 9115d4372115ad72f89fcde9bb431550, type: 3}
-  m_PrefabInstance: {fileID: 194194359}
+  m_PrefabInstance: {fileID: 438270342}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
@@ -338,8 +338,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 79f05eeb76504596d8b22d25ee9a044a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Raccooninja.RoomCamera
-  target: {fileID: 194194360}
-  generator: {fileID: 1483561527}
+  target: {fileID: 438270343}
+  generator: {fileID: 1972534850}
   smoothTimeX: 0.06
   smoothTimeY: 0.18
   fallingSmoothTimeY: 0.05
@@ -476,7 +476,7 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &1483561524
+--- !u!1 &1972534847
 GameObject:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -484,10 +484,10 @@ GameObject:
   m_PrefabAsset: {fileID: 0}
   serializedVersion: 6
   m_Component:
-  - component: {fileID: 1483561528}
-  - component: {fileID: 1483561527}
-  - component: {fileID: 1483561526}
-  - component: {fileID: 1483561525}
+  - component: {fileID: 1972534851}
+  - component: {fileID: 1972534850}
+  - component: {fileID: 1972534849}
+  - component: {fileID: 1972534848}
   m_Layer: 0
   m_Name: Run
   m_TagString: Untagged
@@ -495,13 +495,13 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &1483561525
+--- !u!114 &1972534848
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1483561524}
+  m_GameObject: {fileID: 1972534847}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4c3a0454b8765d3218aeb356cdf074a8, type: 3}
@@ -509,13 +509,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Raccooninja.DebugHUD
   showControls: 1
   showMinimap: 1
---- !u!114 &1483561526
+--- !u!114 &1972534849
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1483561524}
+  m_GameObject: {fileID: 1972534847}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3792aed4192268bdda365f7508c3f96c, type: 3}
@@ -526,8 +526,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: bc5cf988f577ba61db33540c2eaca847, type: 2}
   - {fileID: 11400000, guid: 9de94f1f858b8a553afc9a6c913dba3d, type: 2}
   seed: 0
-  generator: {fileID: 1483561527}
-  player: {fileID: 194194360}
+  generator: {fileID: 1972534850}
+  player: {fileID: 438270343}
   upgradePool:
   - {fileID: 11400000, guid: 9a4295834aa4ed1b7bf7cc09486f12bb, type: 2}
   - {fileID: 11400000, guid: 9e2ee6c5de6c87a548f80566609ce2d7, type: 2}
@@ -557,7 +557,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: b06228136405b2f5fb612353148fc005, type: 2}
   - {fileID: 11400000, guid: 03d93c8af171d9801bf6c351b0dc718e, type: 2}
   - {fileID: 11400000, guid: 5584ee3e75f49a7858fd5c28088557c3, type: 2}
-  - {fileID: 11400000, guid: c22511b03db27e1df9e1bad3027da9f1, type: 2}
   - {fileID: 11400000, guid: ef6a70d43f4bc6617bda8763a7bad225, type: 2}
   - {fileID: 11400000, guid: 5e5e1aa6c886aca24827c7db7388557f, type: 2}
   - {fileID: 11400000, guid: cc02e23b404a481b4a2cd5def0c8411b, type: 2}
@@ -570,7 +569,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 5eb9ff270d532e953b4750e815d7f735, type: 2}
   - {fileID: 11400000, guid: 51bfdcce6adbb00959668e8e1191c842, type: 2}
   - {fileID: 11400000, guid: 2d838f8c9c279971f85800cbdbb6388c, type: 2}
-  - {fileID: 11400000, guid: f4a2f533334982b7d8c74f64028c7730, type: 2}
   - {fileID: 11400000, guid: f973d345c64cc68f99ac58d0c57154ea, type: 2}
   - {fileID: 11400000, guid: 61b081c28100eda3d8801ce41c432d0b, type: 2}
   - {fileID: 11400000, guid: b03d2744b9c74f129b0d7fd604723b3b, type: 2}
@@ -591,26 +589,26 @@ MonoBehaviour:
   pickupPrefab: {fileID: 1188325927142995282, guid: bc7a049278afa967da93253f0af2cea1, type: 3}
   restartDelay: 2
   startFloor: 0
---- !u!114 &1483561527
+--- !u!114 &1972534850
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1483561524}
+  m_GameObject: {fileID: 1972534847}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fe7137f51d5a39c9aaf53154d92d7358, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Raccooninja.FloorGenerator
   markerSprite: {fileID: 21300000, guid: fa584daa626de4606b02695f2f582b0a, type: 3}
---- !u!4 &1483561528
+--- !u!4 &1972534851
 Transform:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1483561524}
+  m_GameObject: {fileID: 1972534847}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 0, z: 0}
@@ -625,5 +623,5 @@ SceneRoots:
   m_Roots:
   - {fileID: 519420032}
   - {fileID: 619394802}
-  - {fileID: 194194359}
-  - {fileID: 1483561528}
+  - {fileID: 438270342}
+  - {fileID: 1972534851}

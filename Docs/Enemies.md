@@ -25,6 +25,12 @@ Threat cost, spawn spot and max per room are in each enemy's script.
 **Canopy unlocks (Nov 29):** floor 1 = Rat, Caterpillar, Crow, Termite, Puff · floor 2 = + Mantis, Beetle, Sniper Crow,
 Bat Roost, Tongue Frog · floor 3 = + Spider, Brute, Nest, Flying Squirrel. (Termite and Puff moved to floor 1 on Nov 29, for now.) Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
 
+**AI v3 (Nov 30, see GameDesign §4):** enemies must see you first (shouts and combat noise alert allies within 6;
+waves 2+ arrive alerted; after 8 s the rest wake one by one) and never lose you once alerted. **Sneak attack:** the
+first slash on an unaware enemy deals ×2 (testing). **Melee slots by weight** (Brute 2, others 1): 2 on floors 1–2, 3 on
+3–4, 4 deeper; attack starts ≥ 0.35 s apart (0.2 deep); ranged attacks max 2 per second (4 deep). Walkers pick spots
+(presets below) instead of chasing, keep a body width apart, and differ a little each (speed ±7%, range ±15%).
+
 **Mushroom pads bounce walking enemies too** (straight up, drifting toward you at 5), so one knocked into a mushroom
 pit isn't stuck there. Thorns and sap still only affect you.
 
@@ -90,9 +96,12 @@ Tongue Frog · Flying Squirrel
 |---|---|---|---|---|---|
 | 40 | 0.15 | 2 | 3 | Anywhere (leans toward platforms) | Drops; jumps 4 up, 6 gaps |
 
-- **Behavior:** patrols at 2, chases at 4.5 (detect range 9). Investigates where it last saw you.
+- **Behavior:** patrols at 2, chases at 4.5 (detect range 9). **Duelist (Nov 30):** without a free melee slot it holds
+  3.2–5 away on your level, on your side with fewer enemies, and feints (a quick step in, every 1.5–3 s). It closes in
+  with a free slot or when you're open (slash/parry recovery, Focus, just landed: at ×1.25 speed), and never lines up
+  behind another enemy on the same side. If you're on a ledge it can't reach, it waits at the best spot it can.
 - **Slash:** at range 2.4: yellow tell 0.45 s → lunge at 11 for 0.2 s → recovers 0.6 s. **Parryable** → 1.2 s stagger.
-  Needs a melee slot (max 2 enemies attacking in melee at once).
+  Needs a melee slot.
 - **Teaches:** reading telegraphs, dodge or parry.
 - **Hits to kill:** 4 · 4 · 3 · 3 · 2 · 2 · staggered 2 · elite 72 HP: 8 hits
 - **Balance note:** misses the 1st-upgrade breakpoint (13 × 3 = 39). **36 HP** would make 1 Sharp Claws drop it to 3 hits.
@@ -105,7 +114,8 @@ Tongue Frog · Flying Squirrel
 | 45 | 0.25 | 3 | 4 | Anywhere (≥ 3.5 wide) | Drops; jumps 5 up, 7 gaps (most agile walker) |
 
 - **Size:** as tall as the raccoon, twice as long (hitbox 2.6 × 1.3).
-- **Behavior:** keeps 4–8 away, moves at 4 (detect range 11).
+- **Behavior:** keeps 4–8 away, moves at 4 (detect range 11). **Nov 30:** picks high ground ~3 above you with a clear
+  line for its webs (webs use the ranged budget).
 - **Web shot:** red tell 0.4 s (abdomen up), every 2.4 s. Speed 8.5 with a slight drop; slashable.
   - Doesn't hurt. **Webs you for 1.6 s:** 50% run speed, 70% jump speed. **Dashing breaks free.**
   - A miss that lands on a floor leaves a **web patch:** 2.4 wide, 6 s, slows like sap, one slash clears it, max 4.
@@ -125,7 +135,8 @@ Tongue Frog · Flying Squirrel
 |---|---|---|---|---|---|
 | 50 | 0.7 | 3 | 4 | Floor (lane ≥ 8) | Drops; hops 2.5 up, 4.5 gaps |
 
-- **Behavior:** patrols at 1.2. Charges when it sees you on its level (within 1.5 height, range 10).
+- **Behavior:** patrols at 1.2. Charges when it sees you on its level (within 1.5 height, range 10). **Nov 30:** once
+  alerted it lines up a charge lane on your level (4–8 away) instead of pacing.
 - **Charge:** **red** tell 0.6 s (rears back) → charges at 13 for up to 1.4 s, knockback 14. **Unparryable**, can't be
   knocked back. Needs a melee slot.
 - **Wall hit:** stunned 1.3 s. Otherwise it recovers 0.8 s.
@@ -139,7 +150,8 @@ Tongue Frog · Flying Squirrel
 |---|---|---|---|---|---|
 | 60 | 0.6 | 3 | 5 | Anywhere | Drops; hops 2.5 up, 4.5 gaps (low cover and gaps) |
 
-- **Behavior:** keeps 4–8 away, moves at 3 (detect range 11).
+- **Behavior:** keeps 4–8 away, moves at 3 (detect range 11). **Nov 30:** picks a firing spot on your level with a clear
+  shot, spaced from other enemies; bolts use the ranged budget.
 - **Bolt:** red tell 0.3 s, every 1.5 s. Level shots only (when you're within 2 of its height), speed 9, knockback 7.
   Unparryable; slashable.
 - **Charge** (so it can't camp under a platform): at 2.5–12 range, within 1.4 height.
@@ -157,7 +169,8 @@ Tongue Frog · Flying Squirrel
 | 160 | 0.9 | 5 (max 1 per room) | 7 | Floor (lane ≥ 7, with headroom) | Drops; heavy hop 2 up, 4 gaps (not over 3-tall stumps) |
 
 - **Size:** twice the raccoon's height (hitbox 2.6 × 2.4, art about 3 tall).
-- **Behavior:** plods at 1.8 (detect range 13). **Super armor** while scraping, charging or bristling.
+- **Behavior:** plods at 1.8 (detect range 13), to the far end of a flat run on your level (Nov 30). A stampede takes
+  **2 melee slots**. **Super armor** while scraping, charging or bristling.
 - **Stampede:** at 3–14 range, within 1.8 height. Needs a melee slot.
   1. Yellow paw-scrape tell 0.75 s.
   2. Charges 13 units at 11, knockback 16.
@@ -179,7 +192,8 @@ Tongue Frog · Flying Squirrel
 
 - **Size:** as tall as the raccoon, thin (hitbox 0.9 × 1.5).
 - **Hidden:** stands still like a leaf until you're within 5 (and in sight), then a 0.3 s notice beat.
-- **Behavior:** stalks at 2.4. Within 2.8 (and 1.5 height) it makes one choice every 0.35 s: **guard** (75% if you've
+- **Behavior:** stalks at 2.4. **Nov 30:** without a free slot it waits on a perch ~3 above you and drops in when it gets
+  one (or you're open); hidden, it doesn't shout and alerts don't reveal it. Within 2.8 (and 1.5 height) it makes one choice every 0.35 s: **guard** (75% if you've
   been swinging nearby, 35% otherwise; 2 s cooldown) or **lunge** (needs a melee slot).
 - **Guard:** steady **green** glow, 1.2 s.
   - A **slash** is blocked and it **counters** instantly (1 mask, knockback 13, reach 2.6, unparryable).
@@ -307,6 +321,11 @@ Tongue Frog · Flying Squirrel
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Nov 30:** **Enemy AI v3** (GameDesign §4): jumps planned against the room's colliders (0 bonks in the audit, was
+  445/1135; the Rat no longer jumps into a stump forever), see-first awareness, sneak attack ×2, spot presets (Rat
+  duelist, Termite gunner, Spider high ground, Mantis perch, Brute/Beetle/Pillbug charger), spacing, personality,
+  weighted melee slots (**Quill Brute = 2 slots**), attack rhythm, ranged budget (Termite, Spider, Crow, Sniper, Puff,
+  Frog).
 - **Nov 29 (later):** new enemies **Sniper Crow**, **Bat Roost (+ Bat)**, **Tongue Frog** (floor 2+) and **Flying
   Squirrel** (floor 3+). Mock-up letters x / v / f / y. Ideas kept: Acorn Hoarder, Shellback Snail, Toad Shaman.
 - **Nov 29 (later):** enemy body boxes get rounded corners (same size) so they don't snag where a plank meets a block;

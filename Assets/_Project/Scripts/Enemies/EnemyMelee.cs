@@ -3,8 +3,11 @@ using UnityEngine;
 namespace Raccooninja
 {
     /// <summary>
-    /// Ground melee enemy ("Ronin Rat", "Termite Soldier"): patrol → chase → telegraph → lunge slash → recover.
+    /// Ground melee enemy ("Ronin Rat"): patrol → notice → duel → telegraph → lunge slash → recover.
     /// Parrying the slash staggers it (stunned + takes extra damage).
+    /// <para><b>Duelist (AI v3, Nov 30):</b> it only closes in when it can get an attack slot or you're open (recovering
+    /// from a slash or a whiffed parry, healing, just landed). Otherwise it holds a spot just outside its reach on your
+    /// level, on the side of you with fewer enemies, and feints: a quick step in and back out.</para>
     /// </summary>
     public class EnemyMelee : EnemyBase, IParryable
     {
@@ -33,9 +36,16 @@ namespace Raccooninja
         [SerializeField] private Color unparryableTell = new(1f, 0.15f, 0.15f);
         [SerializeField] private Color staggerColor = new(0.5f, 0.6f, 1f);
 
+        [Header("Duel (AI v3)")]
+        [Tooltip("Where it waits for its turn: this far from you (scaled a little per rat).")]
+        [SerializeField] private Vector2 holdRange = new(3.2f, 5f);
+        [Tooltip("Seconds between feints while holding (random in range).")]
+        [SerializeField] private Vector2 feintEvery = new(1.5f, 3f);
+
         private State state = State.Patrol;
         private float stateUntil;
         private float lookAroundAt;
+        private float nextFeintAt, feintUntil;
 
         protected override float DetectRange => detectRange;
         protected override bool IsHunting => state == State.Chase || state == State.Notice;
@@ -63,10 +73,10 @@ namespace Raccooninja
                 case State.Patrol:
                     if (!GroundAhead() || WallAhead()) Face(-facing);
                     v.x = facing * patrolSpeed;
-                    if (Sees)
+                    if (Sees || IsAlerted)
                     {
                         // brief "noticed you" beat before giving chase (shorter deeper in the tree)
-                        Enter(State.Notice, 0.3f * AIDifficulty.ReactionScale);
+                        Enter(State.Notice, ReactionDelay(0.3f));
                         FacePlayer();
                     }
                     break;
@@ -91,9 +101,15 @@ namespace Raccooninja
                             Enter(State.Windup, windupTime);
                             v.x = 0f;
                         }
-                        else v = HoldDistance(v, attackRange + 2.5f, chaseSpeed); // wait for a free attack slot
+                        else v = Hold(v, now); // wait for a free attack slot
                         break;
                     }
+
+                    // Close in only with a free slot or when you're open; otherwise hold a spot and feint.
+                    bool goIn = (AttackTokens.WouldGrant(this) || (PlayerOpening && distance < attackRange + 3f)) &&
+                                !(AllyAheadOfMe() && !AttackTokens.Holds(this));
+                    if (Sees && !goIn && grounded) { v = Hold(v, now); break; }
+                    if (grounded && player && !CanReach(player.position)) { v = Hold(v, now); break; } // you're out of its reach
 
                     Vector2 target = Sees ? (Vector2)player.position : lastSeenPos;
                     bool atLastSeen = Mathf.Abs(target.x - transform.position.x) < 0.8f &&
@@ -105,7 +121,7 @@ namespace Raccooninja
                         if (now >= lookAroundAt) { Face(-facing); lookAroundAt = now + 0.7f; }
                         break;
                     }
-                    v = NavigateTo(v, target, chaseSpeed);
+                    v = NavigateTo(v, target, PlayerOpening ? chaseSpeed * 1.25f : chaseSpeed);
                     break;
                 }
 
@@ -145,6 +161,27 @@ namespace Raccooninja
                         Enter(State.Recover, 0.2f);
                     }
                     break;
+            }
+            return v;
+        }
+
+        /// <summary>Hold a spot just outside reach (your free side), feinting now and then.</summary>
+        private Vector2 Hold(Vector2 v, float now)
+        {
+            bool sameLevel = player && Mathf.Abs(player.position.y - transform.position.y) < 1.4f;
+            if (now < feintUntil)
+            {
+                // the feint: a quick step at you, then back to the spot (no telegraph color: it's a bluff)
+                FacePlayer();
+                v.x = GroundAhead() && !WallAhead() && DistanceToPlayer > attackRange * 0.8f ? facing * chaseSpeed * 0.9f : 0f;
+                return v;
+            }
+            v = MoveToSpot(v, SpotPrefs.Duelist(holdRange.x, holdRange.y), chaseSpeed * 0.85f);
+            if (nextFeintAt <= 0f) nextFeintAt = now + Random.Range(feintEvery.x, feintEvery.y);
+            if (now >= nextFeintAt && Sees && sameLevel && IsGrounded && !IsNavBusy && DistanceToPlayer < holdRange.y + 1.5f)
+            {
+                feintUntil = now + 0.22f;
+                nextFeintAt = now + Random.Range(feintEvery.x, feintEvery.y);
             }
             return v;
         }

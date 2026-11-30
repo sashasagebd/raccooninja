@@ -120,6 +120,7 @@ namespace Raccooninja
             }
 
             CurrentRoom = null;
+            portalOpened = false;
             justBuilt = true;
             return start.PlayerSpawn ? (Vector2)start.PlayerSpawn.position : start.Bounds.center;
         }
@@ -129,6 +130,7 @@ namespace Raccooninja
             cellToRoom.Clear();
             allRooms.Clear();
             CurrentRoom = null;
+            portalOpened = false;
             Layout = null;
             LayoutV2 = null;
             LayoutV3 = null;
@@ -691,7 +693,60 @@ namespace Raccooninja
                 RoomChanged?.Invoke(room, justBuilt);
                 justBuilt = false;
             }
+            bool wasVisited = room.Visited;
             room.TickPlayerInside(p);
+            if (!wasVisited && room.Visited) OnRoomDiscovered(room);
+        }
+
+        // ================================================================== exit portal
+
+        private bool portalOpened;
+
+        /// <summary>
+        /// Every room found (the exit too; secrets and corridors don't count) → the room just discovered opens a portal
+        /// to the exit room, unless it is the exit room (decided Nov 30). A fight room opens it once cleared.
+        /// </summary>
+        private void OnRoomDiscovered(Room room)
+        {
+            if (portalOpened || config.isBossFloor) return;
+            Room exit = null;
+            foreach (var r in allRooms)
+            {
+                if (r.Type == RoomType.Corridor || r.Type == RoomType.Secret) continue;
+                if (!r.Visited) return;
+                if (r.Type == RoomType.Exit) exit = r;
+            }
+            portalOpened = true;
+            if (exit == null || room == exit || room.Type == RoomType.Corridor) return;
+            if (room.State == Room.RoomState.Locked)
+            {
+                void OpenWhenCleared(Room cleared) { room.Cleared -= OpenWhenCleared; OpenPortal(room, exit); }
+                room.Cleared += OpenWhenCleared;
+            }
+            else OpenPortal(room, exit);
+        }
+
+        private void OpenPortal(Room from, Room exit)
+        {
+            if (PortalFeet(from, out Vector2 a) && PortalFeet(exit, out Vector2 b)) FloorPortal.OpenPair(from, a, exit, b);
+        }
+
+        /// <summary>A spot on the floor for a portal: under the room's player spawn, else its reward spot, else its center.</summary>
+        private static bool PortalFeet(Room room, out Vector2 feet)
+        {
+            int ground = LayerMask.GetMask("Ground");
+            foreach (Transform t in new[] { room.PlayerSpawn, room.RewardSpawn })
+            {
+                if (t == null) continue;
+                Vector2 from = (Vector2)t.position + Vector2.up * 0.5f;
+                if (Physics2D.OverlapPoint(from, ground)) continue;
+                RaycastHit2D hit = Physics2D.Raycast(from, Vector2.down, 8f, ground);
+                if (hit && hit.normal.y > 0.7f && room.Bounds.Contains(hit.point)) { feet = hit.point; return true; }
+            }
+            Vector2 c = room.Bounds.center;
+            RaycastHit2D h = Physics2D.Raycast(c, Vector2.down, room.Bounds.height, ground);
+            feet = h ? h.point : c;
+            return true;
         }
     }
 }

@@ -96,6 +96,8 @@ namespace Raccooninja
                     { v = NavigateTo(v, player.position, patrolSpeed * 1.5f); break; }
                     if (Sees && !IsNavBusy) FacePlayer(); // keep the armor toward you
                     if (IsNavBusy) { v = NavigateTo(v, lastSeenPos, patrolSpeed * 1.5f); break; }
+                    // AI v3: once alerted, roll into position for a clear run at you
+                    if (IsAlerted && player && !Sees) { v = MoveToSpot(v, SpotPrefs.Charger(rollMinRange + 1f, rollMinRange + 7f), patrolSpeed * 1.5f); break; }
                     if (!Sees)
                     {
                         if (!GroundAhead() || WallAhead()) Face(-facing);

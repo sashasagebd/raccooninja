@@ -12,7 +12,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 TILES = os.path.join(ROOT, 'Assets/_Project/Art/Canopy/RoomTiles')
 LETTER = {'Wall': '#', 'Floor': '=', 'Ceiling': '^', 'Bark': 'B', 'Wood': 'W', 'LogEnd': 'L', 'SpikeTrap': 'T',
           'Platform': '-', 'Mushroom': 'M', 'Plank': '_', 'Rope': '|', 'PogoOrb': 'O', 'Thorns': 'X', 'Sap': '~',
-          'WindUp': 'A'}
+          'WindUp': 'A', 'StairUp': '/', 'StairDown': '\\'}
 LAYERS = ('Solid', 'Hazards', 'Ropes')
 
 

@@ -111,7 +111,7 @@ namespace Raccooninja
                 case State.Patrol:
                     if (!GroundAhead(1.4f) || WallAhead(1.5f)) Face(-facing);
                     v.x = facing * patrolSpeed;
-                    if (Sees) { FacePlayer(); Enter(State.Notice, 0.3f * AIDifficulty.ReactionScale); }
+                    if (Sees || IsAlerted) { FacePlayer(); Enter(State.Notice, ReactionDelay(0.3f)); }
                     break;
 
                 case State.Notice:
@@ -170,7 +170,9 @@ namespace Raccooninja
         private Vector2 Engage(Vector2 v, float now)
         {
             if (!Sees && !RemembersPlayer) { ResetNav(); Enter(State.Patrol, 0f); return v; }
-            if (!Sees || !player) return NavigateTo(v, lastSeenPos, moveSpeed);
+            // AI v3: high ground above you at mid range, with a clear line for its webs
+            var prefs = SpotPrefs.HighGround(preferredMin, preferredMax);
+            if (!Sees || !player) return MoveToSpot(v, prefs, moveSpeed);
 
             Vector2 to = ToPlayer;
             float dist = Mathf.Abs(to.x);
@@ -186,17 +188,15 @@ namespace Raccooninja
             }
             if (grounded && now >= nextShotAt && CanSeePlayer())
             {
+                if (!AttackTokens.TryRanged(this)) { nextShotAt = now + 0.25f; return MoveToSpot(v, prefs, moveSpeed); }
                 Enter(State.ShotWindup, shotWindup);
                 v.x = 0f;
                 return v;
             }
 
-            // keep a comfortable range; follows you up and down platforms (agile jumper)
-            bool sameLevel = Mathf.Abs(to.y) < 1.5f;
-            if (sameLevel && dist < preferredMin) v = WalkToward(v, transform.position.x - Mathf.Sign(to.x) * 2f, moveSpeed);
-            else if (!sameLevel || dist > preferredMax) v = NavigateTo(v, player.position, moveSpeed);
-            else v.x = Mathf.MoveTowards(v.x, 0f, 40f * Dt);
-            if (!IsNavBusy && sameLevel) FacePlayer();
+            // keep to its spot; follows you up and down platforms (agile jumper)
+            v = MoveToSpot(v, prefs, moveSpeed);
+            if (!IsNavBusy && Mathf.Abs(to.y) < 4f) FacePlayer();
             return v;
         }
 

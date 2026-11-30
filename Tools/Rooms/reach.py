@@ -1,7 +1,7 @@
 """Approximate reachability checker for room layouts (y up). Base moves only: run, jump (rise 4 onto solid, 3 onto
 planks; gaps up to 6), drops, ropes (≈3 past the top), updrafts (land ≤2 rows above the top), mushrooms (rise ≈4.5, 5 with a mantle), pogo orbs (≈2.2 rise: land ≤3 rows above the orb)."""
 SOLID = set('#=^BWLT-M')
-PLANK = set('_+')
+PLANK = set('_+/\\')  # planks and stair ramps (/ rises right, \ rises left): stand on them, pass up through them
 ROPE = set('|+')
 from collections import deque
 

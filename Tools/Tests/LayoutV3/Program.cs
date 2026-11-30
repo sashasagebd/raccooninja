@@ -105,7 +105,7 @@ class P {
     string roomsFile = Environment.GetEnvironmentVariable("ROOMS");
     if (roomsFile != null) {
       // Real-room mode: 10,000 Canopy floors from the project's own rooms (see the README for exporting them).
-      var real = FromFile(roomsFile); int N=10000, nulls=0, bad=0; var use=new Dictionary<string,int>(); var exitUse=new Dictionary<string,int>();
+      var real = FromFile(roomsFile); int N=10000, nulls=0, bad=0; var use=new Dictionary<string,int>(); var exitUse=new Dictionary<string,int>(); var corKinds=new Dictionary<CorridorKind,int>();
       var sw=System.Diagnostics.Stopwatch.StartNew();
       for (int seed=0; seed<N; seed++) {
         var s = LayoutSettingsV3.Default(9); s.IncludeShop=true; s.IncludeBath=seed%3==0;
@@ -114,9 +114,12 @@ class P {
         if (L.Exit.FloorExit==null || !L.Rooms.Any(r=>r.Type==RoomType.Treasure) || !L.Rooms.Any(r=>r.Type==RoomType.Shop)) bad++;
         foreach (var r in L.Rooms) { use.TryGetValue(r.T.Idea, out int n); use[r.T.Idea]=n+1; }
         exitUse.TryGetValue(L.Exit.T.Idea, out int e); exitUse[L.Exit.T.Idea]=e+1;
+        foreach (var c in L.Corridors) { corKinds.TryGetValue(c.Kind, out int k); corKinds[c.Kind]=k+1; }
       }
       Console.WriteLine($"Real rooms ({real.Count}): unsolvable {nulls}/{N}, missing exit/treasure/shop {bad}, {sw.ElapsedMilliseconds/(double)N:F2} ms/floor");
       Console.WriteLine("  room use per floor: "+string.Join(", ", use.OrderByDescending(k=>k.Value).Select(k=>$"{k.Key} {k.Value/(double)(N-nulls):F2}")));
+      int corTotal=corKinds.Values.Sum(); int ok=N-nulls;
+      Console.WriteLine("  corridors per floor: "+string.Join(", ", corKinds.OrderBy(k=>k.Key).Select(k=>$"{k.Key} {k.Value/(double)ok:F2} ({100.0*k.Value/corTotal:F0}%)")));
       Console.WriteLine("  exit room: "+string.Join(", ", exitUse.OrderByDescending(k=>k.Value).Select(k=>$"{k.Key} {100.0*k.Value/(N-nulls):F0}%")));
       return;
     }

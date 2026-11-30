@@ -120,10 +120,10 @@ namespace Raccooninja
                 case State.Patrol:
                     if (!GroundAhead() || WallAhead()) Face(-facing);
                     v.x = facing * patrolSpeed;
-                    if (Sees)
+                    if (Sees || IsAlerted)
                     {
                         state = State.Notice;
-                        stateUntil = now + 0.3f * AIDifficulty.ReactionScale;
+                        stateUntil = now + ReactionDelay(0.3f);
                         FacePlayer();
                     }
                     break;
@@ -165,13 +165,13 @@ namespace Raccooninja
 
             // ---- reposition to keep a comfortable range
             bool grounded = IsGrounded && !IsNavBusy;
+            // AI v3: a firing spot on your level, 4–8 away, with a clear shot, spaced from the others
+            var prefs = SpotPrefs.Gunner(preferredMin, preferredMax);
             if (Sees && player)
             {
                 float dx = player.position.x - transform.position.x;
                 float dist = Mathf.Abs(dx);
-                if (dist < preferredMin) v = WalkToward(v, transform.position.x - Mathf.Sign(dx) * 2f, moveSpeed);
-                else if (dist > preferredMax) v = NavigateTo(v, player.position, moveSpeed);
-                else v.x = Mathf.MoveTowards(v.x, 0f, 40f * Dt);
+                v = MoveToSpot(v, prefs, moveSpeed);
                 if (!IsNavBusy) FacePlayer();
 
                 if (grounded && RollForCharge(dist, now))
@@ -181,8 +181,9 @@ namespace Raccooninja
                 }
 
                 bool inLine = aimAtPlayer || Mathf.Abs(player.position.y - transform.position.y) < levelShotHeight;
-                if (grounded && inLine && now >= nextWindupAt)
+                if (grounded && inLine && now >= nextWindupAt && CanSeePlayer())
                 {
+                    if (!AttackTokens.TryRanged(this)) { nextWindupAt = now + 0.2f; return v; } // too many shots in the air
                     FacePlayer();
                     windupUntil = now + windupTime;
                     v.x = 0f;
@@ -191,8 +192,8 @@ namespace Raccooninja
             }
             else
             {
-                // lost sight: go where it last saw you (drops down, can't climb)
-                v = NavigateTo(v, lastSeenPos, moveSpeed);
+                // lost sight: head for a spot with a clear shot (it still knows where you are once alerted)
+                v = MoveToSpot(v, prefs, moveSpeed);
             }
             return v;
         }

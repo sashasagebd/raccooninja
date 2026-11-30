@@ -86,6 +86,14 @@ namespace Raccooninja
             openExits.Add((side, rect));
         }
         private readonly List<Health> alive = new();
+        /// <summary>Waves spawned so far this fight (wave 2+ spawns already alerted).</summary>
+        private int waveNumber;
+        private float fightStartedAt, nextWakeAt;
+        /// <summary>
+        /// Enemies have to see you first (decided Nov 30), but after this long in a locked fight the ones still unaware
+        /// wake up one by one (nearest first), so waiting by the door to pull them apart doesn't work.
+        /// </summary>
+        private const float WakeAfter = 8f, WakeEvery = 1.5f;
         private List<GameObject> pendingWave = new();
         private Queue<List<EnemySpawnMarker>> setWaves;   // the encounter set's waves still to come
         private List<GameObject> setPool;                 // what "any" markers pick from
@@ -162,10 +170,32 @@ namespace Raccooninja
             Hidden = false;
             lastPlayerPos = playerPos;
             if (State == RoomState.Unvisited && FullyInside(playerPos)) BeginFight(playerPos);
+            else if (State == RoomState.Locked && Time.time - fightStartedAt > WakeAfter && Time.time >= nextWakeAt)
+            {
+                nextWakeAt = Time.time + WakeEvery;
+                WakeNearest(playerPos);
+            }
+        }
+
+        /// <summary>Alert the nearest enemy that still hasn't noticed you (the fight's wake-up timer).</summary>
+        private void WakeNearest(Vector2 playerPos)
+        {
+            EnemyBase best = null;
+            float bestD = float.MaxValue;
+            foreach (var h in alive)
+            {
+                if (!h || !h.isActiveAndEnabled || !h.TryGetComponent(out EnemyBase e) || e.IsAlerted) continue;
+                float d = Vector2.Distance(h.transform.position, playerPos);
+                if (d < bestD) { bestD = d; best = e; }
+            }
+            if (best) best.AlertNow();
         }
 
         private void BeginFight(Vector2 playerPos)
         {
+            waveNumber = 0;
+            fightStartedAt = Time.time;
+            nextWakeAt = 0f;
             if (Type == RoomType.Boss && config.bossPrefab != null)
             {
                 Vector3 pos = RewardSpawn ? RewardSpawn.position : (Vector3)Bounds.center;
@@ -232,6 +262,7 @@ namespace Raccooninja
             if (group.Count == 0) return;
 
             // Waves: big rooms keep the last ~40% back.
+            waveNumber = 1;
             var wave1 = group;
             pendingWave = new List<GameObject>();
             if (Cells.w * Cells.h >= 4 && group.Count >= 4)
@@ -302,6 +333,7 @@ namespace Raccooninja
             while (setWaves != null && setWaves.Count > 0)
             {
                 int spawned = 0;
+                waveNumber++;
                 foreach (var m in setWaves.Dequeue())
                 {
                     if (m == null || rng.NextDouble() >= m.chance) continue;
@@ -437,7 +469,7 @@ namespace Raccooninja
             GameObject enemy = Instantiate(prefab, pos, Quaternion.identity, transform);
             enemy.SetActive(false);                                           // appears after the warning
             Track(enemy);
-            StartCoroutine(SpawnIn(enemy, pos, elite, waitForSpace));
+            StartCoroutine(SpawnIn(enemy, pos, elite, waitForSpace, alerted: waveNumber > 1));
         }
 
         /// <summary>Hand-placed spawns wait while the player is this close (so nothing appears on top of you).</summary>
@@ -452,7 +484,7 @@ namespace Raccooninja
         }
 
         /// <summary>Warning effect where an enemy is about to appear, then the enemy itself.</summary>
-        private System.Collections.IEnumerator SpawnIn(GameObject enemy, Vector2 pos, bool elite, bool waitForSpace)
+        private System.Collections.IEnumerator SpawnIn(GameObject enemy, Vector2 pos, bool elite, bool waitForSpace, bool alerted = false)
         {
             while (waitForSpace && Vector2.Distance(lastPlayerPos, pos + Vector2.up * 0.5f) < SpawnClearance)
                 yield return null;
@@ -462,8 +494,16 @@ namespace Raccooninja
             Vector2 center = pos + Vector2.up * 0.4f;
             float end = Time.time + SpawnTelegraph;
             if (EnemyBase.IsOnScreen(center)) Sfx.Play("spawn", 0.5f);
+            // plan this body's jumps during the warning (so the fight doesn't hitch when it first looks for routes)
+            var nav = GetComponent<NavArea>();
+            var box = enemy ? enemy.GetComponent<BoxCollider2D>() : null;
+            var body = enemy ? enemy.GetComponent<Rigidbody2D>() : null;
+            bool warm = !(nav && box && body && body.gravityScale > 0f);
+            Vector2 half = box ? (box.size * 0.5f + Vector2.one * box.edgeRadius) * (Vector2)enemy.transform.lossyScale : Vector2.zero;
+            half = new Vector2(Mathf.Abs(half.x), Mathf.Abs(half.y));
             while (Time.time < end)
             {
+                if (!warm) warm = nav.Graph.WarmUp(half.x, half.y, -Physics2D.gravity.y * body.gravityScale, Time.fixedDeltaTime, 12);
                 FxSprite.Spawn(ProceduralSprites.Ring, center, Vector2.one * 2.2f, Vector2.one * 0.3f, dust, 0.25f);
                 Vector2 p = center + new Vector2((float)rng.NextDouble() * 1.6f - 0.8f, (float)rng.NextDouble() * 1.2f - 0.3f);
                 FxSprite.Spawn(ProceduralSprites.SoftCircle, p, Vector2.one * 0.35f, Vector2.one * 0.1f, dust, 0.3f);
@@ -473,7 +513,11 @@ namespace Raccooninja
             enemy.SetActive(true);
             FxSprite.Spawn(ProceduralSprites.SoftCircle, center, Vector2.one * 0.6f, Vector2.one * 2.2f,
                            new Color(dust.r, dust.g, dust.b, 0.5f), 0.2f);
-            if (elite && enemy.GetComponent<EnemyBase>() is EnemyBase b) b.MakeElite();
+            if (enemy.GetComponent<EnemyBase>() is EnemyBase b)
+            {
+                if (elite) b.MakeElite();
+                if (alerted) b.AlertNow(); // later waves arrive knowing the fight is on
+            }
         }
 
         /// <summary>Distance from a prefab's pivot down to the bottom of its body collider (world units).</summary>
@@ -583,6 +627,7 @@ namespace Raccooninja
             {
                 var wave = pendingWave;
                 pendingWave = new List<GameObject>();
+                waveNumber++;
                 Sfx.Play("wave_horn", 1f, 0f);
                 DebugHUD.Message("Another wave!", 1.2f);
                 if (PlaceGroup(wave, lastPlayerPos, -1)) return;

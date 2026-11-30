@@ -7,7 +7,12 @@ namespace Raccooninja
     public struct NavBox
     {
         public float xMin, yMin, xMax, yMax;
-        public NavBox(float xMin, float yMin, float xMax, float yMax) { this.xMin = xMin; this.yMin = yMin; this.xMax = xMax; this.yMax = yMax; }
+        /// <summary>A jump-through plank: solid only to something coming down onto it from above.</summary>
+        public bool oneWay;
+        /// <summary>A bounce pad (mushroom): landing on it throws you, so a jump must not end there.</summary>
+        public bool bounce;
+        public NavBox(float xMin, float yMin, float xMax, float yMax, bool oneWay = false, bool bounce = false)
+        { this.xMin = xMin; this.yMin = yMin; this.xMax = xMax; this.yMax = yMax; this.oneWay = oneWay; this.bounce = bounce; }
     }
 
     /// <summary>A walkable top edge: the floor or a platform.</summary>
@@ -66,7 +71,57 @@ namespace Raccooninja
     {
         public readonly List<NavSurface> Surfaces = new();
         public readonly List<NavEdge> Edges = new();
+        /// <summary>The colliders the graph was built from (the jump planner flies arcs against them).</summary>
+        public readonly List<NavBox> Solids = new();
         private readonly List<List<NavEdge>> outgoing = new();
+        private readonly Dictionary<(NavEdge, int, int), JumpPlan> jumpPlans = new();
+
+        /// <summary>Where a body of a given size takes off and lands for a jump (ok = false: it has no clean arc).</summary>
+        public struct JumpPlan { public bool ok; public float takeoffX, landX; }
+
+        /// <summary>
+        /// The takeoff and landing spots for a body this size (cached per size). The edge's own spots suit a body about
+        /// 1 wide; a wider one (Spider, Brute) or one coming down next to a stump needs to start further back or land
+        /// further in. Tries shifts of up to 3 units in all and keeps the smallest that flies clean. Jumps with no
+        /// clean arc (a platform overhead, a post in the way) are left out of that enemy's routes.
+        /// </summary>
+        public JumpPlan PlanFor(NavEdge e, float halfWidth, float halfHeight, float gravity, float dt)
+        {
+            if (e.Kind != NavEdgeKind.Jump) return new JumpPlan { ok = true, takeoffX = e.TakeoffX, landX = e.LandingX };
+            var key = (e, (int)Math.Round(halfWidth * 100f), (int)Math.Round(halfHeight * 100f));
+            if (jumpPlans.TryGetValue(key, out var plan)) return plan;
+            NavSurface A = Surfaces[e.From], B = Surfaces[e.To];
+            int dir = e.LandingX >= e.TakeoffX ? 1 : -1;
+            plan = new JumpPlan { ok = false, takeoffX = e.TakeoffX, landX = e.LandingX };
+            for (int sum = 0; sum <= 6 && !plan.ok; sum++)
+            for (int k = 0; k <= sum && !plan.ok; k++)
+            {
+                float tx = e.TakeoffX - dir * 0.5f * k, lx = e.LandingX + dir * 0.5f * (sum - k);
+                if (!A.ContainsX(tx) || lx < B.xMin + 0.2f || lx > B.xMax - 0.2f) continue;
+                if (NavJump.Plan(this, e, tx, A.y + halfHeight, lx, halfWidth, halfHeight, gravity, dt, out _, out _))
+                    plan = new JumpPlan { ok = true, takeoffX = tx, landX = lx };
+            }
+            jumpPlans[key] = plan;
+            return plan;
+        }
+
+        /// <summary>
+        /// Plan up to <paramref name="max"/> not-yet-planned jumps for a body this size (spread over the spawn warning so
+        /// the fight doesn't hitch when enemies first look for routes). Returns true when they're all done.
+        /// </summary>
+        public bool WarmUp(float halfWidth, float halfHeight, float gravity, float dt, int max)
+        {
+            foreach (var e in Edges)
+            {
+                if (e.Kind != NavEdgeKind.Jump || jumpPlans.ContainsKey((e, (int)Math.Round(halfWidth * 100f), (int)Math.Round(halfHeight * 100f)))) continue;
+                if (max-- <= 0) return false;
+                PlanFor(e, halfWidth, halfHeight, gravity, dt);
+            }
+            return true;
+        }
+
+        public bool JumpFeasible(NavEdge e, float halfWidth, float halfHeight, float gravity, float dt) =>
+            PlanFor(e, halfWidth, halfHeight, gravity, dt).ok;
 
         // Tuning (world units)
         public const float MinSurfaceWidth = 1.2f;   // narrower tops (wall tops, posts) aren't walkable for AI
@@ -79,6 +134,7 @@ namespace Raccooninja
         public static NavGraph Build(IList<NavBox> solids, float maxSurfaceY = float.MaxValue)
         {
             var g = new NavGraph();
+            g.Solids.AddRange(solids);
             g.BuildSurfaces(solids);
             g.Surfaces.RemoveAll(sf => sf.y > maxSurfaceY);
             for (int i = 0; i < g.Surfaces.Count; i++) g.Surfaces[i].Id = i;
@@ -291,15 +347,31 @@ namespace Raccooninja
         /// Cheapest route from (surface, x) to the goal surface using only edges the profile allows.
         /// Cost = walking distance + air distance + a small penalty per jump/drop. Returns null if unreachable.
         /// </summary>
-        public List<NavEdge> FindPath(int start, float startX, int goal, NavProfile profile)
+        /// <param name="usable">Optional extra test per edge (this body can make the jump, it isn't banned after failing).</param>
+        public List<NavEdge> FindPath(int start, float startX, int goal, NavProfile profile, Func<NavEdge, bool> usable = null)
         {
             if (start < 0 || goal < 0) return null;
             if (start == goal) return new List<NavEdge>();
+            Costs(start, startX, profile, usable, out _, out _, out var via, goal);
+            if (via[goal] == null) return null;
+            var path = new List<NavEdge>();
+            for (int s = goal; s != start; s = via[s].From) path.Insert(0, via[s]);
+            return path;
+        }
+
+        /// <summary>
+        /// Travel cost from (start, startX) to every surface (float.MaxValue = unreachable), and the x you arrive at.
+        /// Used to rate positions (TacticalSpots): the cost to stand at x on surface s is dist[s] + |arriveX[s] − x|.
+        /// </summary>
+        public void Costs(int start, float startX, NavProfile profile, Func<NavEdge, bool> usable,
+                          out float[] dist, out float[] arriveX, out NavEdge[] via, int stopAt = -1)
+        {
             int n = Surfaces.Count;
-            var dist = new float[n];
-            var xAt = new float[n];
-            var via = new NavEdge[n];
+            dist = new float[n];
+            var xAt = arriveX = new float[n];
+            via = new NavEdge[n];
             var done = new bool[n];
+            if (start < 0) { for (int i = 0; i < n; i++) dist[i] = float.MaxValue; return; }
             for (int i = 0; i < n; i++) dist[i] = float.MaxValue;
             dist[start] = 0f;
             xAt[start] = startX;
@@ -309,11 +381,11 @@ namespace Raccooninja
                 int u = -1;
                 float best = float.MaxValue;
                 for (int i = 0; i < n; i++) if (!done[i] && dist[i] < best) { best = dist[i]; u = i; }
-                if (u < 0 || u == goal) break;
+                if (u < 0 || u == stopAt) break;
                 done[u] = true;
                 foreach (var e in outgoing[u])
                 {
-                    if (!profile.Allows(e)) continue;
+                    if (!profile.Allows(e) || (usable != null && !usable(e))) continue;
                     float cost = dist[u] + Math.Abs(xAt[u] - e.TakeoffX) + e.Gap + (e.Kind == NavEdgeKind.Jump ? 3f : 1f);
                     if (cost < dist[e.To])
                     {
@@ -323,10 +395,6 @@ namespace Raccooninja
                     }
                 }
             }
-            if (via[goal] == null) return null;
-            var path = new List<NavEdge>();
-            for (int s = goal; s != start; s = via[s].From) path.Insert(0, via[s]);
-            return path;
         }
     }
 }

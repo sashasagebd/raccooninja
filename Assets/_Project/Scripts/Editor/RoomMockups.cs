@@ -902,6 +902,8 @@ namespace Raccooninja.EditorTools
                     case '-': Paint(hand.solid, "Platform"); break;
                     case 'M': Paint(hand.solid, "Mushroom"); break;
                     case '_': Paint(hand.solid, "Plank"); break;
+                    case '/': Paint(hand.solid, "StairUp"); break;
+                    case '\\': Paint(hand.solid, "StairDown"); break;
                     case '+': Paint(hand.solid, "Plank"); Paint(hand.ropes, "Rope"); break;
                     case '|': Paint(hand.ropes, "Rope"); break;
                     case 'O': Paint(hand.solid, "PogoOrb"); break;

@@ -160,7 +160,11 @@ namespace Raccooninja
             DevSettings.InfiniteHealth = GUILayout.Toggle(DevSettings.InfiniteHealth, " Infinite health (F1 or `, any scene; hits still land)");
             godMode = GUILayout.Toggle(godMode, " God mode (no damage)");
             infiniteKi = GUILayout.Toggle(infiniteKi, " Infinite Ki");
-            NavDebug.ShowPaths = GUILayout.Toggle(NavDebug.ShowPaths, " Show enemy paths (turn on Gizmos in the Game view)");
+            NavDebug.ShowPaths = GUILayout.Toggle(NavDebug.ShowPaths, " Show enemy paths + chosen spots (turn on Gizmos in the Game view)");
+            int alerted = 0;
+            foreach (var e in EnemyBase.AllActive) if (e && e.IsAlerted) alerted++;
+            GUILayout.Label($"  AI: melee slots {AttackTokens.Active}/{AttackTokens.Budget} · shots {AttackTokens.RangedLastSecond}/{AttackTokens.RangedPerSecond} per s · " +
+                            $"gap {AttackTokens.Gap:0.00}s · alerted {alerted}/{EnemyBase.AllActive.Count}");
             if (combatVisuals)
                 combatVisuals.ShowHitboxOverlay = GUILayout.Toggle(combatVisuals.ShowHitboxOverlay, " Show slash hitboxes");
             GUILayout.BeginHorizontal();

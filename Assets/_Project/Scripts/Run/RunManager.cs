@@ -110,6 +110,12 @@ namespace Raccooninja
             Physics2D.IgnoreLayerCollision(enemyAttack, enemy, true);
             Physics2D.IgnoreLayerCollision(enemyAttack, enemyAttack, true);
             if (ground >= 0) Physics2D.IgnoreLayerCollision(enemyAttack, ground, true);
+            int slope = LayerMask.NameToLayer("Slope"); // stair ramps: only the player walks on them (for now)
+            if (slope >= 0)
+            {
+                Physics2D.IgnoreLayerCollision(slope, enemy, true);
+                Physics2D.IgnoreLayerCollision(slope, enemyAttack, true);
+            }
         }
 
         private readonly HashSet<object> roomsSeenThisRun = new();

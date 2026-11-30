@@ -107,6 +107,9 @@ namespace Raccooninja
         }
 
         /// <summary>Uses its own stun state (same as ramming a wall).</summary>
+        /// <summary>A stampede is a big attack: it takes two melee slots (AI v3).</summary>
+        public override int AttackWeight => 2;
+
         public override void Stagger(float duration, float damageMultiplier = 2f)
         {
             if (IsDead || duration <= 0f) return;
@@ -120,7 +123,7 @@ namespace Raccooninja
             switch (state)
             {
                 case State.Patrol:
-                    if (Sees) { Enter(State.Engage, 0f); FacePlayer(); break; }
+                    if (Sees || IsAlerted) { Enter(State.Engage, 0f); FacePlayer(); break; }
                     if (!GroundAhead(1.3f) || WallAhead(1.4f)) Face(-facing);
                     v.x = facing * patrolSpeed;
                     break;
@@ -135,8 +138,8 @@ namespace Raccooninja
                         v.x = 0f;
                         break;
                     }
-                    // plod toward you (drops down to your level; too heavy to jump)
-                    v = NavigateTo(v, Sees ? (Vector2)player.position : lastSeenPos, plodSpeed);
+                    // AI v3: plod to the far end of a flat run on your level, then stampede along it
+                    v = MoveToSpot(v, SpotPrefs.Charger(chargeMinRange + 1f, chargeMaxRange), plodSpeed);
                     if (!IsNavBusy && Mathf.Abs(ToPlayer.x) < 1.6f) v.x = 0f; // don't grind into you
                     break;
 

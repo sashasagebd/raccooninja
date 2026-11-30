@@ -113,3 +113,22 @@ PAL.update({'K': ('#6f7480', 255), 's': ('#23252f', 255), 'k': ('#d8dde8', 255),
             'm': ('#5c3d24', 255), 'D': ('#3a2618', 255), 'L': ('#7d5634', 255)})
 png(os.path.join(out, 'Room_SpikeTrap.png'), build(TRAP), 16, 16)
 png(os.path.join(out, 'Room_TrapSpikes.png'), build(TRAPSPIKES), 16, 16)
+
+# Stair ramps (Nov 30): a jump-through wooden ramp along the tile's diagonal (walk up/down it, jump up through it,
+# Down drops through). Room_StairUp rises to the right (bottom-left to top-right corner); Room_StairDown is its mirror.
+# The board's top edge is exactly the diagonal (the collider); two little posts hold it up.
+def stair():
+    rows = [['.'] * 16 for _ in range(16)]
+    for y in range(16):
+        for x in range(16):
+            d = y - (15 - x)
+            if d == 0: rows[y][x] = 'h'
+            elif d in (1, 2): rows[y][x] = 'b'
+            elif d == 3: rows[y][x] = 'B'
+    for px in (3, 11):
+        for y in range(15 - px + 4, 16): rows[y][px] = 'q'
+    return [''.join(r) for r in rows]
+PAL.update({'h': ('#f3dca8', 255), 'b': ('#d9b47a', 255), 'B': ('#a07a46', 255), 'q': ('#6b4a28', 255)})  # plank colors
+STAIR = stair()
+png(os.path.join(out, 'Room_StairUp.png'), build(STAIR), 16, 16)
+png(os.path.join(out, 'Room_StairDown.png'), build([r[::-1] for r in STAIR]), 16, 16)

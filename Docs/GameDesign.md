@@ -283,6 +283,46 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
 - **Dev sandbox:** ground pens have 3.5-tall walls (you can jump them, enemies can't), a low and a high platform, and
   their own NavArea. Panel toggle *Show enemy paths* (needs Gizmos on in the Game view).
 
+### Enemy AI v3 (decided and built Nov 30): enemies that play to their strengths
+**Why:** enemies got stuck repeating jumps into walls, every walker mindlessly chased, two of the same enemy stacked
+into one and copied each other, and enemies lost track of you. Fights should stay hard with many enemies without
+everyone swarming.
+- **Jumps that always land:** a jump is planned by flying candidate arcs against the room's real colliders (one-way
+  planks, mushrooms included), lowest first, keeping the first that comes down on the target surface; wide bodies take
+  off further back or land further in (`AI/NavJump.cs`, `NavGraph.PlanFor`, cached per body size, warmed up during the
+  spawn warning). Jumps with no clean arc for that body are left out of its routes. If a jump still comes down where it
+  started twice in a row (knocked off course), that jump is skipped for 6 s. Offline audit: `Tools/Tests/NavJumps`
+  (before: 445 of 1,135 Canopy jumps bonked; after: 0 bad, ~120 left out, mostly Spider/Brute bodies too big for them).
+- **Awareness (decided Nov 30):** enemies **have to see you first**, but: a "!" shout alerts allies within 6 units or on
+  the same platform after 0.3–0.5 s; hits and deaths are noise (same radius); waves 2+ spawn alerted; after **8 s** in a
+  locked fight the still-unaware ones wake **one every 1.5 s, nearest first** (no door camping). Once alerted it **knows
+  where you are for the rest of the fight** (never lost) but still needs line of sight to shoot or strike. A hidden
+  Mantis doesn't shout and isn't revealed by alerts (its ambush stays).
+- **Sneak attack (testing):** the first slash on an enemy that hasn't noticed you deals **×2** (gold ring + "Sneak
+  attack!"). Keep it small so it never feels mandatory (roguelike pacing); cut it if it does.
+- **Positions, not chasing:** each walker rates every reachable standing spot (distance band, height vs you, line of
+  sight, travel cost, spacing from other enemies and where they're heading, your side with fewer enemies, no
+  standing in hazards, no camping rope tops / the ledge right over you / the lip you'd climb onto) and goes to the best
+  (`SpotPrefs` presets in `EnemyBaseTactics.cs`):
+
+| Enemy | Preset | Spot it looks for |
+|---|---|---|
+| Ronin Rat | Duelist | 3.2–5 away on your level, your free side; feints (a quick step in and out). Closes in only with a free slot or when you're **open** (slash/parry recovery, Focus, just landed), never stacked behind another enemy on the same side |
+| Termite | Gunner | Your level (±1), 4–8 away, clear shot |
+| Weaver Spider | High ground | ~3 above you, 4–8 away, clear line for webs |
+| Leaf Mantis | Perch | ~3 above you, 1.5–4.5 away (camping the ledge over you is its point); drops in with a free slot or when you're open |
+| Quill Brute / Beetle / Pillbug | Charger | The far end of a flat run on your surface (Beetle and Pillbug once alerted) |
+- **Spacing and personality:** ground enemies push apart to a body width (their bodies don't collide); each rolls
+  ±7% speed, ±15% preferred distances, +0–0.12 s reaction and a flank tendency at spawn, so two Rats never move alike.
+- **Fight director** (`AttackTokens`): melee slots **by weight** (Rat 1, Brute 2; budget 2 on floors 1–2, 3 on 3–4, 4
+  deeper; one attacker can always go); any two attack starts **≥ 0.35 s apart** (→ 0.2 s deep); **ranged budget** 2
+  shots/bombs/lashes per second (→ 4 deep), used by Termite, Spider webs, Crow bombs, Sniper aims, Spore Puff, Tongue
+  Frog. Pincer pull grows with depth (`AIDifficulty.FlankScale`). Boss rooms exempt.
+- **Dev:** the sandbox panel shows slots, shots/s, the gap and alerted count; *Show enemy paths* also draws each
+  enemy's chosen spot (magenta) and a red line from slot holders.
+- **Not done (ideas):** Flying Squirrel, Bats, Wasps, Crawler keep their own logic (no spots); cover-seeking for the
+  Termite; group "combos" (a shot timed to a Rat's lunge).
+
 ### Enemy catalog
 *Status: ✅ built (greybox) · 📝 designed, not built.* Every enemy follows the rules above.
 
@@ -821,6 +861,22 @@ the Canopy art direction.
 | Mushroom cap | `BouncePad` | Landing on it launches you (like a pogo) and refreshes air jumps (not the dash, since Nov 28) | ✅ |
 | Pogo target | `Pogoable` | Down-slash bounces off it | ✅ |
 | Bark wall | — | Wall-clingable surface (ability gate) | 📝 needs wall cling |
+| Stair ramp (Nov 30) | `OneWaySlope` | A jump-through 45° wooden ramp: walk up/down it (no sliding while standing), jump up through it, Down drops through. Tiles **StairUp** (rises right, mock-up letter `/`) and **StairDown** (rises left, `\`); a diagonal run bakes into one ramp. "Slope" layer: **enemies ignore ramps** for now (they pass through, their nav doesn't use them) | ✅ 🧪 |
+
+**Trap and hazard ideas (Nov 30, not built: waiting for the go-ahead):**
+1. **Crumbling branch:** sags and drops 0.6 s after you land on it, regrows after ~4 s (a tile with a timer).
+2. **Alarm bellflower:** touch or hit it and every enemy in the room is alerted at once (plays off the sneak attack:
+   route around it). Nearly free with AI v3's alerts.
+3. **Acorn cannon:** a knot in the wall firing acorns on a timer; slashable, a parried acorn flies back and hurts
+   enemies (reuses enemy projectiles).
+4. **Falling pinecones:** drop from the ceiling when you pass under (shadow telegraph); pogo off them as they fall.
+5. **Bendy twig:** a springboard that throws you diagonally or sideways (the mushroom only goes straight up).
+6. **Gusting knothole:** a wind tile on a rhythm (2 s on, 2 s off) to time jumps across (reuses air currents).
+7. **Web strands:** sticky threads across a gap: touching one holds you 0.4 s, one slash clears it (reuses web patches).
+8. **Ant trail:** a conveyor of marching ants that carries you and enemies along (into thorns, toward a Brute).
+9. **Resin drip:** a ceiling drip that leaves a short-lived sap puddle below, so the slow zones move around.
+10. **Rotten log wall:** a breakable wall that only a knockback slam breaks (an enemy hit into it, a Brute charge):
+    shortcuts or secrets opened mid-fight (Wall Slam already detects the impact).
 
 ### Level generation profiles
 Each level uses the same generator with different settings and room pools, so it *plays*
@@ -1831,6 +1887,23 @@ straight into the project. Hand-made files with the same names replace them.
   left); random fill only as a fallback (see §5 Encounter sets). All current markers are set A, so on floor 1 only
   Rat Dojo has a usable set (everything else falls back to random until it gets a floor-1 set). Mock-up markers with
   a 50–60% chance still roll it. No Unity step (code; `RoomMockups.cs` regenerated with set/wave support).
+- **Enemy AI v3 (Nov 30):** see §4 "Enemy AI v3": jumps planned against real colliders (fixes the Rat jumping into
+  a stump forever), see-first awareness with shouts/noise/wake-up timer, never lost once alerted, sneak attack ×2
+  (testing), spot picking per enemy (duelist Rat with feints and punish windows, Termite firing spots, Spider high
+  ground, Mantis perches, chargers' lanes), spacing + personality, weighted melee slots, attack rhythm and a ranged
+  budget. Jump audit: `Tools/Tests/NavJumps`. No Unity step (code only); try it in the Dev Sandbox with *Show enemy
+  paths* on.
+- **Slash recoil 7 → 5.5 (Nov 30):** the push back when a side slash connects is a bit gentler (`PlayerCombat.sideRecoil`,
+  script default and Player prefab). No Unity step.
+- **Stair ramps (Nov 30):** new tiles StairUp / StairDown (see §5 Room mechanics), new "Slope" layer (index 10), art from
+  `Tools/Art/Props/room_tiles.py`. **To use:** *Raccooninja ▸ Room Tools ▸ Create Tiles && Palette* (adds them to the
+  palette), paint diagonally, Bake. Mock-up letters `/` and `\` (the checker treats them like planks).
+- **Exit portal (Nov 30):** once every room on a floor is discovered (the exit too; secrets and corridors don't count),
+  the last room discovered opens a portal pair to the exit room (unless it is the exit); a fight room opens it once
+  cleared. Stand in it and press Up; works both ways (`FloorPortal`). No Unity step.
+- **Item pass (Nov 30):** cut Acorn Cap and Shadow Riposte; Tail Whip no longer bounces off walls/platforms; Fleet Feet
+  +20% move speed; Bottle Shard +5% move speed; 8 Uncommons moved to Common for a better spread (24 / 24 / 9, see
+  Items.md). **To apply:** *Raccooninja ▸ Build Upgrade Items*.
 - **Next:** playtest these, then the plan below (balance pass next; Boss 1 choice and "Canopy-only prototype?" still
   open).
 

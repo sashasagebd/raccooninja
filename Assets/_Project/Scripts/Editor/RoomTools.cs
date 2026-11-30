@@ -60,6 +60,8 @@ namespace Raccooninja.EditorTools
             ("WindDown", "Room_Wind", TileKind.WindDown, 0f),
             ("WindLeft", "Room_Wind", TileKind.WindLeft, 0f),
             ("WindRight", "Room_Wind", TileKind.WindRight, 0f),
+            ("StairUp", "Room_StairUp", TileKind.StairUp, 0f),     // jump-through ramp, rises to the right
+            ("StairDown", "Room_StairDown", TileKind.StairDown, 0f), // rises to the left
         };
 
         [MenuItem("Raccooninja/Room Tools/Create Tiles && Palette")]
@@ -538,6 +540,8 @@ namespace Raccooninja.EditorTools
                     air.direction = dir;
                     air.speed = speed;
                 }
+            // stair ramps: each diagonal run of stair tiles becomes one jump-through slope along the cells' diagonals
+            BakeStairs(kinds[TileKind.StairUp], kinds[TileKind.StairDown], w, h, baked, ref n);
             // jump-through planks: solid only from above (PlatformEffector2D); Down drops you through
             foreach (var r in Merge(kinds[TileKind.OneWay], w, h, rowsOnly: true))
             {
@@ -657,6 +661,49 @@ namespace Raccooninja.EditorTools
             col.size = r.size;
             col.isTrigger = trigger;
             return go;
+        }
+
+        /// <summary>
+        /// Stair tiles → OneWaySlope ramps. A StairUp run continues up-right (x+1, y+1) and goes from its first cell's
+        /// bottom-left corner to its last cell's top-right corner; a StairDown run continues down-right (x+1, y−1) from
+        /// the first cell's top-left corner to the last cell's bottom-right corner. "Slope" layer (only the player
+        /// collides with it), one-way effector like the planks.
+        /// </summary>
+        private static void BakeStairs(bool[,] up, bool[,] down, int w, int h, Transform parent, ref int n)
+        {
+            int layer = LayerMask.NameToLayer("Slope");
+            if (layer < 0) { Debug.LogWarning("No \"Slope\" layer: stair tiles need it (Project Settings ▸ Tags and Layers)."); return; }
+            foreach (int dir in new[] { 1, -1 })
+            {
+                bool[,] cells = dir > 0 ? up : down;
+                var used = new bool[w, h];
+                for (int x = 0; x < w; x++)
+                for (int y = 0; y < h; y++)
+                {
+                    if (!cells[x, y] || used[x, y]) continue;
+                    // start of a run: nothing continues into it from the left
+                    int px = x - 1, py = y - dir;
+                    if (px >= 0 && py >= 0 && py < h && cells[px, py]) continue;
+                    int x1 = x, y1 = y;
+                    used[x, y] = true;
+                    while (x1 + 1 < w && y1 + dir >= 0 && y1 + dir < h && cells[x1 + 1, y1 + dir]) { x1++; y1 += dir; used[x1, y1] = true; }
+                    Vector2 a = dir > 0 ? new Vector2(x, y) : new Vector2(x, y + 1);
+                    Vector2 b = dir > 0 ? new Vector2(x1 + 1, y1 + 1) : new Vector2(x1 + 1, y1);
+                    var go = new GameObject($"Stair_{n++}") { layer = layer };
+                    go.transform.SetParent(parent, false);
+                    var edge = go.AddComponent<EdgeCollider2D>();
+                    edge.points = new[] { a, b };
+                    edge.usedByEffector = true;
+                    var eff = go.AddComponent<PlatformEffector2D>();
+                    eff.useOneWay = true;
+                    eff.surfaceArc = 160f;
+                    eff.useColliderMask = true;
+                    eff.colliderMask = LayerMask.GetMask("Player");
+                    var slope = go.AddComponent<OneWaySlope>();
+                    slope.from = a;
+                    slope.to = b;
+                }
+            }
         }
 
         /// <summary>Greedy rectangle merge of filled cells (rows first, so floors and ledge tops are long strips).</summary>

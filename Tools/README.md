@@ -79,6 +79,17 @@ change, e.g. for a longer Canopy) and reports distinct rooms per run, repeats pe
 how often each room shows up. `HISTORY=0` turns off the run-wide repeat avoidance for comparison. REPRO also replays
 the earlier floors of the run first (they affect which rooms a floor avoids); it uses `ROOMCOUNTS` too.
 
+## Enemy jump audit: `Tests/NavJumps/`
+Builds every room's enemy nav graph the way the game does (colliders baked like *Bake Room*: solids, half-height leaf
+platforms, one-way planks, mushrooms; doors sealed) and plans every jump each walking enemy may use with the game's own
+planner (`AI/NavJump.cs`, `NavGraph.PlanFor`), then re-flies each planned arc with a separate box sim from slightly off
+takeoff spots. Run after changing room layouts or enemy sizes/jump profiles:
+`cd Tools/Tests/NavJumps && python3 export.py > rooms.txt && DOTNET_ROLL_FORWARD=Major dotnet run -c Release`
+(add `-- <room> -v` to list a room's left-out jumps and surfaces, `-why` for what each arc hits).
+- **bad** = a planned jump that wouldn't land: must be 0. **left out** = no clean arc for that body (a platform overhead, a
+  post too tall): the enemy routes around it, which is fine unless it strands an enemy (check the room in Unity).
+- Enemy body sizes and jump profiles are a table at the top of `Program.cs` (copy them from the prefabs when they change).
+
 ## Mock-up rooms: `Rooms/`
 Enemy markers: `r.spawn(letter, x, y, chance=1.0, set='A', wave=1)` (encounter sets, see GameDesign §5);
 `enemy_fit.py` prints each room's sets and the first floor each can appear on, and flags later-wave markers by a door.

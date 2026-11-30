@@ -83,11 +83,11 @@ namespace Raccooninja
                 case State.Idle:
                 {
                     v.x = IsGrounded ? Mathf.MoveTowards(v.x, 0f, 30f * Dt) : v.x;
-                    if (!player || !Sees) break;
+                    if (!player || !(Sees || IsAlerted)) break;
                     FacePlayer();
                     Vector2 to = (Vector2)player.position + Vector2.up * 0.5f - Mouth;
                     bool inReach = Mathf.Abs(to.x) <= tongueRange && Mathf.Abs(to.y) <= tongueHeight;
-                    if (IsGrounded && inReach && now >= nextLashAt && CanSeePlayer())
+                    if (IsGrounded && inReach && now >= nextLashAt && CanSeePlayer() && AttackTokens.TryRanged(this))
                     {
                         state = State.Windup;
                         stateUntil = now + windupTime * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f);

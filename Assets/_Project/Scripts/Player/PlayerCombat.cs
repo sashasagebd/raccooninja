@@ -33,7 +33,7 @@ namespace Raccooninja
         [SerializeField] private LayerMask hitMask;
         [Tooltip("Knockback speed applied to enemies you hit (before their resistance).")]
         [SerializeField] private float enemyKnockback = 16f;
-        [SerializeField] private float sideRecoil = 7f;
+        [SerializeField] private float sideRecoil = 5.5f;
         [SerializeField] private float pogoVelocity = 12.5f;
         [Header("Bamboo Spear (item: side attacks become a charge-up thrust)")]
         [SerializeField] private HitboxShape spearHitbox = new() { offset = new Vector2(2f, 0.1f), size = new Vector2(3.8f, 0.7f) };
@@ -45,8 +45,6 @@ namespace Raccooninja
         [SerializeField] private float spearLungeSpeed = 16f;
         [Header("Tail Whip (item: the air down-slash spins and hits all around)")]
         [SerializeField] private HitboxShape tailWhipHitbox = new() { offset = new Vector2(0f, -0.2f), size = new Vector2(3.4f, 2.8f) };
-        [Tooltip("Bouncing off a wall or platform with the whip is this fraction of a normal pogo's speed.")]
-        [SerializeField] private float tailWhipSurfacePogo = 0.75f;
         [SerializeField] private float hitStopOnHit = 0.04f;
         [SerializeField] private float hitStopOnKill = 0.09f;
 
@@ -94,7 +92,7 @@ namespace Raccooninja
         public float SlashDamage => baseDamage * (stats ? stats.Multiplier(StatType.Damage) : 1f) * (IsCursed ? 2f : 1f);
         /// <summary>Cursed Mask: slash damage ×2 (on top of everything else), max masks capped.</summary>
         public bool IsCursed => stats && stats.Get(StatType.CursedMask) > 0f;
-        /// <summary>Tail Whip owned: the air down-slash is a spin that hits all around and bounces off surfaces.</summary>
+        /// <summary>Tail Whip owned: the air down-slash is a spin that hits all around (pogos only off what a down-slash would).</summary>
         public bool HasTailWhip => stats && stats.Get(StatType.TailWhip) > 0f;
         /// <summary>The current swing is a tail whip.</summary>
         public bool IsTailWhip => CurrentAttack == AttackDirection.Down && HasTailWhip;
@@ -381,15 +379,6 @@ namespace Raccooninja
                 }
             }
 
-            // Tail Whip: the spin also bounces off walls and platforms it touches (a lower bounce)
-            bool surfacePogo = false;
-            if (IsTailWhip && !pogoFree && !pogoEnemy && !pogoUsedThisSwing &&
-                Physics2D.OverlapBox(center, shape.size * 0.8f, 0f, LayerMask.GetMask("Ground")))
-            {
-                pogoFree = true;
-                surfacePogo = true;
-            }
-
             // Pogo off enemies only MaxEnemyPogos times before you touch the ground again (decided Nov 28: pogo was
             // too strong against enemies). Orbs, spikes and everything else always bounce.
             bool enemyPogoAllowed = pogoEnemy && enemyPogosUsed < MaxEnemyPogos;
@@ -398,8 +387,7 @@ namespace Raccooninja
                 pogoUsedThisSwing = true;
                 if (!pogoFree) enemyPogosUsed++;
                 // Bounce height grows with velocity², so scale the velocity by √(height bonus).
-                controller.Pogo(pogoVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f) *
-                                (surfacePogo ? tailWhipSurfacePogo : 1f));
+                controller.Pogo(pogoVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f));
                 Pogoed?.Invoke(transform.position);
             }
         }

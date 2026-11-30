@@ -30,6 +30,8 @@ namespace Raccooninja
 
         /// <summary>Scales incoming damage, e.g. 2 while an enemy is staggered by a parry.</summary>
         public float IncomingDamageMultiplier { get; set; } = 1f;
+        /// <summary>Optional per-hit multiplier, asked once the hit is certain to land (the sneak attack on an unaware enemy).</summary>
+        public Func<DamageInfo, float> HitMultiplier;
         /// <summary>Extra seconds of invulnerability after a hit (Thick Fur).</summary>
         public float BonusInvulnerability { get; set; }
 
@@ -65,7 +67,8 @@ namespace Raccooninja
             foreach (var filter in DamageFilters) if (filter(info)) return false;
             if (IsInvulnerable) return false;
 
-            info.Amount = Mathf.Max(1, Mathf.FloorToInt(info.Amount * IncomingDamageMultiplier + 0.5f));
+            float scale = IncomingDamageMultiplier * (HitMultiplier != null ? HitMultiplier(info) : 1f);
+            info.Amount = Mathf.Max(1, Mathf.FloorToInt(info.Amount * scale + 0.5f));
             if (!InfiniteHealth) Current = Mathf.Max(0, Current - info.Amount);
             invulnerableUntil = Time.time + invulnerabilityTime + BonusInvulnerability;
             Damaged?.Invoke(info);

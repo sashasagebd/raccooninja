@@ -47,7 +47,7 @@ namespace Raccooninja
             switch (state)
             {
                 case State.Idle:
-                    if (sees) Enter(State.Windup, windupTime);
+                    if (sees && AttackTokens.TryRanged(this)) Enter(State.Windup, windupTime);
                     break;
                 case State.Windup:
                     if (now >= stateUntil)

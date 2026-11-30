@@ -37,18 +37,19 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ flagged · ❌ cut
 
-**Contents** (59 items)
-- Common (17): Sharp Claws, Bottle Shard, Long Claws, Quick Paws, Coffee Bean, Heavy Paws, Trash-Lid Armor, Ripe Persimmon,
-  Whetstone, Thick Fur, Fleet Feet, Acorn Cap, Keen Eyes, Inner Ki, Momentum Sandals, Magpie's Eye, Scout's Map
-- Uncommon (33): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Springy Tail, Heel Drop, Whirlwind Guard,
-  Mirror Shell, Counter-Slash, Exploit Weakness, Scavenger, Thorn Mantle, Wall Slam, Shadow Riposte, Static Whiskers,
-  Ember Claws, Claw Wave, Temple Bell, Sap Claws, Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps,
-  Tail Whip, **Smoke Bomb Pouch (active)**, Glider Leaf, Wall Cling Claws, Bouncy Bones, Acorn Stash, Duelist's Ribbon,
-  Firefly Jar, Gambler's Dice
+**Contents** (57 items)
+- Common (24): Sharp Claws, Bottle Shard, Long Claws, Quick Paws, Coffee Bean, Heavy Paws, Trash-Lid Armor,
+  Ripe Persimmon, Whetstone, Thick Fur, Fleet Feet, Keen Eyes, Inner Ki, Momentum Sandals, Magpie's Eye, Scout's Map,
+  Springy Tail, Heel Drop, Glider Leaf, Whirlwind Guard, Scavenger, Wall Cling Claws, Gambler's Dice, Firefly Jar
+- Uncommon (24): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Mirror Shell, Counter-Slash,
+  Exploit Weakness, Thorn Mantle, Wall Slam, Static Whiskers, Ember Claws, Claw Wave, Temple Bell, Sap Claws,
+  Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps, Tail Whip, **Smoke Bomb Pouch (active)**,
+  Bouncy Bones, Acorn Stash, Duelist's Ribbon
 - Legendary (9): Thousand Claws, Moon Mirror, Bamboo Spear, Ripple Charm, Nine Tails, Cursed Mask,
   **Grappling Tail (active)**, Meteor Dive, Counter Stance
 - Planned, not built: Thunder Acorn (Legendary, Pogo), Trash Panda Pact (Legendary, economy); see the end
 - Cut (Nov 28): Lucky Bottle Cap, Ringtail Talisman, Momentum (relied on long pogo chains)
+- Cut (Nov 30): Acorn Cap (pogo height), Shadow Riposte (parry → dash)
 
 ---
 
@@ -62,7 +63,7 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 
 ## Bottle Shard *(new)*
 **Common · General · 🧪**
-- **Effect:** +20% slash damage
+- **Effect:** +20% slash damage and **+5% move speed** (Nov 30: speed added to try)
 - **Slash damage:** 10 → 12 (with Sharp Claws too: 16)
 - **Works with:** Claw Wave
 - **Notes:** a second damage item, so damage can still grow over a run without copies.
@@ -109,17 +110,11 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 
 ## Fleet Feet
 **Common · Shadow · ✅**
-- **Effect:** +15% move speed
+- **Effect:** +20% move speed (Nov 30: was +15%)
 - **Cap:** soft max +50% total move speed
 
-## Acorn Cap
-**Common · Pogo · 🧪**
-- **Effect:** pogo bounces 20% higher
-- **How it works:** bounce speed scales by √(1 + bonus)
-- **Works with:** Cloud Step, Shockwave, Springy Tail
-
 ## Whirlwind Guard *(new)*
-**Uncommon · Riposte · 🧪**
+**Common · Riposte · 🧪**
 - **Effect:** your parry covers **every side** again (since Nov 29 it only covers the way you face).
 - **How it works:** the full cyan ring shows instead of the front crescent.
 
@@ -131,13 +126,13 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 - **Works with:** Wall Cling Claws, Momentum Sandals, Shadow Dash
 
 ## Glider Leaf *(new)*
-**Uncommon · Pogo · 🧪**
+**Common · Pogo · 🧪**
 - **Effect:** hold Jump while falling to **glide** (fall at most 2.2/s); side air currents push you **twice as far**.
   A leaf shows over your head while gliding.
 - **Works with:** Cloud Step, Grappling Tail, Momentum Sandals, Meteor Dive
 
 ## Wall Cling Claws *(new)*
-**Uncommon · Shadow · 🧪**
+**Common · Shadow · 🧪**
 - **Effect:** in the air, hold toward a wall (or Up under a ceiling) to **hang there**, up to **1.5 s per airtime**
   (resets on landing); you can creep along ceilings, and **wall jump** off walls. Grabbing on gives your air jump back.
   Down or letting go drops you.
@@ -164,7 +159,7 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 - **Works with:** Springy Tail, Shockwave, Whetstone
 
 ## Firefly Jar *(new)*
-**Uncommon · 🧪**
+**Common · 🧪**
 - **Effect:** a tiny **firefly follows you** and lights the way; loose shinies fly to you from **3 tiles**; the firefly
   shopkeep is family: **20% off**.
 - **Works with:** Magpie's Eye, Raccoon's Rummage, Gambler's Dice
@@ -175,7 +170,7 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 - **Works with:** Scavenger, Raccoon's Rummage
 
 ## Gambler's Dice *(new)*
-**Uncommon · 🧪**
+**Common · 🧪**
 - **Effect:** **once per floor**, reroll an item choice: a **Reroll** button (R / gamepad North) on the cards of shops,
   totems and treasure swaps the whole offer for new items. Passive (not the active slot), so it never replaces your
   active item.
@@ -190,13 +185,15 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
   the nearest enemy (its shooter, usually) faster and without gravity, and hits for **200% slash** (bombs explode on
   enemies instead). You get the parry's Ki, hit-stop and invulnerability; on-parry items fire too.
 - **How it works:** only from the side you face, unless you also have Whirlwind Guard.
-- **Works with:** Whirlwind Guard, Temple Bell, Shadow Riposte, Counter Stance
+- **Works with:** Whirlwind Guard, Temple Bell, Counter Stance
 
 ## Counter Stance *(new)*
 **Legendary · Riposte · 🧪**
 - **Effect:** **hold Parry** to keep the parry open while you have Ki (30 Ki/s). Anything that hits you from the front
   is parried; after a parry it re-opens at once while you hold the button. Let go: the normal whiff recovery.
 - **Works with:** Whirlwind Guard (all sides), Inner Ki, Duelist's Ribbon, Counter-Slash, Mirror Shell
+- **Needs Ki:** it only holds while you have Ki, and a run starts at 0 Ki, so with an empty bar holding Parry is a
+  normal parry (Nov 30: checked after "it didn't work" in a test; build Ki first, or Dev Sandbox *Infinite Ki*).
 
 ## Duelist's Ribbon *(new)*
 **Uncommon · Riposte · 🧪**
@@ -208,7 +205,7 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 **Common · Riposte · ✅**
 - **Effect:** +0.08 s parry window
 - **Cap:** parry window max 0.36 s
-- **Works with:** Counter-Slash, Shadow Riposte, Temple Bell, Moon Mirror
+- **Works with:** Counter-Slash, Temple Bell, Moon Mirror
 
 ## Inner Ki
 **Common · Riposte · 🧪**
@@ -227,14 +224,14 @@ can't stack.*
 - **Effect:** your dash is invulnerable, plus 0.15 s after it ends
 - **How it works:** the raccoon turns translucent purple while shadow dashing. It doesn't pass through enemy bodies
   (that's Phantom Step).
-- **Works with:** Phantom Step, Shadow Riposte, Smoke Trail
+- **Works with:** Phantom Step, Smoke Trail
 
 ## Smoke Trail
 **Uncommon · Shadow · 🧪**
 - **Effect:** dashing leaves smoke for 1 s that deals 30% slash every 0.25 s (3 per tick at base slash)
 - **How it works:** clouds drop every 0.05 s while dashing. Each enemy is hurt at most once per tick. No knockback,
   doesn't interrupt AI.
-- **Works with:** Exploit Weakness, Ripple Charm, Shadow Dash, Shadow Riposte, Whetstone
+- **Works with:** Exploit Weakness, Ripple Charm, Shadow Dash, Whetstone
 
 ## Phantom Step
 **Uncommon · Shadow · ⚠️ flagged for balance (Nov 29)**
@@ -246,28 +243,28 @@ can't stack.*
   damage, a short invulnerability only while inside an enemy, or a Ki refund per enemy passed.
 - **Fix (Nov 29):** it used to ignore every *unparryable* hit from passed enemies (e.g. a Beetle's charge) but not
   parryable ones; now it's contact damage only, as described.
-- **Works with:** Shadow Dash, Shadow Riposte, Whetstone
+- **Works with:** Shadow Dash, Whetstone
 
 ## Cloud Step
 **Uncommon · Pogo · ✅**
 - **Effect:** double jump
-- **Works with:** Acorn Cap, Shockwave, Springy Tail
+- **Works with:** Shockwave, Springy Tail
 
 ## Shockwave
 **Uncommon · Pogo · 🧪**
 - **Effect:** pogo bounces release a burst: 50% slash, radius 2
 - **How it works:** slash pogos only (not mushroom bounce pads). Centered at your feet.
-- **Works with:** Acorn Cap, Cloud Step, Exploit Weakness, Springy Tail, Quick Paws, Ripple Charm, Whetstone
+- **Works with:** Cloud Step, Exploit Weakness, Springy Tail, Quick Paws, Ripple Charm, Whetstone
 
 ## Springy Tail *(new)*
-**Uncommon · Pogo · 🧪**
+**Common · Pogo · 🧪**
 - **Effect:** pogo off enemies **one more time** before you land (2 instead of 1)
 - **How it works:** you can normally pogo off an enemy once per airtime (decided Nov 28); orbs, spikes and other
   things don't count toward it.
-- **Works with:** Shockwave, Cloud Step, Acorn Cap
+- **Works with:** Shockwave, Cloud Step
 
 ## Heel Drop *(new)*
-**Uncommon · Pogo · 🧪**
+**Common · Pogo · 🧪**
 - **Effect:** the down-slash that **can't bounce you** (no enemy pogos left this airtime) deals **+50%** damage
   Value is a first guess.
 - **How it works:** decided when the swing starts: in the air, enemy pogos left = 0. Enemies only (orbs and spikes
@@ -277,7 +274,7 @@ can't stack.*
 ## Counter-Slash
 **Uncommon · Riposte · ✅**
 - **Effect:** a successful parry strikes the attacker for 100% slash (20 on the staggered attacker)
-- **Works with:** Exploit Weakness, Keen Eyes, Shadow Riposte, Temple Bell, Thorn Mantle, Wall Slam, Whetstone,
+- **Works with:** Exploit Weakness, Keen Eyes, Temple Bell, Thorn Mantle, Wall Slam, Whetstone,
   Moon Mirror
 
 ## Exploit Weakness
@@ -288,7 +285,7 @@ can't stack.*
   Wall Slam, Moon Mirror
 
 ## Scavenger
-**Uncommon · Riposte · 🧪**
+**Common · Riposte · 🧪**
 - **Effect:** kills have a 30% chance to drop a Ki orb (+15 Ki)
 - **Works with:** Inner Ki
 
@@ -302,11 +299,6 @@ can't stack.*
 - **Effect:** enemies you knock into walls are staggered for 0.6 s
 - **How it works:** the enemy has to hit the wall fast enough (once per knockback).
 - **Works with:** Counter-Slash, Exploit Weakness, Heavy Paws
-
-## Shadow Riposte
-**Uncommon · Bridge (Shadow + Riposte) · 🧪**
-- **Effect:** parrying refreshes your dash, and your next dash within 1 s is 50% longer
-- **Works with:** Counter-Slash, Keen Eyes, Phantom Step, Shadow Dash, Smoke Trail, Temple Bell
 
 ## Static Whiskers
 **Uncommon · General · 🧪**
@@ -328,7 +320,7 @@ can't stack.*
 ## Temple Bell
 **Uncommon · Riposte · 🧪**
 - **Effect:** a successful parry rings a bell: 120% slash to every enemy within 3 units (the parried attacker takes ×2)
-- **Works with:** Counter-Slash, Exploit Weakness, Keen Eyes, Shadow Riposte, Whetstone, Moon Mirror
+- **Works with:** Counter-Slash, Exploit Weakness, Keen Eyes, Whetstone, Moon Mirror
 
 ## Sap Claws *(new)*
 **Uncommon · General · 🧪**
@@ -373,8 +365,9 @@ can't stack.*
 ## Tail Whip *(new)*
 **Uncommon · Pogo (attack change) · 🧪**
 - **Effect:** your **air down-slash** becomes a **spinning tail whip**: a 3.4 × 2.8 hitbox **centered on you** (hits all
-  around). It pogos off anything it touches as usual, and **also off walls and platforms** (75% of a normal pogo).
-- **Works with:** Shockwave, Springy Tail, Acorn Cap, Long Claws (a bigger spin), Cloud Step
+  around). It pogos off what a normal down-slash would (enemies, orbs, spikes); **not off walls and platforms** (removed
+  Nov 30).
+- **Works with:** Shockwave, Springy Tail, Long Claws (a bigger spin), Cloud Step
 
 ## Smoke Bomb Pouch *(new)*
 **Uncommon · Shadow · ACTIVE · 🧪**
@@ -427,7 +420,7 @@ and Moon Mirror).*
 **Legendary · Shadow · 🧪**
 - **Effect:** every **dash leaves a shadow clone** where it started. The clone **copies your next 2 attacks** from where
   it stands (same direction and reach, **70% slash each**, knockback 10), then fades. Up to **3 clones**; each lasts **3 s**.
-- **Works with:** Shadow Dash, Smoke Trail, Phantom Step, Shadow Riposte, Quick Paws, Long Claws, Wall Runner's Wraps
+- **Works with:** Shadow Dash, Smoke Trail, Phantom Step, Quick Paws, Long Claws, Wall Runner's Wraps
 - **Notes:** a Legendary for the Shadow build. Clone damage is effect damage (Whetstone, Exploit Weakness apply).
 
 ## Cursed Mask *(new)*
@@ -444,7 +437,7 @@ and Moon Mirror).*
 ## Planned items (not built yet)
 - **Thunder Acorn** (Legendary · Pogo): after 3 pogos in a row without touching the ground (enemies, orbs, mushrooms),
   your next down-slash calls lightning: 300% slash in a column below you, chaining to nearby enemies. A Pogo Legendary
-  that rewards chaining orbs and mushrooms (enemy pogos are limited). Works with Springy Tail, Acorn Cap, Static Whiskers.
+  that rewards chaining orbs and mushrooms (enemy pogos are limited). Works with Springy Tail, Static Whiskers.
 - **Trash Panda Pact** (Legendary · economy): shops stock one extra Legendary, but every purchase costs 1 max mask
   instead of shinies (never below 1); shinies you pick up become Ki instead. Pairs with Cursed Mask for a very risky
   run, or with mask items to afford it.
@@ -466,6 +459,12 @@ and Moon Mirror).*
 *(add notes here as you test: item, what felt off, idea)*
 
 ## Change log
+- **Nov 30 (later):** rarity spread: **8 Uncommons → Common** (Springy Tail, Heel Drop, Glider Leaf, Whirlwind Guard,
+  Scavenger, Wall Cling Claws, Gambler's Dice, Firefly Jar). Now 24 Common / 24 Uncommon / 9 Legendary: on floors 1–3 a
+  given Common shows up about 2.2× as often as a given Uncommon (was 4.4×), and every build has Commons (Pogo had none).
+- **Nov 30:** cut **Acorn Cap** and **Shadow Riposte** (assets, effect and icons deleted; the `PogoHeight` stat stays for
+  pogo orbs). **Tail Whip** no longer bounces off walls and platforms. **Fleet Feet** +15% → +20% move speed. **Bottle
+  Shard** also gives +5% move speed. 57 items.
 - **Nov 29 (later):** Phantom Step ignores only contact damage from enemies you pass (attacks, including charges, hit);
   flagged for balance.
 - **Nov 29 (later):** 14 new items: movement (**Grappling Tail** (active, timed recharge), **Glider Leaf**, **Wall Cling

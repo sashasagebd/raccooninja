@@ -63,6 +63,8 @@ namespace Raccooninja
 
         protected override float DetectRange => detectRange;
         protected override bool IsHunting => state != State.Hidden;
+        /// <summary>A hidden mantis keeps its ambush: it doesn't shout, and alerts don't reveal it.</summary>
+        protected override bool CanNotice => state != State.Hidden;
         protected override bool IsAttackHitbox(EnemyHitbox hitbox) => hitbox == slashHitbox;
         public override bool IsImmobilized => state == State.Stunned || state == State.Open || base.IsImmobilized;
         public override bool IsStaggered => state == State.Stunned || base.IsStaggered;
@@ -148,7 +150,7 @@ namespace Raccooninja
             {
                 case State.Hidden:
                     v.x = 0f;
-                    if (player && DistanceToPlayer < revealRange && CanSeePlayer()) Enter(State.Notice, 0.3f * AIDifficulty.ReactionScale);
+                    if (player && DistanceToPlayer < revealRange && CanSeePlayer()) Enter(State.Notice, ReactionDelay(0.3f));
                     break;
 
                 case State.Notice:
@@ -173,7 +175,11 @@ namespace Raccooninja
                             Enter(State.LungeWindup, lungeWindup * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f));
                         break;
                     }
-                    v = NavigateTo(v, Sees ? (Vector2)player.position : lastSeenPos, stalkSpeed);
+                    // AI v3: wait on a perch above you, then drop in when it gets a slot or you're open
+                    bool goIn = AttackTokens.WouldGrant(this) || PlayerOpening;
+                    if (!goIn || (player && !CanReach(player.position)))
+                        v = MoveToSpot(v, SpotPrefs.Perch(1.5f, 4.5f), stalkSpeed);
+                    else v = NavigateTo(v, Sees ? (Vector2)player.position : lastSeenPos, stalkSpeed);
                     break;
 
                 case State.Guard:

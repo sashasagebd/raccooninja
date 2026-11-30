@@ -54,6 +54,15 @@ namespace Raccooninja
             basePosition = Clamp(Desired(), room);
         }
 
+        /// <summary>Jump straight to the player in <paramref name="room"/> (after a portal), no smoothing.</summary>
+        public void SnapTo(Room room)
+        {
+            if (target == null || cam == null) return;
+            lookCurrent = lookVel = velX = velY = 0f;
+            basePosition = Clamp(Desired(), room);
+            transform.position = basePosition;
+        }
+
         private Vector3 Desired()
         {
             Vector3 p = target.transform.position;

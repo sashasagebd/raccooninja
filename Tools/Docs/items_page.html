@@ -1,0 +1,153 @@
+<title>Raccooninja Items</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+/* Layout: a field guide to the run's loot: filter bar on top, then one section per rarity, cards in a wrapping grid. */
+:root {
+  --bg: #eef1e8; --surface: #f9fbf5; --fg: #1f2a1d; --muted: #5b6857; --line: #d2dbc9; --accent: #3a7a36;
+  --common: #84694a; --uncommon: #2f8442; --legendary: #b07a08;
+  --common-bg: #efe6da; --uncommon-bg: #dcefdc; --legendary-bg: #f6e8c4;
+  --tested: #2f8442; --testing: #9a6b00; --flagged: #b3402b;
+  --display: "Pixelify Sans", "Courier New", monospace;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #111913; --surface: #18221a; --fg: #e2e9de; --muted: #98a693; --line: #2a372c; --accent: #84c47a;
+  --common: #c4a885; --uncommon: #74c67f; --legendary: #e9b949;
+  --common-bg: #2b2620; --uncommon-bg: #1b3220; --legendary-bg: #3a2f14;
+  --tested: #74c67f; --testing: #e2b24a; --flagged: #ef7b63; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #111913; --surface: #18221a; --fg: #e2e9de; --muted: #98a693; --line: #2a372c; --accent: #84c47a;
+  --common: #c4a885; --uncommon: #74c67f; --legendary: #e9b949;
+  --common-bg: #2b2620; --uncommon-bg: #1b3220; --legendary-bg: #3a2f14;
+  --tested: #74c67f; --testing: #e2b24a; --flagged: #ef7b63; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 14px; line-height: 1.5; }
+.wrap { max-width: 1180px; margin: 0 auto; padding-block: 28px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 22px; }
+header { display: flex; flex-direction: column; gap: 6px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 5vw, 40px); line-height: 1.05; margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+.lede { color: var(--muted); margin: 0; max-width: 68ch; }
+.tally { display: flex; flex-wrap: wrap; gap: 8px 16px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.tally b { color: var(--fg); }
+.tally .c b { color: var(--common); } .tally .u b { color: var(--uncommon); } .tally .l b { color: var(--legendary); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 12px 14px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.filters input[type=search] { flex: 1 1 200px; min-width: 0; font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+.group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.group .label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-right: 2px; }
+.chip { font: inherit; font-size: 13px; color: var(--fg); background: transparent; border: 1px solid var(--line);
+  border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.chip:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+section { display: flex; flex-direction: column; gap: 12px; }
+section h2 { font-family: var(--display); font-weight: 500; font-size: 22px; margin: 6px 0 0; display: flex; gap: 10px; align-items: baseline; }
+section h2 small { font-family: var(--body); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+section[data-r="Common"] h2 { color: var(--common); } section[data-r="Uncommon"] h2 { color: var(--uncommon); } section[data-r="Legendary"] h2 { color: var(--legendary); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px;
+  display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 4px 14px; align-content: start; }
+.icon { grid-row: span 2; width: 56px; height: 56px; border-radius: 8px; display: grid; place-items: center; }
+.icon img { width: 48px; height: 48px; image-rendering: pixelated; }
+.card[data-r="Common"] .icon { background: var(--common-bg); }
+.card[data-r="Uncommon"] .icon { background: var(--uncommon-bg); }
+.card[data-r="Legendary"] .icon { background: var(--legendary-bg); box-shadow: inset 0 0 0 2px var(--legendary); }
+.name { font-family: var(--display); font-weight: 700; font-size: 17px; line-height: 1.2; margin: 2px 0 0; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); align-items: center; }
+.meta .r { font-weight: 600; }
+.card[data-r="Common"] .meta .r { color: var(--common); } .card[data-r="Uncommon"] .meta .r { color: var(--uncommon); } .card[data-r="Legendary"] .meta .r { color: var(--legendary); }
+.tag-active { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--bg);
+  background: var(--accent); border-radius: 4px; padding: 1px 6px; }
+.status::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; background: currentColor; }
+.status.Tested { color: var(--tested); } .status.Needs { color: var(--testing); } .status.Flagged { color: var(--flagged); }
+.effect, .works, details { grid-column: 1 / -1; margin: 0; }
+.effect { margin-top: 8px; }
+.effect strong { font-weight: 600; }
+.works { font-size: 12.5px; color: var(--muted); }
+.works span { color: var(--fg); }
+details { font-size: 12.5px; color: var(--muted); }
+summary { cursor: pointer; color: var(--accent); font-weight: 500; width: fit-content; }
+details dl { margin: 6px 0 0; display: grid; gap: 6px; }
+details dt { font-weight: 600; color: var(--fg); }
+details dd { margin: 0; }
+.empty { color: var(--muted); padding: 24px 0; }
+footer { color: var(--muted); font-size: 12px; }
+@media (prefers-reduced-motion: no-preference) { .card { transition: border-color .15s; } .card:hover { border-color: var(--accent); } }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Raccooninja Items</h1>
+    <p class="lede">Every item the ninja raccoon can find in a run. You get one of each per run (no copies). Treasure totems,
+      reward fights, challenge and secret rooms, and the firefly shopkeep hand them out.</p>
+    <div class="tally"><span><b>{{TOTAL}}</b> items</span><span class="c"><b>{{COMMON}}</b> Common</span>
+      <span class="u"><b>{{UNCOMMON}}</b> Uncommon</span><span class="l"><b>{{LEGENDARY}}</b> Legendary</span></div>
+  </header>
+
+  <div class="filters" role="search">
+    <input type="search" id="q" placeholder="Search names and effects (e.g. pogo, parry, Ki)" aria-label="Search items">
+    <div class="group" id="rarity"><span class="label">Rarity</span></div>
+    <div class="group" id="build"><span class="label">Build</span></div>
+    <div class="group"><button class="chip" id="active" aria-pressed="false">Active items</button></div>
+  </div>
+
+  <div id="list"></div>
+  <footer>Generated from Docs/Items.md (Tools/Docs/items_page.py). Damage is % of your slash (10 at the start of a run).</footer>
+</div>
+
+<script>
+const ITEMS = /*ITEMS*/[];
+const RARITIES = ["Common", "Uncommon", "Legendary"];
+const BUILDS = ["General", "Shadow", "Pogo", "Riposte", "Bridge"];
+const state = { q: "", rarity: "All", build: "All", active: false };
+const esc = s => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function chips(el, values, key) {
+  for (const v of ["All", ...values]) {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = v; b.setAttribute("aria-pressed", v === "All");
+    b.onclick = () => { state[key] = v; el.querySelectorAll(".chip").forEach(c => c.setAttribute("aria-pressed", c === b)); render(); };
+    el.appendChild(b);
+  }
+}
+chips(document.getElementById("rarity"), RARITIES, "rarity");
+chips(document.getElementById("build"), BUILDS, "build");
+document.getElementById("active").onclick = e => { state.active = !state.active; e.currentTarget.setAttribute("aria-pressed", state.active); render(); };
+document.getElementById("q").oninput = e => { state.q = e.target.value.trim().toLowerCase(); render(); };
+
+const plain = h => h.replace(/<[^>]+>/g, "");
+function card(i) {
+  const status = i.status ? `<span class="status ${i.status.split(" ")[0]}">${i.status}</span>` : "";
+  const extra = i.extra.length ? `<details><summary>Details</summary><dl>${i.extra.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl></details>` : "";
+  return `<article class="card" data-r="${i.rarity}">
+    <div class="icon">${i.icon ? `<img src="${i.icon}" alt="">` : ""}</div>
+    <h3 class="name">${esc(i.name)}</h3>
+    <div class="meta"><span class="r">${i.rarity}</span><span>${esc(i.build)}</span>${i.active ? '<span class="tag-active">Active</span>' : ""}${status}</div>
+    <p class="effect">${i.effect}</p>
+    ${i.works ? `<p class="works">Works with: <span>${i.works}</span></p>` : ""}
+    ${extra}
+  </article>`;
+}
+
+function render() {
+  const hits = ITEMS.filter(i =>
+    (state.rarity === "All" || i.rarity === state.rarity) &&
+    (state.build === "All" || i.family === state.build) &&
+    (!state.active || i.active) &&
+    (!state.q || (i.name + " " + plain(i.effect) + " " + i.build + " " + plain(i.works) + " " + i.extra.map(e => plain(e[1])).join(" ")).toLowerCase().includes(state.q)));
+  const out = RARITIES.map(r => {
+    const g = hits.filter(i => i.rarity === r);
+    return g.length ? `<section data-r="${r}"><h2>${r} <small>${g.length}</small></h2><div class="grid">${g.map(card).join("")}</div></section>` : "";
+  }).join("");
+  document.getElementById("list").innerHTML = out || '<p class="empty">No items match. Clear the search or pick "All".</p>';
+}
+render();
+</script>

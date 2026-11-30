@@ -58,7 +58,7 @@ namespace Raccooninja
         {
             Vector2 pos = transform.position;
             Vector2 goal;
-            bool sees = player && DistanceToPlayer < detectRange;
+            bool sees = player && (DistanceToPlayer < detectRange || IsAlerted);
 
             switch (state)
             {
@@ -70,9 +70,9 @@ namespace Raccooninja
                     break;
 
                 case State.Track:
-                    if (!player || DistanceToPlayer > detectRange * 1.5f) { state = State.Patrol; goal = pos; break; }
+                    if (!player || (!IsAlerted && DistanceToPlayer > detectRange * 1.5f)) { state = State.Patrol; goal = pos; break; }
                     goal = HoverPoint();
-                    if (now >= nextDrop && Mathf.Abs(player.position.x - pos.x) < dropAlignTolerance)
+                    if (now >= nextDrop && Mathf.Abs(player.position.x - pos.x) < dropAlignTolerance && AttackTokens.TryRanged(this))
                     {
                         state = State.Windup;
                         stateUntil = now + windupTime;

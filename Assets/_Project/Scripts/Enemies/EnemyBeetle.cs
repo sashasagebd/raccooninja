@@ -94,6 +94,8 @@ namespace Raccooninja
                         break;
                     }
                     if (IsNavBusy) { v = NavigateTo(v, lastSeenPos, patrolSpeed * 2f); break; }
+                    // AI v3: once alerted, line up a charge lane on your level instead of pacing
+                    if (IsAlerted && player) { v = MoveToSpot(v, SpotPrefs.Charger(4f, detectRange * 0.8f), patrolSpeed * 2f); break; }
                     if (!GroundAhead() || WallAhead()) Face(-facing);
                     v.x = facing * patrolSpeed;
                     break;

@@ -74,7 +74,7 @@ namespace Raccooninja
         {
             Vector2 pos = transform.position;
             Vector2 goal = pos;
-            bool sees = player && DistanceToPlayer < detectRange;
+            bool sees = player && (DistanceToPlayer < detectRange || IsAlerted);
 
             switch (state)
             {
@@ -82,7 +82,8 @@ namespace Raccooninja
                     if (!sees) { goal = pos; break; }
                     if (!hasPerch) { hasPerch = FindPerch(out perch); shots = 0; }
                     goal = hasPerch ? perch : HoverPoint();
-                    if (Vector2.Distance(pos, goal) < (hasPerch ? 0.35f : 1.2f) && (aimer == null || aimer == this) && CanSeePlayer())
+                    if (Vector2.Distance(pos, goal) < (hasPerch ? 0.35f : 1.2f) && (aimer == null || aimer == this) && CanSeePlayer() &&
+                        AttackTokens.TryRanged(this))
                     {
                         aimer = this;
                         aimDir = ((Vector2)player.position - Beak).normalized;

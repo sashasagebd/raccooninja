@@ -5,7 +5,7 @@ namespace Raccooninja
 {
     /// <summary>
     /// Pogo orb (room tile and hazard corridors), Cuphead parry-object style (decided Nov 28): while you're in the air
-    /// and touching it, press JUMP to spring off it, as high as a pogo (Acorn Cap applies). It refreshes your air jump
+    /// and touching it, press JUMP to spring off it, as high as a pogo (pogo height bonuses apply). It refreshes your air jump
     /// (not your dash), and it's used before your double jump. Down-slashing it still pogos you too (<see cref="Pogoable"/>),
     /// so platforming doesn't demand the pogo, which is already strong against enemies. Not solid.
     /// </summary>

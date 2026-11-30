@@ -9,9 +9,13 @@ namespace Raccooninja
     /// </summary>
     public static class ProceduralSprites
     {
-        private static Sprite square, softCircle, ring, crescent;
+        private static Sprite square, softCircle, ring, crescent, exclaim;
 
         public static Sprite Square => square ? square : square = Make(4, (u, v) => 1f);
+
+        /// <summary>An exclamation mark (an enemy noticed you), 1 unit tall.</summary>
+        public static Sprite Exclaim => exclaim ? exclaim : exclaim = Make(32, (u, v) =>
+            Mathf.Abs(u - 0.5f) < 0.11f && ((v > 0.36f && v < 0.96f) || (v > 0.06f && v < 0.24f)) ? 1f : 0f);
 
         /// <summary>Filled circle with a soft edge (smoke, glows).</summary>
         public static Sprite SoftCircle => softCircle ? softCircle : softCircle = Make(64, (u, v) =>
