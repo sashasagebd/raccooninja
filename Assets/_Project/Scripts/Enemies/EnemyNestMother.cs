@@ -26,6 +26,7 @@ namespace Raccooninja
     /// </summary>
     public class EnemyNestMother : EnemyBase, IParryable
     {
+        public override bool IsBoss => true;
         [Header("Boss")]
         [SerializeField] private string bossName = "The Nest Mother";
         [SerializeField] private float walkSpeed = 4f;

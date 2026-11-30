@@ -39,6 +39,8 @@ namespace Raccooninja
         [Tooltip("> 0: drawn this many times longer than wide, pointing where it flies (feathers).")]
         public float length;
         public Color color;
+        [Tooltip("> 0: hitting a floor leaves a sap puddle this wide that slows you (Amber Slug's globs).")]
+        public float sapPuddle;
 
         public static ProjectileSettings AcornBomb => new()
         {
@@ -71,6 +73,13 @@ namespace Raccooninja
         {
             damage = 0, knockback = 0f, speed = 8.5f, gravity = 3f, lifetime = 2.2f, radius = 0.35f,
             health = 1, webSeconds = 1.6f, webPatch = true, color = new Color(0.92f, 0.92f, 1f, 0.9f),
+        };
+
+        /// <summary>Amber Slug sap glob: a lobbed arc, slashable; where it lands it leaves a sap puddle (5 s).</summary>
+        public static ProjectileSettings SapGlob => new()
+        {
+            damage = 1, knockback = 7f, speed = 8f, gravity = 14f, lifetime = 3f, radius = 0.3f,
+            health = 1, sapPuddle = 3f, color = new Color(0.95f, 0.6f, 0.15f),
         };
 
         /// <summary>Nest Mother feather: fast and straight, can't be parried or slashed. Weave through the gaps.</summary>
@@ -113,6 +122,7 @@ namespace Raccooninja
         private static int groundMask = -1, playerMask = -1, enemyMask = -1;
         private bool reflected;       // Mirror Shell: parried back, now it hurts enemies
         private int reflectDamage;
+        private int bouncesLeft;      // Rubber Band: a parried shot bounces off walls
         private static readonly Collider2D[] enemyHits = new Collider2D[8];
         private GameObject shooter;
         private float visualBase;
@@ -212,7 +222,9 @@ namespace Raccooninja
             Vector2 next = rb.position + velocity * dt;
             if (Physics2D.OverlapCircle(next, s.radius * 0.8f, groundMask))
             {
+                if (reflected && bouncesLeft > 0) { BounceOffWall(dt); return; }
                 if (s.webPatch) WebPatch.TrySpawn(rb.position, velocity);
+                if (s.sapPuddle > 0f) GooPatch.Lay(rb.position, s.sapPuddle, 5f, GooPatch.Sap);
                 Expire();
                 return;
             }
@@ -291,6 +303,7 @@ namespace Raccooninja
             if (enemyMask < 0) enemyMask = LayerMask.GetMask("Enemy");
             reflected = true;
             reflectDamage = damage;
+            bouncesLeft = RubberBandEffect.Bounces;
             age = 0f;
             s.gravity = 0f;
             s.webSeconds = 0f;
@@ -316,6 +329,30 @@ namespace Raccooninja
             s.homing = target ? 360f : 0f;
             Sfx.Play("parry", 0.6f, 0.05f, 1.4f);
             FxSprite.Ring(rb.position, 0.9f, new Color(0.7f, 0.95f, 1f, 0.9f), 0.2f);
+        }
+
+        /// <summary>Rubber Band: a parried shot bounces off the wall, harder each time.</summary>
+        private void BounceOffWall(float dt)
+        {
+            bouncesLeft--;
+            Vector2 dir = velocity.sqrMagnitude > 0.0001f ? velocity.normalized : Vector2.up;
+            RaycastHit2D wall = Physics2D.CircleCast(rb.position, s.radius * 0.8f, dir, velocity.magnitude * dt + 0.2f, groundMask);
+            Vector2 n = wall && wall.normal.sqrMagnitude > 0.01f ? wall.normal : -dir;
+            velocity = Vector2.Reflect(velocity, n);
+            if (Vector2.Dot(velocity, n) < 0.1f) velocity = n * velocity.magnitude; // started inside the wall: push out
+            reflectDamage = Mathf.Max(reflectDamage + 1, Mathf.RoundToInt(reflectDamage * (1f + RubberBandEffect.DamagePerBounce)));
+            age = 0f;
+            // home in on the nearest enemy again after the bounce
+            target = null;
+            float best = 16f;
+            foreach (var e in FindObjectsByType<EnemyBase>(FindObjectsSortMode.None))
+            {
+                if (e == null || e.IsDead) continue;
+                float d = Vector2.Distance(e.transform.position, rb.position);
+                if (d < best) { best = d; target = e.transform; }
+            }
+            FxSprite.Ring(rb.position, 0.6f, new Color(0.7f, 0.95f, 1f, 0.9f), 0.12f);
+            Sfx.Play("bonk", 0.4f, 0.1f, 1.5f);
         }
 
         private bool HitEnemy(Vector2 at)

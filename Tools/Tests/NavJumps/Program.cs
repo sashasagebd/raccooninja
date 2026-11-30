@@ -33,6 +33,7 @@ static class Program
     static int Main(string[] args)
     {
         string filter = args.FirstOrDefault(a => !a.StartsWith("-"));
+        if (args.Contains("-down")) return DownAudit(filter, args.Contains("-v"));
         bool verbose = args.Contains("-v");
         var lines = File.ReadAllLines("rooms.txt");
         double totalMs = 0, worstMs = 0;
@@ -111,6 +112,54 @@ static class Program
         Console.WriteLine($"\n{totalEdges} jumps checked: {totalFails} bad, {totalExcluded} left out of routes (no clean arc), {totalShifted} use a moved takeoff/landing for the body size.");
         Console.WriteLine($"Planning time: {totalMs:0} ms for all rooms × enemies; worst room ≈ {worstMs:0.0} ms per enemy type (paid once, the first time it plans there).");
         return totalFails == 0 ? 0 : 1;
+    }
+
+    /// <summary>
+    /// Going down: for every walking enemy, every pair of surfaces A above B that the player could fall from A to
+    /// (B is lower and some route of plain falling exists for a body ignoring the AI) but the enemy's graph has no path.
+    /// Simplified: lists surface pairs with no path down, per enemy, so stranded ledges show up.
+    /// </summary>
+    static int DownAudit(string filter, bool verbose)
+    {
+        var lines = File.ReadAllLines("rooms.txt");
+        int total = 0, rooms = 0;
+        for (int i = 0; i < lines.Length; i++)
+        {
+            if (!lines[i].StartsWith("ROOM ")) continue;
+            var head = lines[i].Split(' ');
+            string name = head[1];
+            int W = int.Parse(head[2]), H = int.Parse(head[3]);
+            var rows = lines.Skip(i + 1).Take(H).ToArray();
+            if (filter != null && !name.Contains(filter)) continue;
+            var boxes = Bake(rows, W, H);
+            var g = NavGraph.Build(boxes.Select(b => new NavBox(b.x0, b.y0, b.x1, b.y1, b.oneWay, b.bounce)).ToList(), H - 1.5f);
+            var en = Enemies[0]; // Ronin Rat: the most agile walker (if it can't, nobody can)
+            var stuck = new List<string>();
+            foreach (var A in g.Surfaces)
+            {
+                // the lowest surface reachable by a plain fall from either end (or through a plank)
+                var below = g.Surfaces.Where(B => B.y < A.y - 0.3f).ToList();
+                if (below.Count == 0) continue;
+                bool anyDown = below.Any(B =>
+                {
+                    var path = g.FindPath(A.Id, (A.xMin + A.xMax) / 2f, B.Id, en.Nav,
+                                          e => e.Kind != NavEdgeKind.Jump || g.JumpFeasible(e, en.W / 2f, en.H / 2f, Gravity, Dt));
+                    return path != null;
+                });
+                if (!anyDown)
+                    stuck.Add($"  surface {A.Id} x {A.xMin}..{A.xMax} y {A.y}: no way down ({below.Count} lower surfaces)");
+            }
+            if (stuck.Count > 0 || verbose)
+            {
+                Console.WriteLine($"{name}: {(stuck.Count == 0 ? "ok" : stuck.Count + " stranded")}");
+                foreach (var s in stuck) Console.WriteLine(s);
+                if (verbose) foreach (var e in g.Edges.Where(e => e.Kind != NavEdgeKind.Jump || e.Rise < 0))
+                    Console.WriteLine($"    {e.Kind} {e.From}→{e.To} ({e.TakeoffX:0.0}→{e.LandingX:0.0}) rise {e.Rise:0.0}");
+            }
+            total += stuck.Count; rooms++;
+        }
+        Console.WriteLine($"\n{rooms} rooms: {total} surfaces with no way down for the Ronin Rat.");
+        return 0;
     }
 
     /// <summary>Fly one jump. Null = landed on the target surface; otherwise what went wrong.</summary>

@@ -684,7 +684,7 @@ namespace Raccooninja
                     shakers.Add((copy.transform, copy.transform.localPosition));
                 }
             }
-            foreach (var l in GetComponentsInChildren<LockedOnly>()) shakers.Add((l.transform, l.transform.localPosition));
+            foreach (var l in GetComponentsInChildren<LockedOnly>()) if (!l.AlwaysShown) shakers.Add((l.transform, l.transform.localPosition));
 
             if (shakers.Count > 0 || dustAt.Count > 0)
             {
@@ -724,9 +724,125 @@ namespace Raccooninja
         {
             foreach (var (blocker, connected) in doors)
                 if (blocker) blocker.SetActive(!connected || sealAll);
-            // Lock Spikes etc.: only there while the room is sealed for a fight
-            foreach (var l in GetComponentsInChildren<LockedOnly>(true)) l.SetShown(sealAll);
+            // Lock Spikes (Dec 2): the ones by an open door only while the room is sealed for a fight (and not right under
+            // you: they wait until you step off); the rest are always there
+            SplitLockSpikes();
+            foreach (var l in GetComponentsInChildren<LockedOnly>(true))
+            {
+                if (sealAll && !l.AlwaysShown && !l.gameObject.activeSelf && PlayerBody() is Collider2D pb && l.Overlaps(pb))
+                {
+                    if (isActiveAndEnabled) StartCoroutine(ShowWhenClear(l));
+                    continue;
+                }
+                l.SetShown(sealAll);
+            }
             if (navArea) navArea.MarkDirty(); // doors changed the walkable floor
+        }
+
+        private Collider2D playerBody;
+
+        private Collider2D PlayerBody()
+        {
+            if (playerBody == null)
+            {
+                var pc = FindAnyObjectByType<PlayerController>();
+                if (pc != null) playerBody = pc.GetComponent<Collider2D>();
+            }
+            return playerBody;
+        }
+
+        /// <summary>Door spikes that would pop up under you wait until you've stepped off them.</summary>
+        private System.Collections.IEnumerator ShowWhenClear(LockedOnly spikes)
+        {
+            while (spikes && State == RoomState.Locked && PlayerBody() is Collider2D pb && spikes.Overlaps(pb)) yield return null;
+            if (spikes && State == RoomState.Locked) spikes.SetShown(true);
+        }
+
+        private bool spikesSplit;
+
+        /// <summary>
+        /// Once, when the doors are known: Lock Spikes within 2.5 of a connected door (or open exit) move to their own
+        /// layer that's shown only while the room is sealed; everything else on the layer stays up from the start. Works on
+        /// the baked spike boxes (a box near a door moves whole) and moves the tiles under them too.
+        /// </summary>
+        private void SplitLockSpikes()
+        {
+            if (spikesSplit) return;
+            spikesSplit = true;
+            var zones = new List<Rect>();
+            const float near = 2.5f;
+            foreach (var (blocker, connected) in doors)
+                if (blocker && connected && blocker.TryGetComponent(out Collider2D bc))
+                {
+                    bool was = blocker.activeSelf;
+                    if (!was) blocker.SetActive(true); // bounds need an active collider
+                    Bounds b = bc.bounds;
+                    if (!was) blocker.SetActive(false);
+                    zones.Add(Rect.MinMaxRect(b.min.x - near, b.min.y - near, b.max.x + near, b.max.y + near));
+                }
+            foreach (var (_, r) in OpenExits)
+                zones.Add(Rect.MinMaxRect(Bounds.xMin + r.xMin - near, Bounds.yMin + r.yMin - near,
+                                          Bounds.xMin + r.xMax + near, Bounds.yMin + r.yMax + near));
+
+            foreach (var l in GetComponentsInChildren<LockedOnly>(true).ToList())
+            {
+                var map = l.GetComponent<UnityEngine.Tilemaps.Tilemap>();
+                Transform baked = l.transform.Find("BakedSpikes");
+                if (map == null || baked == null) continue; // not a Lock Spikes layer: leave it locked-only
+                l.AlwaysShown = true;
+                var doorBoxes = new List<BoxCollider2D>();
+                foreach (var box in baked.GetComponentsInChildren<BoxCollider2D>(true))
+                {
+                    Vector2 c = box.transform.TransformPoint(box.offset);
+                    Vector2 sz = Vector2.Scale(box.size, box.transform.lossyScale);
+                    var rect = new Rect(c - new Vector2(Mathf.Abs(sz.x), Mathf.Abs(sz.y)) * 0.5f, new Vector2(Mathf.Abs(sz.x), Mathf.Abs(sz.y)));
+                    if (zones.Any(z => z.Overlaps(rect))) doorBoxes.Add(box);
+                }
+                if (doorBoxes.Count == 0) continue;
+
+                // a twin layer for the door spikes: same place, same look, shown only while sealed
+                var twin = new GameObject(l.name + "_Doors");
+                twin.transform.SetParent(l.transform.parent, false);
+                twin.transform.localPosition = l.transform.localPosition;
+                twin.transform.localRotation = l.transform.localRotation;
+                twin.transform.localScale = l.transform.localScale;
+                twin.layer = l.gameObject.layer;
+                var twinMap = twin.AddComponent<UnityEngine.Tilemaps.Tilemap>();
+                twinMap.color = map.color;
+                twinMap.tileAnchor = map.tileAnchor;
+                twinMap.orientation = map.orientation;
+                if (l.TryGetComponent(out UnityEngine.Tilemaps.TilemapRenderer lr))
+                {
+                    var tr = twin.AddComponent<UnityEngine.Tilemaps.TilemapRenderer>();
+                    tr.sharedMaterial = lr.sharedMaterial;
+                    tr.sortingLayerID = lr.sortingLayerID;
+                    tr.sortingOrder = lr.sortingOrder;
+                }
+                var twinBaked = new GameObject("BakedSpikes").transform;
+                twinBaked.SetParent(twin.transform, false);
+                twinBaked.localPosition = baked.localPosition;
+                foreach (var box in doorBoxes)
+                {
+                    // move the tiles under this box, then the box
+                    Vector2 c = box.transform.TransformPoint(box.offset);
+                    Vector2 half = Vector2.Scale(box.size, box.transform.lossyScale) * 0.5f;
+                    half = new Vector2(Mathf.Abs(half.x), Mathf.Abs(half.y));
+                    Vector3Int a = map.WorldToCell(c - half + Vector2.one * 0.05f), b = map.WorldToCell(c + half - Vector2.one * 0.05f);
+                    for (int x = Mathf.Min(a.x, b.x); x <= Mathf.Max(a.x, b.x); x++)
+                    for (int y = Mathf.Min(a.y, b.y); y <= Mathf.Max(a.y, b.y); y++)
+                    {
+                        var cell = new Vector3Int(x, y, 0);
+                        var tile = map.GetTile(cell);
+                        if (tile == null) continue;
+                        twinMap.SetTile(cell, tile);
+                        twinMap.SetTransformMatrix(cell, map.GetTransformMatrix(cell));
+                        map.SetTile(cell, null);
+                    }
+                    box.transform.SetParent(twinBaked, true);
+                }
+                twin.AddComponent<LockedOnly>(); // shown only while sealed
+                twin.SetActive(false);
+            }
         }
 
         private void OnDrawGizmos()

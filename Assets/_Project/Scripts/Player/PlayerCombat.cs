@@ -264,13 +264,16 @@ namespace Raccooninja
             }
         }
 
+        /// <summary>Extra attack speed from items that change during a fight (Taiko Drum): 0.2 = 20% faster.</summary>
+        public float BonusAttackSpeed { get; set; }
+
         private void StartAttack(bool forceSide = false)
         {
             CurrentAttack = forceSide ? AttackDirection.Side : AttackDirectionFromInput();
             spearSwing = HasSpear && CurrentAttack == AttackDirection.Side;
             if (!forceSide) { attackDamageMult = 1f; attackKnockbackMult = 1f; }
 
-            float speed = stats ? stats.Multiplier(StatType.AttackSpeed) : 1f;
+            float speed = (stats ? stats.Multiplier(StatType.AttackSpeed) : 1f) * (1f + BonusAttackSpeed);
             nextAttackTime = Time.time + Mathf.Max(minAttackCooldown, attackCooldown / Mathf.Max(0.1f, speed));
             attackStartTime = Time.time;
             attackActiveUntil = Time.time + attackActiveTime;

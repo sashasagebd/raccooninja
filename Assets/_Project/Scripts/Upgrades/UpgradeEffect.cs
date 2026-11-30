@@ -80,5 +80,8 @@ namespace Raccooninja
 
         /// <summary>Optional one-line live status for the dev panel (e.g. "chain 3: +15%").</summary>
         public virtual string Status(EffectContext ctx, int stacks) => null;
+
+        /// <summary>Optional short counter shown under the Ki bar (e.g. "Trophy Fangs 5: +20%"). Null = nothing.</summary>
+        public virtual string HudText(EffectContext ctx, int stacks) => null;
     }
 }

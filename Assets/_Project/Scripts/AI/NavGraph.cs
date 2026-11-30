@@ -20,11 +20,14 @@ namespace Raccooninja
     {
         public int Id;
         public float xMin, xMax, y;
+        /// <summary>Parts of this surface that are jump-through planks (Down drops through them).</summary>
+        public readonly List<(float a, float b)> OneWaySpans = new();
         public float Width => xMax - xMin;
         public bool ContainsX(float x, float pad = 0f) => x >= xMin - pad && x <= xMax + pad;
     }
 
-    public enum NavEdgeKind { Drop, Jump, Ramp }
+    /// <summary>DropThrough (Dec 2): step down through a jump-through plank (TakeoffX = LandingX).</summary>
+    public enum NavEdgeKind { Drop, Jump, Ramp, DropThrough }
 
     /// <summary>A walkable jump-through ramp (stair tiles), from one end to the other (world units).</summary>
     public struct NavRamp
@@ -68,7 +71,7 @@ namespace Raccooninja
         public bool Allows(NavEdge e) => e.Kind switch
         {
             NavEdgeKind.Ramp => true, // anything that walks can walk a ramp
-            NavEdgeKind.Drop => canDrop && -e.Rise <= (maxDrop > 0f ? maxDrop : float.MaxValue),
+            NavEdgeKind.Drop or NavEdgeKind.DropThrough => canDrop && -e.Rise <= (maxDrop > 0f ? maxDrop : float.MaxValue),
             _ => maxJumpUp > 0f && Math.Max(e.Rise, e.Climb) <= maxJumpUp && e.Gap <= maxJumpGap,
         };
     }
@@ -159,7 +162,7 @@ namespace Raccooninja
 
         private void BuildSurfaces(IList<NavBox> solids)
         {
-            var raw = new List<(float a, float b, float y)>();
+            var raw = new List<(float a, float b, float y, bool oneWay)>();
             for (int i = 0; i < solids.Count; i++)
             {
                 NavBox s = solids[i];
@@ -172,11 +175,11 @@ namespace Raccooninja
                     if (o.yMin < s.yMax + BodyClearance && o.yMax > s.yMax + 0.01f)
                         intervals = Subtract(intervals, o.xMin, o.xMax);
                 }
-                foreach (var (a, b) in intervals) raw.Add((a, b, s.yMax));
+                foreach (var (a, b) in intervals) raw.Add((a, b, s.yMax, s.oneWay));
             }
             // Merge touching pieces at the same height (floor segments next to closed door blockers, tiles…).
             raw.Sort((p, q) => p.y != q.y ? p.y.CompareTo(q.y) : p.a.CompareTo(q.a));
-            var merged = new List<(float a, float b, float y)>();
+            var merged = new List<(float a, float b, float y, List<(float, float)> oneWay)>();
             foreach (var r in raw)
             {
                 if (merged.Count > 0)
@@ -184,15 +187,22 @@ namespace Raccooninja
                     var last = merged[^1];
                     if (Math.Abs(last.y - r.y) < 0.05f && r.a <= last.b + 0.05f)
                     {
-                        merged[^1] = (last.a, Math.Max(last.b, r.b), last.y);
+                        if (r.oneWay) last.oneWay.Add((r.a, r.b));
+                        merged[^1] = (last.a, Math.Max(last.b, r.b), last.y, last.oneWay);
                         continue;
                     }
                 }
-                merged.Add(r);
+                var spans = new List<(float, float)>();
+                if (r.oneWay) spans.Add((r.a, r.b));
+                merged.Add((r.a, r.b, r.y, spans));
             }
-            foreach (var (a, b, y) in merged)
+            foreach (var (a, b, y, oneWay) in merged)
                 if (b - a >= MinSurfaceWidth)
-                    Surfaces.Add(new NavSurface { Id = Surfaces.Count, xMin = a, xMax = b, y = y });
+                {
+                    var sf = new NavSurface { Id = Surfaces.Count, xMin = a, xMax = b, y = y };
+                    sf.OneWaySpans.AddRange(oneWay);
+                    Surfaces.Add(sf);
+                }
         }
 
         private static List<(float, float)> Subtract(List<(float a, float b)> intervals, float cutA, float cutB)
@@ -226,6 +236,7 @@ namespace Raccooninja
 
         private void BuildEdges(IList<NavBox> solids)
         {
+            BuildDropThroughEdges();
             foreach (var A in Surfaces)
             foreach (var B in Surfaces)
             {
@@ -240,7 +251,15 @@ namespace Raccooninja
                         // can't walk off if something solid is right past the edge (a wall)
                         if (SolidAt(solids, edgeX + dir * 0.4f, A.y + 0.6f)) continue;
                         float land = Clamp(edgeX + dir * 1.0f, B.xMin + LandingInset, B.xMax - LandingInset);
-                        if ((land - edgeX) * dir < 0.3f || Math.Abs(land - edgeX) > DropReach) continue;
+                        if ((land - edgeX) * dir < 0.3f)
+                        {
+                            // B only sticks out a little past the edge (a ledge just under this one): a body walking off
+                            // still comes down on it, just closer in (Dec 2: these drops were thrown away)
+                            float near = edgeX + dir * 0.6f;
+                            if (near < B.xMin + 0.2f || near > B.xMax - 0.2f) continue;
+                            land = near;
+                        }
+                        if (Math.Abs(land - edgeX) > DropReach) continue;
                         // the fall column must not hit another surface first (that one gets its own edge)
                         bool intercepted = false;
                         foreach (var C in Surfaces)
@@ -302,6 +321,36 @@ namespace Raccooninja
             }
         }
 
+        /// <summary>
+        /// Drop through a jump-through plank onto the first surface below it (Dec 2: a plank floor running wall to wall
+        /// stranded every enemy on it). One edge per lower surface it can land on, at the middle of the overlap.
+        /// </summary>
+        private void BuildDropThroughEdges()
+        {
+            foreach (var A in Surfaces)
+            foreach (var (pa, pb) in A.OneWaySpans)
+            foreach (var B in Surfaces)
+            {
+                if (B == A || B.y >= A.y - 0.3f) continue;
+                float lo = Math.Max(pa + 0.5f, B.xMin + 0.5f), hi = Math.Min(pb - 0.5f, B.xMax - 0.5f);
+                if (hi < lo) continue;
+                // the part of that overlap where nothing in between catches the fall first
+                float best = float.NaN, bestScore = float.MinValue;
+                for (float x = lo; x <= hi + 0.001f; x += 0.5f)
+                {
+                    bool caught = false;
+                    foreach (var C in Surfaces)
+                        if (C != A && C != B && C.y < A.y - 0.01f && C.y > B.y + 0.01f && C.ContainsX(x, 0.5f)) { caught = true; break; }
+                    if (caught) continue;
+                    float score = -Math.Abs(x - (lo + hi) / 2f); // prefer the middle
+                    if (score > bestScore) { bestScore = score; best = x; }
+                }
+                if (float.IsNaN(best)) continue;
+                Add(new NavEdge { From = A.Id, To = B.Id, Kind = NavEdgeKind.DropThrough, TakeoffX = best, LandingX = best,
+                                  Rise = B.y - A.y, Gap = 0f });
+            }
+        }
+
         /// <summary>Ramps join the surface at their low end to the one at their high end (walked both ways).</summary>
         private void BuildRampEdges(IList<NavRamp> ramps)
         {
@@ -357,13 +406,14 @@ namespace Raccooninja
         // ------------------------------------------------------------------ queries
 
         /// <summary>The surface an agent standing with its feet at (x, y) is on, or -1.</summary>
-        public int SurfaceAt(float x, float y, float tolerance = 0.35f)
+        /// <param name="xPad">How far past a surface's end still counts (a body hanging over the edge is still on it).</param>
+        public int SurfaceAt(float x, float y, float tolerance = 0.35f, float xPad = 0.3f)
         {
             int best = -1;
             float bestDy = tolerance;
             foreach (var s in Surfaces)
             {
-                if (!s.ContainsX(x, 0.3f)) continue;
+                if (!s.ContainsX(x, xPad)) continue;
                 float dy = Math.Abs(y - s.y);
                 if (dy <= bestDy) { bestDy = dy; best = s.Id; }
             }
@@ -426,7 +476,7 @@ namespace Raccooninja
                 foreach (var e in outgoing[u])
                 {
                     if (!profile.Allows(e) || (usable != null && !usable(e))) continue;
-                    float cost = dist[u] + Math.Abs(xAt[u] - e.TakeoffX) + e.Gap + (e.Kind == NavEdgeKind.Jump ? 3f : 1f);
+                    float cost = dist[u] + Math.Abs(xAt[u] - e.TakeoffX) + e.Gap + (e.Kind == NavEdgeKind.Jump ? 3f : e.Kind == NavEdgeKind.DropThrough ? 2f : 1f);
                     if (cost < dist[e.To])
                     {
                         dist[e.To] = cost;

@@ -3,12 +3,16 @@ using UnityEngine;
 
 namespace Raccooninja
 {
-    /// <summary>The Claw Wave projectile: flies straight, hits each enemy once, stops at walls.</summary>
+    /// <summary>
+    /// The Claw Wave projectile: flies straight, hits each enemy once, stops at walls. With Rubber Band it bounces off
+    /// walls instead (a few times, harder each time, and it can hit everyone again).
+    /// </summary>
     public class ClawWave : MonoBehaviour
     {
         private EffectContext ctx;
         private Vector2 dir;
         private float speed, travelLeft, radius, percent;
+        private int bouncesLeft;
         private readonly HashSet<Health> hit = new();
         private SpriteRenderer sr;
         private Color color;
@@ -30,6 +34,7 @@ namespace Raccooninja
             w.radius = radius;
             w.percent = percent;
             w.color = color;
+            w.bouncesLeft = RubberBandEffect.Bounces;
             w.sr = go.AddComponent<SpriteRenderer>();
             w.sr.sprite = ProceduralSprites.Crescent;
             w.sr.color = color;
@@ -41,7 +46,13 @@ namespace Raccooninja
             if (ctx == null) { Destroy(gameObject); return; }
             float step = speed * Time.deltaTime;
             Vector2 pos = transform.position;
-            if (Physics2D.CircleCast(pos, radius * 0.5f, dir, step, groundMask)) { Fade(); return; }
+            RaycastHit2D wall = Physics2D.CircleCast(pos, radius * 0.5f, dir, step, groundMask);
+            if (wall)
+            {
+                if (bouncesLeft <= 0) { Fade(); return; }
+                Bounce(wall);
+                return;
+            }
             pos += dir * step;
             transform.position = pos;
             travelLeft -= step;
@@ -52,6 +63,21 @@ namespace Raccooninja
             float a = Mathf.Clamp01(travelLeft / 1.5f); // fade out over the last 1.5 units
             sr.color = new Color(color.r, color.g, color.b, color.a * a);
             if (travelLeft <= 0f) Destroy(gameObject);
+        }
+
+        private void Bounce(RaycastHit2D wall)
+        {
+            bouncesLeft--;
+            Vector2 n = wall.normal.sqrMagnitude > 0.01f ? wall.normal : -dir;
+            dir = Vector2.Reflect(dir, n).normalized;
+            if (dir.sqrMagnitude < 0.01f) dir = n;
+            transform.position = wall.centroid + n * 0.05f;
+            transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+            percent *= 1f + RubberBandEffect.DamagePerBounce;
+            travelLeft = Mathf.Max(travelLeft, RubberBandEffect.RangeAfterBounce);
+            hit.Clear(); // a fresh pass: it can hit everyone again
+            FxSprite.Ring(wall.point, 0.45f, color, 0.1f);
+            Sfx.Play("bonk", 0.35f, 0.1f, 1.6f);
         }
 
         private void Fade()

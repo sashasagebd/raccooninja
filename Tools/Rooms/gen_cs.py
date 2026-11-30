@@ -3,7 +3,7 @@ from rooms2 import SHELVED  # rooms kept but left off the floors
 R=json.load(open('rooms.json'))+json.load(open('rooms2.json'))
 specs=[]
 for r in R:
-    rows=',\n'.join('                    "%s"'%row for row in r['rows'])
+    rows=',\n'.join('                    "%s"'%row.replace('\\', '\\\\') for row in r['rows'])  # '\\' (stair down) needs escaping
     doors=', '.join('(Side.%s, %d, %d, %d)'%tuple(d) for d in r['doors'])
     doorlist=('new[] { ' + doors + ' }') if doors else 'System.Array.Empty<(Side, int, int, int)>()'
     types=', '.join('"%s"'%t for t in r['types'])

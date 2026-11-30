@@ -108,6 +108,7 @@ Tuning numbers live in the Inspector on `PlayerController` / `PlayerCombat`.
 | Jump | Space, Z / A | Variable height (release = cut), coyote time, jump buffer |
 | Attack | J, X, LMB / X | Side, up, or **down (air only → pogo)**. Hits recoil you slightly |
 | Dash | Shift, C / RT | Short, fixed distance, 1 per airtime. I-frames are an *upgrade* |
+| Sprint (Dec 2) | hold Dash | Keep holding Dash after a dash on the ground: sprint at 12 (run 8.5). Jumps keep the speed while you hold the direction; turning skids, letting go or a wall jump ends it |
 | Parry | K, V, RMB / RB | 0.20 s window. See below |
 | Focus (heal) | F, Q / Y | Hold ~0.9 s, costs **66 Ki** (doubled Nov 29, was 33), heals 1 mask. Rooted while channeling |
 
@@ -142,6 +143,7 @@ squash and stretch, and a 100 Hz physics step. Then the jump was made **floatier
 | Apex hang | speed 2.5, gravity ×0.45 while jump is held | Celeste-style hang at the top |
 | Coyote / jump buffer | 0.1 / 0.12 s | |
 | Dash | speed 22, 0.16 s, cooldown 0.45; ends sharply unless you hold the direction | |
+| Sprint | 12 (run 8.5); ground skid 90 when turning; animation 1.4× | Starts when a ground dash ends with Dash and the direction held, or on landing after an air dash still holding Dash. Ground: needs Dash + direction; air: just the direction. Ends on a wall jump, getting hurt, parrying, a wall slide/cling or a rope. No contact damage |
 | Pogo velocity | 12.5 (~2.2 bounce height) | |
 | Slash | base damage 10, cooldown 0.38, enemy knockback 16 | |
 | Parry window | **0.20 s** | |
@@ -339,6 +341,9 @@ everyone swarming.
 | **Pillbug Roller** | Trunk (inside) only (out of the Canopy Nov 28) | **Armored front:** slashes from the side it faces clang off and push you back (down-slashes and item effects get through; it turns to keep the armor toward you). Sees you on its level → curls (red, 0.45 s) and **rolls** at 10, **bouncing off walls** (3 bounces) and off ledges, armored all round except to **pogos**. Then **dizzy** 1.4 s: no armor, ×2 damage. 45 HP, threat cost 2 | Getting behind; pogo; punish windows | Roll ✘ | ✅ `Enemy_PillbugRoller` (`EnemyPillbug`) |
 | **Wasp Nest** (+ Wasps) | Canopy; Trunk (inside) | **Swarm spawner.** Hangs from a ceiling; every 3 s buzzes (red) and releases a **wasp** (max 4). Wasps (8 HP, one slash) circle you, **freeze (red, 0.4 s) and dart** in a straight line (unparryable); the nest lets **one dart at a time**. Kill the nest to stop the swarm (survivors turn **frenzied**). Wasps join the room's fight but cost no budget and drop no shinies. Nest 40 HP, threat cost 3, max 1 per room | Priorities; area-damage builds | Darts ✘ | ✅ `Enemy_WaspNest`, `Enemy_Wasp` (`EnemyWaspNest`, `EnemyWasp`) |
 | **Spore Puff** | Trunk (inside) | Rooted (immovable). When it sees you: swells (red blink) and fires a fan of 3 slow, gently homing spores every 3 s. **Spores pop with one slash.** 30 HP | Area control and positioning | Spores ✘ | ✅ `Enemy_SporePuff` |
+| **Heartwood Borer** (Dec 2) | Trunk (inside) | **Tunnels** unseen and untouchable toward you (a dust trail shows where), a **red crack** (0.6 s) on a floor about 3 from you, then **pops out** (harmless) and fights: **spear lunge** (yellow 0.5 s, reach ≈3, parryable → 1.2 s stun, ×2). After **2 lunges** it burrows again (hittable while it digs) and pops out somewhere else. 30 HP, threat cost 2, max 2 per room | Reading the floor; parry timing | Lunge ✔ | 🧪 `Enemy_HeartwoodBorer` (`EnemyHeartwoodBorer`) |
+| **Amber Slug** (Dec 2) | Trunk (inside) | Crawls at 1.2 leaving a **sap trail** (slows you, 4 s). Every 3.5 s: **orange** rear-up, then lobs **2 sap globs** in arcs (one at you, one past you): 1 mask, slashable, each leaves a **sap puddle** 3 wide for 5 s. Pogo-friendly back. 60 HP, 0.6 knockback resist, threat cost 2 | Fighting from above; moving | Globs ✘ | 🧪 `Enemy_AmberSlug` (`EnemyAmberSlug`) |
+| **Shellback Snail** (Dec 2) | Trunk (inside) | The **shell blocks slashes from behind and above** (clank, small push back); pogoing it always bounces you (a stepping stone) but does no damage. **The face is the weak spot.** Turns every 3–5 s and 0.6 s after you get behind it. Slime trail slows you. **Head jab** when you're in front within 2.5 (yellow 0.45 s, **parryable**: 1.5 s stun and the shell stops blocking, ×2 from any side). 55 HP, 0.7 knockback resist, threat cost 2 | Fighting the face; parrying to open it | Jab ✔ | 🧪 `Enemy_ShellbackSnail` (`EnemyShellbackSnail`) |
 
 **Bosses**
 
@@ -380,7 +385,9 @@ Nov 29 an encounter set with a locked enemy is skipped (see Encounter sets).
 | Canopy 1 | Ronin Rat, Caterpillar Crawler, Crow Bomber, Termite Soldier, Spore Puff (Termite + Puff moved here Nov 29, for now; Pillbug Roller is Trunk only) | — |
 | Canopy 2 | + Leaf Mantis, Bark Beetle | — |
 | Canopy 3 | + Weaver Spider (the hardest so far), Quill Brute, Wasp Nest | — |
-| Trunk (4–6) | Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis, Pillbug Roller, Wasp Nest | Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider, Leaf Mantis |
+| Trunk 1 (floor 4, Dec 2) | Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Amber Slug, Heartwood Borer | Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider, Leaf Mantis, Sniper Crow, Flying Squirrel (all Trunk floors) |
+| Trunk 2 (floor 5) | + Leaf Mantis, Weaver Spider, Pillbug Roller, Shellback Snail | |
+| Trunk 3 (floor 6) | + Quill Brute, Wasp Nest | |
 
 
 ---
@@ -451,6 +458,20 @@ rooms are kept only as test filler.
   rooms in 5 sizes. Each edge cell has 2 of 3 slots (any two rooms can always connect), and auto-built ledge +
   zigzag stairs make every raised side door reachable (steps ≤ 3.0 vs jump 3.8). Grids: Canopy 8×6 cells,
   Trunk 7×9 with trunk columns 2–4. *Use Generation V1* switches back.
+- **Item pass (Dec 2):** 8 new items (Items.md): **Firecracker Pelt** (kills can explode, chaining), **Domino Tile**
+  (overkill jumps), **Rubber Band** (waves and parried shots bounce), **Trophy Fangs** (+4% damage per enemy type
+  killed), **Stampede Horns** (sprint into enemies to launch them), **Spirit Jar** (kills store homing wisps),
+  **Taiko Drum** (combo: up to +50% damage and attack speed until hit), **Amber Coffin** (kills leave standable amber
+  blocks that shatter into shards). Items can now show a counter under the Ki bar (`UpgradeEffect.HudText`).
+  Placeholder icons in `item_icons.py`. Unity: *Raccooninja ▸ Build Upgrade Items*.
+- **AI going down (Dec 2):** enemies got confused at ledges: past the end of a surface (still touching it) they
+  thought they were nowhere, so they stopped half over the edge or turned back. Now a drop is a committed move
+  (`NavMove.Dropping`): walk straight off, then steer onto the landing spot while falling; a drop that keeps failing
+  is left out for a while, like jumps. New **drop-through-plank** edges (`NavEdgeKind.DropThrough`; the enemy stops
+  over the landing and passes through the plank for a moment), so plank floors running wall to wall no longer strand
+  enemies. Drops onto a ledge that sticks out only a little past the one above are kept now. In-game nav graphs now
+  mark planks as one-way, as the jump audit always assumed. Audit: `Tools/Tests/NavJumps` with `-- -down` (0 stranded
+  surfaces in 43 rooms; jump audit still 0 bad).
 - **Next:** hand-painted Tilemap room workflow + validator (step 4).
 
 ### Generation v3: rooms joined by corridors, Gungeon-style (decided and built Nov 28)
@@ -543,6 +564,7 @@ Guidelines for hand-made rooms (step 4) and for improving the placeholder builde
 | Jump height | 3.8 | Vertical steps **≤ 3.4** (≤ 3.0 comfortable) |
 | Flat jump distance | ~8 at full run | Gaps **≤ 5** comfortable, 6–7 = "skill jump", > 8 needs dash/double jump |
 | Dash | ~3.5 (+ jump ≈ 10) | Dash-gaps are optional or ability-gate content only |
+| Sprint jump | ≈ 11 flat (vs ≈ 8 running) | Rooms are still built and checked for running jumps, so nothing needs a sprint |
 | Double jump (Cloud Step) | +2.8 height | Only for gated pockets, never the critical path |
 | Player size | 0.8 × 1.5 | Headroom **≥ 2.5** above walkways, **≥ 5** where you jump |
 | Camera view | 24 × 13.5 | A 1×1 room (24×16) almost fits on screen; anything bigger scrolls |
@@ -632,6 +654,16 @@ sections, help platforming, or change how you fight that enemy. Preset sizes onl
 | **Mock_WebShaft** | 1×2 shaft | Canopy | Weaver Spider, Crawler; spider always, 2nd spider 60%, crawler 50% | **Plank shelves strung on one central rope**, alternating sides, so the spiders leap between shelves while you climb. An **updraft** on the right lifts you through the first shelf. Webs push you to choose the rope or a dash |
 | **Mock_RatDojo** | 1×1 pocket | Canopy | Ronin Rat; one always, a 2nd 50% | You **drop in from high side doors** into a sunken ring between two raised wood ledges. **Spike traps** in the ring's center punish standing still; a center perch the rats leap to |
 | **Mock_TermiteDescent** | 1×3 deep shaft | Trunk inside | Termite, Spore Puff, Beetle; termites 100/70%, puff 50%, beetle 60% | **Zig-zag landings** you drop down; **bark cover** on each landing against the level bolts. Termites follow you down (they never climb). A **spike trap** at the last drop edge; **ropes lead back up**; a beetle lane on the bottom floor |
+| **Mock_BorerBurrow** (Dec 2) | 1×1 | Trunk inside | Borer, Termite; A: 2 Borers · B: Borer + Termite | A hollow floor with two little mounds; **borers tunnel under it and pop out beside you**. Wood ledges get you off the floor while you read the cracks |
+| **Mock_AmberSeep** (Dec 2) | 1×1 | Trunk inside | Slug, Puff; A: Slug · B: Slug + Puff | **Sap pools on both sides of the floor**; the slug crawls the dry middle. Low planks up to door ledges, high planks above (a puff sits there): fight it from above |
+| **Mock_SnailCrossing** (Dec 2) | 1×1 | Trunk inside | Snail, Spider, Slug, Rat; A: 2 Snails · B: Snail + Spider · C (Trunk 1): Slug + Rat | A flat crossing with **bumps the snails turn at**; **drop off a ledge in front of a snail** to hit its face |
+| **Mock_KnotholeLookout** (Dec 2) | 1×1 | Trunk outcrop | Crow, Mantis, Sniper, Rat; A: Crow + Mantis · B: Sniper + Rat | Leaf platforms outside a knothole, an **updraft to a high perch**; a mantis waits while a crow bombs. A floor hole leads down |
+| **Mock_TermiteGallery** (Dec 2) | 1×1 | Trunk inside | Termite, Pillbug, Puff; A: 2 Termites · B: Pillbug + Termite | **Two tiers joined by stair ramps** (floor → raised floor → high gallery); termites snipe along each tier |
+| **Mock_SapCanal** (Dec 2) | 2×1 | Trunk inside | Slug, Beetle, Termite; A: 2 Slugs · B: Slug + Beetle, then a Termite (wave 2) | A **long sap canal** with **wood islands** (the beetle rams them) and a **plank bridge** between them |
+| **Mock_HeartwoodHall** (Dec 2) | 2×1 | Trunk inside | Borer, Brute, Rat; A: Borer + Brute (Trunk 3) · B: 2 Borers + Rat | **Ramps up to a walkway** around a big **center pillar**; borers pop out on either level, the brute rams the pillar |
+| **Mock_ShellLedges** (Dec 2) | 1×2 shaft | Trunk inside | Snail, Puff, Borer; A: 2 Snails · B: Snail + Puff · C (Trunk 1): Borer + Puff | **Snails patrol staggered ledges**; pogo their shells on the way down (always bounces), land facing one to hit its face. Ropes back up |
+| **Mock_BorerChimney** (Dec 2) | 1×2 shaft | Trunk inside | Borer, Spider; A: 2 Borers · B: Borer + Spider | **Thick bark walls** the borers bore through, **catch ledges** halfway down; they pop out wherever you land |
+| **Mock_SapFalls** (Dec 2) | 1×3 deep shaft | Trunk inside | Slug, Snail, Termite, Borer; A: Slug + Snail + Termite · B: Slug + 2 Snails · C (Trunk 1): Slug + Termite + Borer | A long drop past **sappy rest ledges** and **thorny walls**, **pogo orbs in the lane**; the fight is at the bottom. Ropes back up beside the lane |
 
 **Needs:** run *Build Enemies* first (the markers point at the Quill Brute and Weaver Spider prefabs).
 
@@ -1601,6 +1633,7 @@ Conventions:
 - [x] Layered parallax backgrounds + foreground silhouettes (Terraria/Silksong style, see §7): Canopy first pass Nov 28
 - [ ] Dappled lighting; Trunk/Roots background sets; foreground fade behind the player
 - [~] Boss 1: the Nest Mother, built Nov 30 (placeholder art, plain arena), needs playtesting
+- [~] Trunk (Dec 2): 3 new enemies, 10 mock rooms, the full run (Canopy, Nest Mother, Trunk 1–3, victory); no Trunk boss yet
 - [ ] Main menu, pause, settings (rebind controls)
 - [ ] Playtest with 5 people and watch where they die and what they ignore
 
@@ -1937,6 +1970,20 @@ straight into the project. Hand-made files with the same names replace them.
 - **Drag-and-drop spawn markers (Dec 1):** in an open hand room, dropping an `Enemy_*` prefab into the Scene view or
   Hierarchy turns it into an `EnemySpawnMarker` for that enemy (feet snapped to the tile line; flyers keep the spot), in
   the set shown by "Show in Scene" (A for all), wave 1 (`Editor/EnemyDropToMarker.cs`).
+- **Trunk pass (Dec 2):** three new Trunk enemies (§4, Enemies.md): the **Heartwood Borer** (tunnels, red crack, pops
+  out, 2 parryable spear lunges, burrows again), the **Amber Slug** (sap trail, lobbed sap globs that leave puddles;
+  sap patches are `GooPatch`) and the **Shellback Snail** (shell blocks slashes from behind and above, the face is the
+  weak spot, a parried jab opens the shell). **10 Trunk mock rooms** (§5 table; 8 built around the new enemies; the first
+  mock rooms with stair ramps). Trunk enemies now **unlock floor by floor** (§4 table). **Full run:** Canopy 1–3, the
+  Nest Mother, Trunk 1–3 (V3, dark amber backdrop, shops on Trunk 2 and 3), then victory; no Trunk boss yet. The old
+  greybox Trunk_*/Outcrop_* rooms stay as filler at weight 0.35. Art: placeholder sprites (`trunk_enemies.py`).
+  Unity: *Raccooninja ▸ Build Enemies*, then *Room Tools ▸ Build Mockup Rooms*, then *Raccooninja ▸ Wire Full Run
+  (Canopy, Boss, Trunk)*.
+- **Sprint (Dec 2):** hold Dash after a dash to sprint at 12 (run 8.5); sprint jumps keep the speed while you hold the
+  direction, turning skids, wall jumps don't carry it, no contact damage. Dust at your feet, faster run animation (§3).
+- **Lock Spikes (Dec 2):** no longer all pop up when a fight starts (they kept popping up under you). Spikes within 2.5
+  of an open door (or exit) rise when the room seals and drop when it clears, and wait until you've stepped off them;
+  every other Lock Spike is there from the start (`Room.SplitLockSpikes`, `LockedOnly.AlwaysShown`).
 - **Next:** playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**

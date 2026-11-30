@@ -34,6 +34,9 @@ The game plays them by file name (`Sfx.Play("slash")`), so a better `slash.wav` 
   `cm_preview.png`. Aseprite is at `~/src/aseprite/build/bin/aseprite`.
 - `nest_mother.py` (Nov 30): Boss 1, the Nest Mother (64×56: idle, crouch, air, spray, screech, stuck, dash). Same flow:
   `nm_meta.json`, `nm_preview.png`.
+- `trunk_enemies.py` (Dec 2): the Trunk's Heartwood Borer (32×24: idle, windup, lunge, emerge, burrow, stunned), Amber
+  Slug (40×28: idle, rear, spit) and Shellback Snail (36×28: idle, tuck, windup, jab, stunned). Same flow: `tr_meta.json`,
+  `tr_preview.png`.
 - `make_enemy_tags.lua` builds one enemy file from its PNGs. Parameters are dir, name, out, w, h, frames, dur (comma
   list), pal (comma list of hex colors) and tags (`idle:1-2,windup:3-3`).
 
@@ -90,6 +93,8 @@ takeoff spots. Run after changing room layouts or enemy sizes/jump profiles:
 (add `-- <room> -v` to list a room's left-out jumps and surfaces, `-why` for what each arc hits).
 - **bad** = a planned jump that wouldn't land: must be 0. **left out** = no clean arc for that body (a platform overhead, a
   post too tall): the enemy routes around it, which is fine unless it strands an enemy (check the room in Unity).
+- `-- -down`: lists surfaces an enemy (the Ronin Rat) has no way down from (walk-off drops, plank drop-throughs,
+  jumps): must be 0.
 - Enemy body sizes and jump profiles are a table at the top of `Program.cs` (copy them from the prefabs when they change).
 
 ## Mock-up rooms: `Rooms/`

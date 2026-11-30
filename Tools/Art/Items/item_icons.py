@@ -128,6 +128,23 @@ ICONS = {
                 ".KKKKpKKKKK.", ".KKwKwKwKwK.", "..KwKwKwKK..", "...KKKKKK...", "....p..p....", "............"],
  'RippleCharm': ["......c.....", ".....cCc....", ".....cCc....", "......c.....", "............", "..cccccccc..",
                  ".c........c.", "c..cccccc..c", ".c........c.", "..cccccccc..", "............", "............"],
+ # ---- Dec 2 batch
+ 'FirecrackerPelt': ["........Y...", ".......YyY..", "........b...", ".......b....", "....rrrr....", "...rRRRRr...",
+                     "...rrrrrr...", "...ryyyyr...", "...rrrrrr...", "...rRRRRr...", "...rrrrrr...", "....rrrr...."],
+ 'DominoTile': ["...wwwwww...", "...wkwwkw...", "...wwwwww...", "...wkwwkw...", "...wwwwww...", "...KKKKKK...",
+                "...wwwwww...", "...wkwwkw...", "...wwkkww...", "...wkwwkw...", "...wwwwww...", "............"],
+ 'RubberBand': ["............", "..RRRRRRRR..", ".R........R.", "R..........R", ".R........R.", "..RRRRRRRR..",
+                "............", "c.....c.....", ".c...c.c....", "..c.c...c.c.", "...c.....c..", "............"],
+ 'SpiritJar': ["..G....C....", ".GmG..CmC...", "..G....C....", "...bbbbbb...", "....KKKK....", "...CmmmmC...",
+               "..CmGmmGmC..", "..CmmmmmmC..", "..CmmGmmmC..", "..CmmmmmmC..", "...CCCCCC...", "............"],
+ 'TrophyFangs': ["b..........b", ".b........b.", "..bbbbbbbb..", "..w..ww..w..", "..w.wwww.w..", "..w.wwww.w..",
+                 "...w.ww.w...", ".....ww.....", "......w.....", "............", "............", "............"],
+ 'TaikoDrum': ["y.........y.", ".y.......y..", "..y.....y...", "..wwwwwwww..", ".rwwwwwwwwr.", ".rrrrrrrrrr.",
+               ".rRrRrRrRrr.", ".rrrrrrrrrr.", ".rRrRrRrRrr.", ".rrrrrrrrrr.", "..wwwwwwww..", "............"],
+ 'StampedeHorns': ["s..........s", "s..........s", "ws........sw", "ws........sw", ".wb......bw.", ".wwb....bww.",
+                   "..wwbbbbww..", "...bBBBBb...", "...bBBBBb...", "....bbbb....", "............", "............"],
+ 'AmberCoffin': ["............", ".aaaaaaaaaa.", ".aYaaaaaaaa.", ".aYaaAAaaaa.", ".aaaAkkAaaa.", ".aaAkkkkAaa.",
+                 ".aaAkkkkAaa.", ".aaaAkkAaaa.", ".aaakaakaaa.", ".aaaaaaaaaA.", ".AaaaaaaaaA.", ".AAAAAAAAAA."],
 }
 
 def build(rows):

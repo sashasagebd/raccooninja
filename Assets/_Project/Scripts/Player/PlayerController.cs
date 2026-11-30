@@ -43,6 +43,12 @@ namespace Raccooninja
         [SerializeField] private float dashSpeed = 22f;
         [SerializeField] private float dashDuration = 0.16f;
         [SerializeField] private float dashCooldown = 0.45f;
+
+        [Header("Sprint (Dec 2)")]
+        [Tooltip("Keep holding Dash after a dash on the ground and you sprint at this speed (run is maxSpeed).")]
+        [SerializeField] private float sprintSpeed = 12f;
+        [Tooltip("How quickly a sprint skids to a stop when you turn around on the ground.")]
+        [SerializeField] private float sprintSkidDecel = 90f;
         [SerializeField] private float dashBuffer = 0.1f;
 
         [Header("Wall Runner's Wraps (item: wall slide + wall jump)")]
@@ -195,6 +201,15 @@ namespace Raccooninja
         public int MaxAirDashes => 1 + (stats ? Mathf.RoundToInt(stats.Get(StatType.ExtraAirDashes)) : 0);
         /// <summary>Glider Leaf: falling slowly with Jump held.</summary>
         public bool IsGliding { get; private set; }
+        /// <summary>
+        /// Sprinting (Dec 2): hold Dash after a dash and you keep going at sprint speed. On the ground it lasts while you
+        /// hold Dash and the direction; a jump keeps it in the air while you hold the direction (landing still holding
+        /// Dash keeps it going). Turning, letting go, a wall jump, getting hurt or grabbing a rope ends it.
+        /// </summary>
+        public bool IsSprinting { get; private set; }
+        private int sprintDir;
+        private bool sprintArmed;  // a dash happened and Dash is still held: sprint once you're on the ground
+        private float nextSprintDustAt;
         /// <summary>Wall Cling Claws: hanging on a wall (WallSide) or a ceiling.</summary>
         public bool IsClinging { get; private set; }
         public bool IsClingingToCeiling { get; private set; }
@@ -258,7 +273,7 @@ namespace Raccooninja
             RestoreDropThrough(now);
 
             // --- Rope: climbing replaces normal movement ---
-            if (!IsDashing && !IsMantling && UpdateRope(ref v, now)) return;
+            if (!IsDashing && !IsMantling && UpdateRope(ref v, now)) { IsSprinting = false; return; }
 
             // --- Jump-through platforms: Down while standing on one drops you through it ---
             bool downHeld = input.Move.y < 0f;
@@ -306,15 +321,20 @@ namespace Raccooninja
             // --- Wall Runner's Wraps: touching a wall in the air (slide, wall jump, dash refresh) ---
             UpdateWall(moveX);
 
+            UpdateSprint(moveX, controlLocked, now);
+
             // --- Horizontal ---
             if (!controlLocked && now >= wallJumpLockUntil)
             {
                 float speedBonus = stats ? Mathf.Min(stats.Get(StatType.MoveSpeed), maxMoveSpeedBonus) : 0f;
-                float target = moveX * maxSpeed * (1f + speedBonus) * surfaceSpeedMultiplier + wind.x;
+                float top = IsSprinting ? sprintSpeed : maxSpeed;
+                float target = moveX * top * (1f + speedBonus) * surfaceSpeedMultiplier + wind.x;
                 bool accelerating = Mathf.Abs(target) > 0.01f;
                 bool turning = accelerating && v.x * target < 0f;
                 float rate;
-                if (turning) rate = turnAccel;
+                // turning out of a sprint on the ground: a short skid instead of the instant turnaround
+                if (turning && IsGrounded && Mathf.Abs(v.x) > maxSpeed + 0.5f) rate = sprintSkidDecel;
+                else if (turning) rate = turnAccel;
                 else if (accelerating) rate = IsGrounded ? groundAccel : airAccel;
                 else rate = IsGrounded ? groundDecel : airDecel;
                 v.x = Mathf.MoveTowards(v.x, target, rate * dt);
@@ -343,6 +363,8 @@ namespace Raccooninja
                     v = new Vector2(-WallSide * wallJumpVelocity.x, wallJumpVelocity.y);
                     SetFacing(-WallSide);
                     wallJumpLockUntil = now + wallJumpLock;
+                    IsSprinting = false; // wall jumps don't carry a sprint (decided Dec 2)
+                    sprintArmed = false;
                     airJumpsUsed = 0;
                     isJumping = true;
                     jumpWasCut = false;
@@ -699,6 +721,34 @@ namespace Raccooninja
             }
         }
 
+        /// <summary>Starts, keeps or ends the sprint (see <see cref="IsSprinting"/>).</summary>
+        private void UpdateSprint(float moveX, bool controlLocked, float now)
+        {
+            if (!input.DashHeld) sprintArmed = false;
+            int dir = Mathf.Abs(moveX) > 0.1f ? (int)Mathf.Sign(moveX) : 0;
+            if (hurtLock || Rooted || IsWallSliding || IsClinging) { IsSprinting = false; return; }
+            if (controlLocked) return; // a slash's recoil: the sprint picks up again right after
+            if (IsSprinting)
+            {
+                // ground: hold Dash and the direction; air: just the direction (a sprint jump keeps its speed)
+                bool keep = dir == sprintDir && (!IsGrounded || input.DashHeld);
+                if (!keep) IsSprinting = false;
+            }
+            else if (sprintArmed && IsGrounded && dir != 0 && input.DashHeld)
+            {
+                IsSprinting = true; // e.g. you air-dashed and landed still holding Dash
+                sprintDir = dir;
+            }
+            // dust at your feet while sprinting on the ground
+            if (IsSprinting && IsGrounded && now >= nextSprintDustAt)
+            {
+                nextSprintDustAt = now + 0.1f;
+                Vector2 feet = new(col.bounds.center.x - sprintDir * 0.3f, col.bounds.min.y + 0.1f);
+                FxSprite.Spawn(ProceduralSprites.SoftCircle, feet, Vector2.one * 0.25f, Vector2.one * 0.55f,
+                               new Color(0.85f, 0.8f, 0.7f, 0.5f), 0.25f);
+            }
+        }
+
         private void UpdateState(Vector2 v)
         {
             if (hurtLock) State = MoveState.Hurt;
@@ -719,6 +769,8 @@ namespace Raccooninja
             dashEndTime = Time.time + dashDuration * (stats ? stats.Multiplier(StatType.DashDistance) : 1f) * bonus;
             nextDashTime = Time.time + dashCooldown;
             if (!IsGrounded) airDashesUsed++;
+            sprintArmed = true; // keep holding Dash to sprint once you're on the ground
+            IsSprinting = false;
             if (health && stats && stats.Get(StatType.DashInvulnerable) > 0f) health.SetInvulnerable(true);
             State = MoveState.Dash;
             DashStarted?.Invoke(direction);
@@ -735,7 +787,10 @@ namespace Raccooninja
             IsDashing = false;
             // Stop sharply at the end of a dash, keeping run speed only if you're still holding that way.
             bool holding = input.Move.x != 0f && (int)Mathf.Sign(input.Move.x) == dashDirection;
-            v = new Vector2(holding ? dashDirection * maxSpeed : 0f, 0f);
+            // Still holding Dash after a dash on the ground: straight into a sprint
+            bool sprint = holding && IsGrounded && input.DashHeld;
+            if (sprint) { IsSprinting = true; sprintDir = dashDirection; }
+            v = new Vector2(holding ? dashDirection * (sprint ? sprintSpeed : maxSpeed) : 0f, 0f);
             if (health) health.SetInvulnerable(false);
             DashEnded?.Invoke();
         }

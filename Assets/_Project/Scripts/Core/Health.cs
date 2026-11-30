@@ -34,6 +34,8 @@ namespace Raccooninja
         public Func<DamageInfo, float> HitMultiplier;
         /// <summary>Extra seconds of invulnerability after a hit (Thick Fur).</summary>
         public float BonusInvulnerability { get; set; }
+        /// <summary>Damage past 0 health on the killing hit (Domino Tile). 0 if the last hit didn't kill.</summary>
+        public int LastOverkill { get; private set; }
 
         /// <summary>Return true to swallow the hit (e.g., parry). Called before invulnerability checks.</summary>
         public Func<DamageInfo, bool> DamageInterceptor;
@@ -69,7 +71,9 @@ namespace Raccooninja
 
             float scale = IncomingDamageMultiplier * (HitMultiplier != null ? HitMultiplier(info) : 1f);
             info.Amount = Mathf.Max(1, Mathf.FloorToInt(info.Amount * scale + 0.5f));
+            int before = Current;
             if (!InfiniteHealth) Current = Mathf.Max(0, Current - info.Amount);
+            LastOverkill = Current == 0 ? Mathf.Max(0, info.Amount - before) : 0;
             invulnerableUntil = Time.time + invulnerabilityTime + BonusInvulnerability;
             Damaged?.Invoke(info);
             HealthChanged?.Invoke();

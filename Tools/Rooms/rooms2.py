@@ -249,6 +249,139 @@ r = room('Mock_BossNest', (2, 2), 'Canopy',
 r.allowed = ['Boss']
 r.put(4, 1, 'P'); r.put(24, 1, 'R')
 
+# ============================================================== Trunk rooms (Dec 2)
+# Built around the three new Trunk enemies: h Heartwood Borer, g Amber Slug, s Shellback Snail. Trunk unlocks:
+# Trunk 1 = Termite, Beetle, Puff, Rat, Slug, Borer (+ the outcrop regulars); Trunk 2 = + Mantis, Spider, Pillbug,
+# Snail; Trunk 3 = + Brute, Wasp Nest. Snail rooms carry a set C without snails so they still fight on Trunk 1.
+ENEMY.update({'h': (200, 170, 120), 'g': (240, 160, 40), 's': (150, 170, 140)})
+
+# Borer Burrow (1x1): a hollow floor; borers bore under it and pop out beside you; wood ledges to get off the floor
+r = room('Mock_BorerBurrow', (1, 1), 'TrunkInside',
+         'borer burrow: borers tunnel under the floor and pop out beside you; read the red crack, parry the spear, use the ledges',
+         ['HeartwoodBorer', 'TermiteSoldier'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 1)])
+r.put(6, 1, 'B'); r.put(17, 1, 'B')                        # little mounds: hop them
+r.fill(2, 6, 4, 4, 'W'); r.fill(17, 21, 4, 4, 'W')         # ledges (the drop lane x10-13 stays clear)
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('h', 8, 1); r.spawn('h', 15, 1)
+r.spawn('h', 15, 1, set='B'); r.spawn('e', 4, 5, set='B')
+
+# Amber Seep (1x1): sap pools on both sides of the floor; the slug crawls the dry middle; fight it from above
+r = room('Mock_AmberSeep', (1, 1), 'TrunkInside',
+         'amber seep: sap pools on both sides of the floor; the slug crawls the dry middle while you fight from planks and ledges',
+         ['AmberSlug', 'SporePuff'], [('Left', 0, 0, 1), ('Right', 0, 0, 1), ('Up', 0, 0, 1)])
+r.fill(1, 5, 1, 1, '~'); r.fill(18, 22, 1, 1, '~')         # the sap pools
+r.fill(1, 4, 5, 5, 'W'); r.fill(19, 22, 5, 5, 'W')         # ledges under the doors
+r.fill(5, 8, 3, 3, '_'); r.fill(15, 18, 3, 3, '_')         # low planks: floor → ledge
+r.fill(3, 7, 8, 8, '_'); r.fill(16, 20, 8, 8, '_')         # high planks (a puff sits up there)
+r.put(2, 6, 'P'); r.put(11, 1, 'R')
+r.spawn('g', 12, 1)
+r.spawn('g', 12, 1, set='B'); r.spawn('p', 17, 9, set='B')
+
+# Snail Crossing (1x1): a flat crossing; snails turn at the bumps; drop off the ledges in front of a snail's face
+r = room('Mock_SnailCrossing', (1, 1), 'TrunkInside',
+         'snail crossing: shells block from behind and above, so drop off a ledge in front of a snail and hit its face',
+         ['ShellbackSnail', 'WeaverSpider', 'AmberSlug', 'RoninRat'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 1)])
+r.put(6, 1, 'B'); r.put(17, 1, 'B')                        # bumps: the snails turn at them
+r.fill(2, 6, 4, 4, 'W'); r.fill(17, 21, 4, 4, 'W')         # ledges over the bumps
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('s', 9, 1); r.spawn('s', 14, 1)
+r.spawn('s', 12, 1, set='B'); r.spawn('w', 19, 5, set='B')
+r.spawn('g', 12, 1, set='C'); r.spawn('r', 4, 5, set='C')
+
+# Knothole Lookout (1x1 outcrop): leaf platforms off a knothole, an updraft to a high perch; crow overhead
+r = room('Mock_KnotholeLookout', (1, 1), 'TrunkOutcrop',
+         'knothole lookout: leaf platforms outside a knothole, an updraft to a high perch; a mantis waits while a crow bombs',
+         ['CrowBomber', 'LeafMantis', 'SniperCrow', 'RoninRat'], [('Left', 0, 0, 0), ('Right', 0, 0, 1), ('Down', 0, 0, 1)])
+r.fill(18, 22, 5, 5, 'W')                                  # ledge under the right door
+r.fill(3, 7, 4, 4, '-'); r.fill(9, 14, 8, 8, '-')          # leaf platforms
+r.fill(15, 16, 1, 9, 'A')                                  # updraft
+r.fill(16, 21, 11, 11, '-')                                # the high perch
+r.put(2, 1, 'P'); r.put(20, 6, 'R')
+r.spawn('k', 11, 12); r.spawn('m', 5, 5)
+r.spawn('x', 18, 12, set='B'); r.spawn('r', 5, 5, set='B')
+
+# Termite Gallery (1x1): two tiers joined by stair ramps; termites snipe from the gallery and the raised floor
+r = room('Mock_TermiteGallery', (1, 1), 'TrunkInside',
+         'termite gallery: a raised floor and a high gallery joined by stair ramps; termites snipe along each tier',
+         ['TermiteSoldier', 'PillbugRoller', 'SporePuff'], [('Left', 0, 0, 0), ('Right', 0, 0, 1), ('Left', 0, 0, 2)])
+r.fill(11, 22, 1, 4, 'W')                                  # the raised floor (stand on y5)
+for i in range(4): r.put(7 + i, 1 + i, '/')                # ramp: floor → raised floor
+r.fill(1, 6, 9, 9, 'W')                                    # the gallery (stand on y10)
+for i in range(5): r.put(7 + i, 9 - i, '\\')               # ramp: raised floor → gallery
+r.put(2, 1, 'P'); r.put(16, 5, 'R')
+r.spawn('e', 17, 5); r.spawn('e', 5, 10)
+r.spawn('u', 15, 5, set='B'); r.spawn('e', 5, 10, set='B')
+
+# Sap Canal (2x1): a sap channel along the floor, wood islands, a plank bridge; slugs crawl the canal
+r = room('Mock_SapCanal', (2, 1), 'TrunkInside',
+         'sap canal: a long sap channel with wood islands and a plank bridge; slugs crawl the canal and lob sap at you',
+         ['AmberSlug', 'BarkBeetle', 'TermiteSoldier'],
+         [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 0, 0, 1), ('Up', 1, 0, 1)])
+r.fill(15, 41, 1, 1, '~')                                  # the canal
+r.fill(15, 19, 1, 2, 'W'); r.fill(29, 33, 1, 2, 'W')       # wood islands (the beetle rams them)
+r.fill(20, 28, 5, 5, '_')                                  # the bridge between them
+r.fill(39, 44, 3, 3, '_')                                  # a low plank over the far canal
+r.put(2, 1, 'P'); r.put(24, 6, 'R')
+r.spawn('g', 24, 1); r.spawn('g', 38, 1)
+r.spawn('g', 24, 1, set='B'); r.spawn('b', 8, 1, set='B'); r.spawn('e', 31, 3, set='B', wave=2)
+
+# Heartwood Hall (2x1): ramps up to a mid walkway around a big center pillar
+r = room('Mock_HeartwoodHall', (2, 1), 'TrunkInside',
+         'heartwood hall: ramps up to a walkway around a center pillar; borers pop out on either level, the brute rams the pillar',
+         ['HeartwoodBorer', 'QuillBrute', 'RoninRat'],
+         [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 0, 0, 0), ('Up', 1, 0, 2)])
+r.fill(22, 25, 1, 10, 'B')                                 # the pillar (stand on top at y11)
+r.fill(14, 21, 6, 6, 'W'); r.fill(26, 33, 6, 6, 'W')       # the walkway (stand on y7)
+for i in range(6): r.put(8 + i, 1 + i, '/')                # left ramp up
+for i in range(6): r.put(34 + i, 6 - i, '\\')              # right ramp down
+r.put(2, 1, 'P'); r.put(17, 7, 'R')
+r.spawn('h', 12, 1); r.spawn('q', 31, 1)
+r.spawn('h', 12, 1, set='B'); r.spawn('h', 37, 1, set='B'); r.spawn('r', 23, 11, set='B')
+
+# Shell Ledges (1x2 shaft): snails patrol staggered ledges; shells are stepping stones (pogo them); land facing one to hit it
+r = room('Mock_ShellLedges', (1, 2), 'TrunkInside',
+         'shell ledges: snails patrol staggered ledges down a shaft; pogo their shells on the way down, land facing one to hit its face',
+         ['ShellbackSnail', 'SporePuff', 'HeartwoodBorer'],
+         [('Up', 0, 0, 1), ('Right', 0, 0, 1), ('Left', 0, 1, 0)])
+r.fill(1, 7, 5, 5, 'W'); r.fill(16, 22, 10, 10, 'W'); r.fill(1, 7, 15, 15, 'W')
+r.fill(16, 22, 20, 20, 'W'); r.fill(1, 7, 25, 25, 'W')     # the ledges (the drop lane x10-13 stays clear)
+r.rope(8, 1, 25); r.rope(15, 1, 20)                        # ropes back up beside the ledges
+r.put(3, 1, 'P'); r.put(12, 1, 'R')
+r.spawn('s', 4, 16); r.spawn('s', 19, 11)
+r.spawn('s', 4, 16, set='B'); r.spawn('p', 19, 21, set='B')
+r.spawn('h', 12, 1, set='C'); r.spawn('p', 4, 26, set='C')
+
+# Borer Chimney (1x2 shaft): thick bark walls the borers tunnel through; a catch ledge on each side halfway down
+r = room('Mock_BorerChimney', (1, 2), 'TrunkInside',
+         'borer chimney: thick bark walls the borers bore through, catch ledges halfway down; they pop out wherever you land',
+         ['HeartwoodBorer', 'WeaverSpider'],
+         [('Up', 0, 0, 1), ('Right', 0, 0, 1), ('Left', 0, 1, 0)])
+r.fill(1, 3, 4, 30, 'B')                                   # left bark wall (a nook under it by the door)
+r.fill(19, 22, 4, 20, 'B'); r.fill(19, 22, 25, 30, 'B')    # right bark wall, the door ledge on top of the lower part
+r.fill(4, 8, 14, 14, 'W'); r.fill(15, 18, 14, 14, 'W')     # catch ledges
+r.fill(15, 18, 17, 17, 'W')                                # step up to the door ledge
+r.rope(9, 1, 14); r.rope(14, 1, 14)
+r.put(5, 1, 'P'); r.put(12, 1, 'R')
+r.spawn('h', 6, 15); r.spawn('h', 16, 1)
+r.spawn('h', 6, 15, set='B'); r.spawn('w', 16, 15, set='B')
+
+# Sap Falls (1x3): a long drop; sap on the rest ledges, thorns on the walls, pogo orbs in the lane; the fight is at the bottom
+r = room('Mock_SapFalls', (1, 3), 'TrunkInside',
+         'sap falls: a long drop past sappy rest ledges and thorny walls, orbs in the lane; slug and snails wait at the bottom',
+         ['AmberSlug', 'ShellbackSnail', 'TermiteSoldier', 'HeartwoodBorer'],
+         [('Up', 0, 0, 1), ('Right', 0, 0, 0), ('Left', 0, 2, 0), ('Right', 0, 2, 0)])
+r.fill(2, 7, 10, 10, 'W'); r.fill(16, 21, 18, 18, 'W'); r.fill(2, 7, 26, 26, 'W')
+r.fill(17, 22, 32, 32, 'W'); r.fill(2, 7, 40, 40, 'W')     # rest ledges, alternating sides
+r.fill(16, 18, 19, 19, '~'); r.fill(2, 4, 27, 27, '~')     # sap on two of them
+r.fill(1, 1, 13, 24, 'X'); r.fill(1, 1, 29, 38, 'X'); r.fill(22, 22, 20, 30, 'X')   # thorns on the walls
+r.put(11, 22, 'O'); r.put(12, 36, 'O')                     # pogo orbs in the lane
+r.rope(8, 1, 40); r.rope(15, 1, 32)                        # ropes back up, beside the lane
+r.put(5, 1, 'B'); r.put(19, 1, 'B')                        # bumps on the bottom floor
+r.put(2, 1, 'P'); r.put(12, 1, 'R')
+r.spawn('g', 17, 1); r.spawn('s', 19, 19); r.spawn('e', 5, 11)
+r.spawn('g', 17, 1, set='B'); r.spawn('s', 19, 19, set='B'); r.spawn('s', 4, 27, set='B')
+r.spawn('g', 17, 1, set='C'); r.spawn('e', 5, 11, set='C'); r.spawn('h', 8, 1, set='C')
+
 # Shelved rooms: kept and still checked, but built with *Shelved* on, so they're left off every floor.
 # (Nov 28: the 2×2 arenas and Spore Spring were shelved, then deleted.)
 SHELVED = {'Mock_BossNest'}  # the boss arena: only Floor_Boss1 uses it

@@ -184,7 +184,8 @@ namespace Raccooninja
             else if (combat && combat.IsParrying) next = parry;
             Play(next);
             // climbing: the cycle only plays while moving along the rope
-            Animator.speed = controller.State == MoveState.Climb && Mathf.Abs(controller.ClimbSpeed) < 0.1f ? 0f : 1f;
+            Animator.speed = controller.State == MoveState.Climb && Mathf.Abs(controller.ClimbSpeed) < 0.1f ? 0f
+                           : controller.State == MoveState.Run && controller.IsSprinting ? 1.4f : 1f; // sprint: faster legs
         }
 
         /// <summary>Play an action animation by tag once (items use this: "tail_whip", "ki_burst", "throw", "wall_jump").

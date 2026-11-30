@@ -25,6 +25,10 @@ Threat cost, spawn spot and max per room are in each enemy's script.
 **Canopy unlocks (Nov 29):** floor 1 = Rat, Caterpillar, Crow, Termite, Puff · floor 2 = + Mantis, Beetle, Sniper Crow,
 Bat Roost, Tongue Frog · floor 3 = + Spider, Brute, Nest, Flying Squirrel. (Termite and Puff moved to floor 1 on Nov 29, for now.) Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
 
+**Trunk unlocks (Dec 2):** Trunk 1 = Termite, Beetle, Puff, Rat, **Amber Slug, Heartwood Borer** · Trunk 2 = + Mantis,
+Spider, Pillbug, **Shellback Snail** · Trunk 3 = + Brute, Wasp Nest. Outcrops: Rat, Crow, Caterpillar, Spider, Mantis,
+Sniper Crow, Flying Squirrel (these count as unlocked on every Trunk floor).
+
 **AI v3 (Nov 30, see GameDesign §4):** enemies must see you first (shouts and combat noise alert allies within 6;
 waves 2+ arrive alerted; after 8 s the rest wake one by one) and never lose you once alerted. **Sneak attack:** the
 first slash on an unaware enemy deals ×2 (testing). **Melee slots by weight** (Brute 2, others 1): 2 on floors 1–2, 3 on
@@ -40,7 +44,8 @@ pit isn't stuck there. Thorns and sap still only affect you.
 
 **Contents:** Caterpillar Crawler · Crow Bomber · Spore Puff · Ronin Rat · Weaver Spider · Bark Beetle ·
 Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp) · Sniper Crow · Bat Roost (+ Bat) ·
-Tongue Frog · Flying Squirrel · **Boss: The Nest Mother**
+Tongue Frog · Flying Squirrel · **Trunk (Dec 2): Heartwood Borer · Amber Slug · Shellback Snail** ·
+**Boss: The Nest Mother**
 
 ---
 
@@ -303,6 +308,63 @@ Tongue Frog · Flying Squirrel · **Boss: The Nest Mother**
 - **Counterplay:** parry the swoop (1.2 s stun, ×2 damage); a hit knocks it off its wall.
 - **Teaches:** parrying an attack from above.
 
+## Heartwood Borer
+**Trunk inside (from Trunk 1) · Melee · max 2 per room · 🧪 new (Dec 2)**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 30 | 0.3 (none mid-lunge) | 2 | 3 | Floor (starts inside the wood) | Tunnels to you (7/s); walks 2.6 |
+
+- **Size:** a grub with a spear mandible (hitbox 1.1 × 0.8).
+- **Tunnel:** starts hidden under its spawn point; once it notices you it bores toward you, **unseen and untouchable**.
+  A trail of dust shows where it is (only where it's in or next to the wood).
+- **Pop out:** picks a floor about 3.2 from you (its own side first, then the other; needs room to stand, inside the
+  room), shows a **red crack** for 0.6 s, then pops out with a hop. Popping out doesn't hurt.
+- **Spear lunge:** in reach (3 across, 1.5 up/down), takes a melee slot: **yellow** tell 0.5 s, then lunges at 9 for
+  0.18 s with a long thin spear (1.9 long). **Parryable.** 1 mask, knockback 11. Recovers 0.5 s between lunges.
+- **Burrow:** after **2 lunges** (or 3.5 s without getting one off, or you get far away) it digs back in (0.45 s, you
+  can hit it while it digs), then tunnels to a new spot near you.
+- **Parry:** stunned 1.2 s, ×2 damage. A stagger only works while it's out.
+- **Teaches:** watch the floor, parry timing.
+- **Hits to kill:** 3 · 3 · 2 · 2 · 2 · 2 · staggered 2 · elite 54 HP: 6 hits
+
+## Amber Slug
+**Trunk inside (from Trunk 1) · Ranged · 🧪 new (Dec 2)**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 60 | 0.6 | 2 | 4 | Floor (≥ 4 wide) | Crawls 1.2, stays on its floor |
+
+- **Size:** long and low (hitbox 1.6 × 0.9).
+- **Sap trail:** a sap patch (1.3 wide, lasts 4 s) every 0.9 it crawls. Sap slows your run and weakens your jump.
+- **Crawl:** once it's seen you, crawls toward you but stops 3 away (it's a spitter).
+- **Sap globs:** every 3.5 s (±15%; the first after 1.2–2.4 s) when it can see you within 12: **orange** rear-up tell
+  0.55 s, then lobs **2 globs** in arcs, one at you and one 2.2 past you. A glob is 1 mask (knockback 7), can be
+  slashed apart, and leaves a **sap puddle** 3 wide for 5 s where it lands.
+- **Its back is a fine pogo target:** fight it from above.
+- **Teaches:** stay off the floor, keep moving.
+- **Hits to kill:** 6 · 5 · 4 · 4 · 3 · 3 · elite 108 HP: 11 hits
+
+## Shellback Snail
+**Trunk inside (from Trunk 2) · Melee · 🧪 new (Dec 2)**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 55 | 0.7 | 2 | 4 | Anywhere (≥ 4 wide) | Crawls 1.0, patrols its own surface |
+
+- **Size:** a big shell on a foot (hitbox 1.4 × 1.0).
+- **The shell:** slashes from **behind** or **above**, and every down-slash, **clank off** (no damage, you're pushed back
+  7; a pogo just bounces). Pogoing the shell **always** bounces you, like an orb (it doesn't use up your enemy pogos),
+  so shells are stepping stones. **Its face is the weak spot.** Item effects aren't blocked.
+- **Turning:** turns around every 3–5 s (a 0.3 s tuck), and turns to face you 0.6 s after you get behind it (on its
+  level, within 7).
+- **Slime trail:** a patch (1.2 wide, 4 s) every 0.9 it crawls; slows you like sap.
+- **Head jab:** you're in front within 2.5 (1.4 up/down), takes a melee slot: **yellow** tell 0.45 s, then a jab
+  (0.15 s). **Parryable.** 1 mask, knockback 10. 0.8 s cooldown. It stops crawling when you're right in its face.
+- **Parry:** stunned 1.5 s, **the shell stops blocking** and it takes ×2 from any side.
+- **Teaches:** fight the face, parry to open it up.
+- **Hits to kill (face):** 6 · 5 · 4 · 4 · 3 · 3 · staggered 3 · elite 99 HP: 10 hits
+
 ## Boss 1: The Nest Mother
 **Canopy boss floor (after floor 3) · Boss · 🧪 (new Nov 30)** · `EnemyNestMother`, built by *Build Boss 1 (Nest Mother)*
 
@@ -339,8 +401,6 @@ never the same one twice, walking to about 6.5 from you between them (0.6–0.9 
 ## Enemy ideas (not built)
 - **Acorn Hoarder** (squirrel, peek-a-boo ranged): lives in a tree-hollow prop in a wall; pops out, lobs 2 acorns in
   arcs, ducks back in (invulnerable while hidden). Hit it in the short pop-out window.
-- **Shellback Snail** (armored blocker): slow; its shell blocks hits from the front, so hit it from behind or above
-  (pogo); leaves a slime trail that slows you like sap.
 - **Toad Shaman** (support): hangs back and puts a bark shield (blocks one hit, with a visible link line) on one
   nearby enemy at a time. Kill it first.
 - **Tongue Frog:** slashing the tongue mid-lash cuts it short.
@@ -356,6 +416,9 @@ never the same one twice, walking to about 6.5 from you between them (0.6–0.9 
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Dec 2:** Three Trunk enemies (sections above): **Heartwood Borer** (tunnels, pops out, parryable spear lunges),
+  **Amber Slug** (sap trail, lobbed sap globs that leave puddles), **Shellback Snail** (shell blocks hits from behind
+  and above, face is the weak spot, parryable jab opens the shell). Trunk enemies now unlock floor by floor too.
 - **Dec 1:** Nest Mother **Dash Slash** (parryable, short glint, long stagger when parried; phase 2 dashes back).
 - **Dec 1:** Nest Mother orbs: 3 yellow in both phases (red off for now); parrying one breaks the rest.
 - **Nov 30:** **Boss 1, the Nest Mother** (new section above): Feather Spray, Pounce, Tracking Orbs (yellow = parry back,

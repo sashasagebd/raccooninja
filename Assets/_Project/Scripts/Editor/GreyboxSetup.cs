@@ -490,6 +490,14 @@ namespace Raccooninja.EditorTools
             var ribbon = CreateOrLoad<DuelistRibbonEffect>($"{EffectDir}/Effect_DuelistRibbon.asset");
             var firefly = CreateOrLoad<FireflyJarEffect>($"{EffectDir}/Effect_FireflyJar.asset");
             var magpie = CreateOrLoad<MagpieEyeEffect>($"{EffectDir}/Effect_MagpieEye.asset");
+            var firecracker = CreateOrLoad<FirecrackerPeltEffect>($"{EffectDir}/Effect_FirecrackerPelt.asset");
+            var domino = CreateOrLoad<DominoTileEffect>($"{EffectDir}/Effect_DominoTile.asset");
+            var rubber = CreateOrLoad<RubberBandEffect>($"{EffectDir}/Effect_RubberBand.asset");
+            var spiritJar = CreateOrLoad<SpiritJarEffect>($"{EffectDir}/Effect_SpiritJar.asset");
+            var fangs = CreateOrLoad<TrophyFangsEffect>($"{EffectDir}/Effect_TrophyFangs.asset");
+            var taiko = CreateOrLoad<TaikoDrumEffect>($"{EffectDir}/Effect_TaikoDrum.asset");
+            var stampede = CreateOrLoad<StampedeHornsEffect>($"{EffectDir}/Effect_StampedeHorns.asset");
+            var amber = CreateOrLoad<AmberCoffinEffect>($"{EffectDir}/Effect_AmberCoffin.asset");
 
             const Rarity C = Rarity.Common, U = Rarity.Uncommon, L = Rarity.Legendary;
             var none = new StatModifier[0];
@@ -632,6 +640,24 @@ namespace Raccooninja.EditorTools
                     new Color(0.55f, 0.2f, 0.7f), BuildTag.None, L, new[] { Mod(StatType.CursedMask, 1f) }, none, cursed),
                 ("RippleCharm", "Ripple Charm", "Item effect damage can trigger on-hit items at 50% chance (+25% per stack, max 100%)",
                     new Color(0.4f, 0.7f, 1f), BuildTag.None, L, none, none, ripple),
+
+                // ---- Dec 2 batch: kills that snowball, combos, the sprint
+                ("FirecrackerPelt", "Firecracker Pelt", "Kills have a 35% chance to explode for 150% in a big blast. Blast kills can explode too (less likely each time)",
+                    new Color(1f, 0.45f, 0.25f), BuildTag.None, U, none, none, firecracker),
+                ("DominoTile", "Domino Tile", "Damage left over after a kill jumps to the nearest enemy, and keeps going while it kills",
+                    new Color(0.95f, 0.95f, 0.9f), BuildTag.None, U, none, none, domino),
+                ("RubberBand", "Rubber Band", "Your waves and parried shots bounce off walls twice, +30% damage per bounce",
+                    new Color(0.95f, 0.55f, 0.4f), BuildTag.None, U, none, none, rubber),
+                ("SpiritJar", "Spirit Jar", "Kills store a wisp that circles you (max 8). Slashes launch one at the nearest enemy (60%). A wisp blocks one shot",
+                    new Color(0.65f, 1f, 0.85f), BuildTag.None, L, none, none, spiritJar),
+                ("TrophyFangs", "Trophy Fangs", "+4% damage for each kind of enemy you kill this run (+15% per boss)",
+                    new Color(0.95f, 0.92f, 0.8f), BuildTag.None, U, none, none, fangs),
+                ("TaikoDrum", "Taiko Drum", "Every 5 hits without getting hurt: +10% damage and attack speed (max +50%). At max, slashes send a shockwave. Getting hit resets it",
+                    new Color(0.9f, 0.3f, 0.25f), BuildTag.None, L, none, none, taiko),
+                ("StampedeHorns", "Stampede Horns", "Sprinting into an enemy launches it: 80% damage and a 0.6 s stagger. It bowls over enemies it hits",
+                    new Color(0.95f, 0.85f, 0.65f), BuildTag.Shadow, U, none, none, stampede),
+                ("AmberCoffin", "Amber Coffin", "Kills leave an amber block for 5 s to stand on. Slash or pogo it to shatter it into 6 shards (60% each) that fly at enemies, up and down too",
+                    new Color(1f, 0.68f, 0.2f), BuildTag.None, L, none, none, amber),
             };
 
             var list = new List<Upgrade>();
@@ -698,6 +724,14 @@ namespace Raccooninja.EditorTools
                 ("SmokeBombPouch", new[] { "ExploitWeakness", "NineTails", "PhantomStep", "SmokeTrail" }),
                 ("NineTails", new[] { "ShadowDash", "SmokeTrail", "PhantomStep", "QuickPaws", "LongClaws" }),
                 ("CursedMask", new[] { "SharpClaws", "BottleShard", "ThickFur", "ShadowDash", "Scavenger" }),
+                ("FirecrackerPelt", new[] { "DominoTile", "MoonMirror", "Whetstone", "RippleCharm", "SpiritJar" }),
+                ("DominoTile", new[] { "BambooSpear", "HeelDrop", "CursedMask", "SharpClaws", "SpiritJar" }),
+                ("RubberBand", new[] { "ClawWave", "ThousandClaws", "MirrorShell", "AmberCoffin" }),
+                ("SpiritJar", new[] { "QuickPaws", "CoffeeBean", "Whetstone", "TaikoDrum" }),
+                ("TrophyFangs", new[] { "SharpClaws", "Whetstone" }),
+                ("TaikoDrum", new[] { "KeenEyes", "DuelistRibbon", "ShadowDash", "ThickFur", "QuickPaws" }),
+                ("StampedeHorns", new[] { "WallSlam", "ExploitWeakness", "FleetFeet", "HeavyPaws" }),
+                ("AmberCoffin", new[] { "SpringyTail", "Shockwave", "AcornStash", "CloudStep" }),
             };
             foreach (var u in list) u.synergies = new List<Upgrade>();
             foreach (var (item, with) in synergies)
@@ -1244,6 +1278,9 @@ namespace Raccooninja.EditorTools
             CreateBatRoost(sq);  // also builds the Bat it releases
             CreateTongueFrog(sq);
             CreateFlyingSquirrel(sq);
+            CreateHeartwoodBorer(sq); // Trunk (Dec 2)
+            CreateAmberSlug(sq);
+            CreateShellbackSnail(sq);
             AssignEnemyPools();
             AssetDatabase.SaveAssets();
             ApplyEnemyArt();
@@ -1476,12 +1513,50 @@ namespace Raccooninja.EditorTools
             SavePrefab(root, PrefabDir + "/Enemy_FlyingSquirrel.prefab");
         }
 
+        /// <summary>Heartwood Borer (Dec 2): tunnels, pops out, spear lunges. Spear hitbox made at runtime.</summary>
+        private static void CreateHeartwoodBorer(Sprite sq)
+        {
+            var size = new Vector2(1.1f, 0.8f);
+            GameObject root = NewEnemy("HeartwoodBorer", size, new Color(0.85f, 0.75f, 0.55f), 3f, 30, sq,
+                out EnemyHeartwoodBorer brain, out Transform _);
+            Box("Mandible", root.transform, new Vector2(0.5f, -0.05f), new Vector2(0.5f, 0.12f), sq, new Color(0.35f, 0.22f, 0.12f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.3f);
+            Set(brain, "shinyDrop", p => p.intValue = 3);
+            SavePrefab(root, PrefabDir + "/Enemy_HeartwoodBorer.prefab");
+        }
+
+        /// <summary>Amber Slug (Dec 2): crawls leaving sap, lobs sap globs.</summary>
+        private static void CreateAmberSlug(Sprite sq)
+        {
+            var size = new Vector2(1.6f, 0.9f);
+            GameObject root = NewEnemy("AmberSlug", size, new Color(0.9f, 0.6f, 0.2f), 3f, 60, sq,
+                out EnemyAmberSlug brain, out Transform _);
+            Box("Eyestalk", root.transform, new Vector2(0.55f, 0.45f), new Vector2(0.12f, 0.35f), sq, new Color(0.6f, 0.35f, 0.1f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.6f);
+            Set(brain, "shinyDrop", p => p.intValue = 4);
+            SavePrefab(root, PrefabDir + "/Enemy_AmberSlug.prefab");
+        }
+
+        /// <summary>Shellback Snail (Dec 2): shell blocks hits from behind and above; face is the weak spot. Jab made at runtime.</summary>
+        private static void CreateShellbackSnail(Sprite sq)
+        {
+            var size = new Vector2(1.4f, 1.0f);
+            GameObject root = NewEnemy("ShellbackSnail", size, new Color(0.55f, 0.6f, 0.5f), 3f, 55, sq,
+                out EnemyShellbackSnail brain, out Transform _);
+            Box("Shell", root.transform, new Vector2(-0.6f, -0.1f), new Vector2(0.9f, 0.6f), sq, new Color(0.45f, 0.35f, 0.25f), enemyLayer, false, 6);
+            Box("Face", root.transform, new Vector2(0.4f, -0.2f), new Vector2(0.3f, 0.3f), sq, new Color(0.85f, 0.85f, 0.7f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.7f);
+            Set(brain, "shinyDrop", p => p.intValue = 4);
+            SavePrefab(root, PrefabDir + "/Enemy_ShellbackSnail.prefab");
+        }
+
         /// <summary>
         /// Canopy floors (unlocked floor by floor): 1 = Ronin Rat, Caterpillar, Crow, Termite Soldier, Spore Puff (Pillbug is
         /// Trunk only); 2 = + Leaf Mantis, Bark Beetle, Sniper Crow, Bat Roost, Tongue Frog; 3 = + Weaver Spider, Quill Brute,
         /// Wasp Nest, Flying Squirrel. Rooms only use unlocked types.
-        /// Trunk floors: inside = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis,
-        ///               Pillbug, Wasp Nest; outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider,
+        /// Trunk floors (Dec 2: unlocked floor by floor): inside 1 = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat,
+        ///               Amber Slug, Heartwood Borer; 2 = + Leaf Mantis, Weaver Spider, Pillbug, Shellback Snail;
+        ///               3 = + Quill Brute, Wasp Nest; outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider,
         ///               Leaf Mantis. (Wasps only come from nests.)
         /// Missing prefabs are skipped, so this is safe to call from any builder.
         /// </summary>
@@ -1492,7 +1567,8 @@ namespace Raccooninja.EditorTools
                        crow = E("CrowBomber"), beetle = E("BarkBeetle"), puff = E("SporePuff"),
                        brute = E("QuillBrute"), spider = E("WeaverSpider"),
                        mantis = E("LeafMantis"), pillbug = E("PillbugRoller"), nest = E("WaspNest"),
-                       sniper = E("SniperCrow"), roost = E("BatRoost"), frog = E("TongueFrog"), squirrel = E("FlyingSquirrel");
+                       sniper = E("SniperCrow"), roost = E("BatRoost"), frog = E("TongueFrog"), squirrel = E("FlyingSquirrel"),
+                       borer = E("HeartwoodBorer"), slug = E("AmberSlug"), snail = E("ShellbackSnail");
             List<GameObject> L(params GameObject[] g) => g.Where(x => x != null).ToList();
 
             foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
@@ -1501,7 +1577,13 @@ namespace Raccooninja.EditorTools
                 if (f == null) continue;
                 if (f.useTrunkZones)
                 {
-                    f.enemyPrefabs = L(termite, beetle, puff, ronin, brute, spider, mantis, pillbug, nest, roost, frog);
+                    // Trunk: unlocked floor by floor too (Floor_4 = Trunk 1 … Floor_6 = Trunk 3)
+                    var tm = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
+                    int t = tm.Success ? int.Parse(tm.Groups[1].Value) - 3 : 3;
+                    var inside = L(termite, beetle, puff, ronin, slug, borer);
+                    if (t >= 2) inside.AddRange(L(mantis, spider, pillbug, snail));
+                    if (t >= 3) inside.AddRange(L(brute, nest));
+                    f.enemyPrefabs = inside;
                     f.outsideEnemyPrefabs = L(ronin, crow, crawler, spider, mantis, sniper, squirrel);
                 }
                 else
@@ -2385,6 +2467,9 @@ namespace Raccooninja.EditorTools
             ["LeafMantis"] = new NavProfile { canDrop = true, maxJumpUp = 4.5f, maxJumpGap = 6.0f }, // stalks you up ledges; clears every reed (Nov 29)
             ["PillbugRoller"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.5f }, // hops low obstacles
             ["CaterpillarCrawler"] = new NavProfile(), // patrols its own surface
+            ["HeartwoodBorer"] = new NavProfile(),  // tunnels to you instead of jumping (Dec 2)
+            ["AmberSlug"] = new NavProfile(),       // slow crawler, stays on its floor
+            ["ShellbackSnail"] = new NavProfile(),  // patrols its own ledge
         };
 
         [MenuItem("Raccooninja/Apply Enemy AI Profiles")]
@@ -2548,6 +2633,55 @@ namespace Raccooninja.EditorTools
             ApplyEnemyArt();
             Debug.Log("Boss 1 built: Enemy_NestMother, Floor_Boss1 (after Floor_3 in the run). To test it straight away, set " +
                       "RunManager's Start Floor to the boss floor's index (3).");
+        }
+
+        // ================================================================== full run (Dec 2)
+
+        /// <summary>
+        /// The full run (Dec 2): Canopy 1–3, the Nest Mother, then Trunk 1–3 (Floor_4–6), then victory. Puts the RunManager's
+        /// floors in that order, makes Floor_4–6 corridor (V3) floors with a dark amber backdrop and shops on Trunk 2 and 3,
+        /// and re-runs the enemy unlocks. The Trunk mock-up rooms add themselves to Floor_4–6 when they're built
+        /// (Room Tools ▸ Build Mockup Rooms); the old greybox Trunk_*/Outcrop_* rooms stay as filler at low weight.
+        /// </summary>
+        [MenuItem("Raccooninja/Wire Full Run (Canopy, Boss, Trunk)")]
+        public static void WireFullRun()
+        {
+            if (!File.Exists(ScenePath)) { Debug.LogError("No Tower scene. Run Build Canopy Content first."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // first: it unloads unreferenced assets
+            string[] order = { "Floor_1", "Floor_2", "Floor_3", "Floor_Boss1", "Floor_4_Trunk", "Floor_5_Trunk", "Floor_6_Trunk" };
+            var floors = new List<FloorConfig>();
+            foreach (string n in order)
+            {
+                var f = AssetDatabase.LoadAssetAtPath<FloorConfig>($"{FloorDir}/{n}.asset");
+                if (f == null) { Debug.LogWarning($"{n} is missing (Floor_Boss1: run Build Boss 1 first). Skipped."); continue; }
+                floors.Add(f);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                var f = AssetDatabase.LoadAssetAtPath<FloorConfig>($"{FloorDir}/Floor_{4 + i}_Trunk.asset");
+                if (f == null) continue;
+                f.generation = GenerationVersion.V3_Corridors;
+                f.isBossFloor = false;
+                f.includeShop = i > 0;
+                f.background = null;
+                f.backgroundTint = new Color(0.11f, 0.065f, 0.03f) * (1f - 0.12f * i); // dark amber, darker deeper down
+                f.backgroundTint.a = 1f;
+                EditorUtility.SetDirty(f);
+            }
+            AssignEnemyPools();
+
+            var run = Object.FindAnyObjectByType<RunManager>();
+            if (run == null) { Debug.LogError("No RunManager in the Tower scene."); return; }
+            Set(run, "floors", p =>
+            {
+                p.arraySize = floors.Count;
+                for (int i = 0; i < floors.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = floors[i];
+            });
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"Full run wired: {string.Join(" → ", floors.Select(f => f.name))} → victory.");
         }
     }
 }

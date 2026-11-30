@@ -37,16 +37,17 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ flagged · ❌ cut
 
-**Contents** (57 items)
+**Contents** (65 items)
 - Common (24): Sharp Claws, Bottle Shard, Long Claws, Quick Paws, Coffee Bean, Heavy Paws, Trash-Lid Armor,
   Ripe Persimmon, Whetstone, Thick Fur, Fleet Feet, Keen Eyes, Inner Ki, Momentum Sandals, Magpie's Eye, Scout's Map,
   Springy Tail, Heel Drop, Glider Leaf, Whirlwind Guard, Scavenger, Wall Cling Claws, Gambler's Dice, Firefly Jar
-- Uncommon (24): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Mirror Shell, Counter-Slash,
+- Uncommon (29): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Mirror Shell, Counter-Slash,
   Exploit Weakness, Thorn Mantle, Wall Slam, Static Whiskers, Ember Claws, Claw Wave, Temple Bell, Sap Claws,
   Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps, Tail Whip, **Smoke Bomb Pouch (active)**,
-  Bouncy Bones, Acorn Stash, Duelist's Ribbon
-- Legendary (9): Thousand Claws, Moon Mirror, Bamboo Spear, Ripple Charm, Nine Tails, Cursed Mask,
-  **Grappling Tail (active)**, Meteor Dive, Counter Stance
+  Bouncy Bones, Acorn Stash, Duelist's Ribbon, Firecracker Pelt, Domino Tile, Rubber Band, Trophy Fangs,
+  Stampede Horns
+- Legendary (12): Thousand Claws, Moon Mirror, Bamboo Spear, Ripple Charm, Nine Tails, Cursed Mask,
+  **Grappling Tail (active)**, Meteor Dive, Counter Stance, Spirit Jar, Taiko Drum, Amber Coffin
 - Planned, not built: Thunder Acorn (Legendary, Pogo), Trash Panda Pact (Legendary, economy); see the end
 - Cut (Nov 28): Lucky Bottle Cap, Ringtail Talisman, Momentum (relied on long pogo chains)
 - Cut (Nov 30): Acorn Cap (pogo height), Shadow Riposte (parry → dash)
@@ -378,6 +379,48 @@ can't stack.*
 - **Recharge:** 2 fights won.
 - **Works with:** Exploit Weakness, Nine Tails, Phantom Step, Smoke Trail
 
+## Firecracker Pelt *(new, Dec 2)*
+**Uncommon · General (on kill) · 🧪**
+- **Effect:** enemies you kill have a **35% chance to explode**: **150% slash** to every enemy within **2.5**, big
+  knockback (16). An enemy killed by a blast rolls again at **70% of the previous chance** (35% → 24.5% → 17% …), so a
+  chain fizzles out.
+- **How it works:** effect damage, so Whetstone boosts it and Ripple Charm lets blast hits proc on-hit items. Only real
+  enemies explode (not popped shots or amber blocks). An enemy that explodes leaves no Amber Coffin block.
+- **Works with:** Domino Tile, Moon Mirror, Whetstone, Ripple Charm, Spirit Jar
+
+## Domino Tile *(new, Dec 2)*
+**Uncommon · General (overkill) · 🧪**
+- **Effect:** damage left over after a kill **jumps to the nearest enemy within 6** (exactly the leftover amount), and
+  keeps jumping while it keeps killing (up to 12 jumps).
+- **How it works:** the leftover is after every multiplier (stagger ×2, Cursed Mask, charged spear…), so it isn't
+  boosted again. Chain kills count as kills (Firecracker Pelt, Spirit Jar). Only kills of real enemies jump.
+- **Works with:** Bamboo Spear, Heel Drop, Cursed Mask, Sharp Claws, Firecracker Pelt, Spirit Jar
+
+## Rubber Band *(new, Dec 2)*
+**Uncommon · General (projectiles) · 🧪**
+- **Effect:** your waves and shots **bounce off walls up to 2 times**, **+30% damage per bounce**.
+- **Covers:** Claw Wave, Thousand Claws' rings, Amber Coffin shards, shots you parry back (Mirror Shell, the Nest
+  Mother's orbs; they re-aim at the nearest enemy after a bounce).
+- **How it works:** after a bounce a wave can hit every enemy again and flies at least 5 more units.
+- **Works with:** Claw Wave, Thousand Claws, Mirror Shell, Amber Coffin
+
+## Trophy Fangs *(new, Dec 2)*
+**Uncommon · General (grows over the run) · 🧪**
+- **Effect:** each **different enemy type** you kill this run adds a fang: **+4% damage** (all your damage), **+15%**
+  for a boss. Kinds killed before you had it don't count.
+- **How it works:** about 20 types across the Canopy and Trunk, so a full run reaches roughly +80%. The HUD shows the
+  count under the Ki bar; a new fang pops a message.
+- **Works with:** Sharp Claws, Whetstone
+
+## Stampede Horns *(new, Dec 2)*
+**Uncommon · Shadow (sprint) · 🧪**
+- **Effect:** **sprinting into an enemy launches it**: **80% slash**, a **0.6 s stagger**, and you keep running. Each
+  enemy once per sprint.
+- **How it works:** you get 0.25 s of invulnerability on impact so its body doesn't hurt you. The enemy flies (17
+  sideways, 7 up, less for heavy enemies); hitting a wall counts as a **Wall Slam**, and any enemy it flies into takes
+  80% and a 0.6 s stagger too.
+- **Works with:** Wall Slam, Exploit Weakness, Fleet Feet, Heavy Paws
+
 ---
 
 # Legendary
@@ -432,6 +475,33 @@ and Moon Mirror).*
   survival tools
 - **Notes:** the first item with a real cost. Mask items still add masks but can't go past 2.
 
+## Spirit Jar *(new, Dec 2)*
+**Legendary · General (grows as you kill) · 🧪**
+- **Effect:** every kill stores a **wisp** that circles you (**max 8**). Each slash launches one at the nearest enemy
+  within 11 (**homing, 60% slash**, flies through walls). A circling wisp **blocks one enemy shot**, then it's gone.
+- **How it works:** wisps stay between rooms and floors, so you walk into fights with ammo. No enemy in range: the
+  slash keeps its wisp. The HUD shows the count.
+- **Works with:** Quick Paws, Coffee Bean, Whetstone, Taiko Drum, Firecracker Pelt, Domino Tile
+
+## Taiko Drum *(new, Dec 2)*
+**Legendary · General (combo) · 🧪**
+- **Effect:** every slash hit on an enemy without getting hurt is a beat. **Every 5 beats: +10% damage and attack
+  speed**, up to **+50% at 25 beats**. At full combo every slash also sends a **shockwave ring** (35% slash, radius 2).
+  **Getting hit resets it** (a tearing drum sound).
+- **How it works:** a drum on your back fills up; the HUD shows beats. The damage bonus covers all your damage.
+- **Works with:** Keen Eyes, Duelist's Ribbon, Shadow Dash, Thick Fur, Quick Paws, Spirit Jar
+
+## Amber Coffin *(new, Dec 2)*
+**Legendary · General (a kill becomes a tool) · 🧪**
+- **Effect:** enemies you kill set into **amber blocks for 5 s** (bosses don't). **Stand on them** (jump up through them,
+  like a plank). **Any slash shatters** a block into **6 shards** (60% slash each); **pogoing** it shatters it too and
+  bounces you freely (doesn't use your enemy pogos). The shards fly in a ring that always includes **straight up and
+  straight down**, and each one turns toward an enemy within 50° of its line.
+- **How it works:** the block is the enemy's size (0.9–2.2 wide). At most 6 at once (the oldest crumbles). It blinks in
+  its last second. Enemy shots stop on blocks, and enemies knocked into one get Wall Slammed. Enemies that explode
+  (Firecracker Pelt) leave none.
+- **Works with:** Springy Tail, Shockwave, Acorn Stash, Cloud Step, Rubber Band (the shards bounce)
+
 ---
 
 ## Planned items (not built yet)
@@ -459,6 +529,9 @@ and Moon Mirror).*
 *(add notes here as you test: item, what felt off, idea)*
 
 ## Change log
+- **Dec 2:** 8 new items that make you feel stronger as you go: **Firecracker Pelt**, **Domino Tile**, **Rubber Band**,
+  **Trophy Fangs**, **Stampede Horns** (Uncommon); **Spirit Jar**, **Taiko Drum**, **Amber Coffin** (Legendary). 65
+  items (24 / 29 / 12). New HUD counters under the Ki bar (Trophy Fangs, Spirit Jar, Taiko Drum).
 - **Nov 30 (later):** rarity spread: **8 Uncommons → Common** (Springy Tail, Heel Drop, Glider Leaf, Whirlwind Guard,
   Scavenger, Wall Cling Claws, Gambler's Dice, Firefly Jar). Now 24 Common / 24 Uncommon / 9 Legendary: on floors 1–3 a
   given Common shows up about 2.2× as often as a given Uncommon (was 4.4×), and every build has Commons (Pogo had none).

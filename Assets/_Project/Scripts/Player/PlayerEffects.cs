@@ -179,6 +179,16 @@ namespace Raccooninja
             return m;
         }
 
+        /// <summary>Item counters for the HUD (under the Ki bar).</summary>
+        public IEnumerable<string> HudLines()
+        {
+            foreach (var e in snapshot)
+            {
+                string s = e.HudText(Context, stacks[e]);
+                if (!string.IsNullOrEmpty(s)) yield return s;
+            }
+        }
+
         /// <summary>Live status lines for the dev panel.</summary>
         public IEnumerable<string> StatusLines()
         {

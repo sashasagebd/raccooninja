@@ -127,6 +127,39 @@ namespace Raccooninja
             return applied;
         }
 
+        /// <summary>
+        /// Deal exactly this much effect damage (Domino Tile passes on leftover damage that was already boosted).
+        /// No multipliers. Reports kills; doesn't ripple.
+        /// </summary>
+        public bool DealRawDamage(Health target, int amount, Vector2 from, float knockback = 0f)
+        {
+            if (target == null || target.IsDead || amount <= 0) return false;
+            bool applied = target.TakeDamage(new DamageInfo
+            {
+                Amount = amount, SourcePosition = from, Knockback = knockback, Parryable = false,
+                SourceTeam = Team.Player, Source = Host.gameObject,
+            });
+            if (applied && target.IsDead) Host.NotifyKill(target);
+            return applied;
+        }
+
+        /// <summary>True for real enemies (not enemy shots or Amber Coffin blocks, which also have Health).</summary>
+        public static bool IsEnemy(Health h) => h != null && h.GetComponentInParent<EnemyBase>() != null;
+
+        /// <summary>The living enemy nearest to a point within range (skipping one), or null.</summary>
+        public Health NearestEnemy(Vector2 at, float range, Health skip = null)
+        {
+            Health best = null;
+            float bestD = float.MaxValue;
+            foreach (var h in EnemiesInCircle(at, range))
+            {
+                if (h == skip) continue;
+                float d = ((Vector2)h.transform.position - at).sqrMagnitude;
+                if (d < bestD) { bestD = d; best = h; }
+            }
+            return best;
+        }
+
         /// <summary>Damage every enemy in a circle. Returns how many were hit.</summary>
         public int DamageCircle(Vector2 center, float radius, float percentOfSlash, float knockback = 0f, int procDepth = 0)
         {

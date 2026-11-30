@@ -23,6 +23,8 @@ namespace Raccooninja
         public bool AttackHeld => attack.IsPressed();
         public bool FocusHeld => focus.IsPressed();
         public bool ParryHeld => parry.IsPressed();
+        /// <summary>Dash held down (keep holding after a dash to sprint).</summary>
+        public bool DashHeld => dash.IsPressed();
 
         private void Awake()
         {

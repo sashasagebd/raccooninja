@@ -133,16 +133,21 @@ namespace Raccooninja
         /// <summary>How far this enemy notices the player. Subclasses return their detect range.</summary>
         protected virtual float DetectRange => 9f;
 
-        private enum NavMove { Walking, Crouch, Airborne }
+        /// <summary>Dropping (Dec 2): committed to a drop, walking off the edge (or sinking through a plank).</summary>
+        private enum NavMove { Walking, Crouch, Airborne, Dropping }
         private NavMove navMove;
         private List<NavEdge> path;
         private float nextRepath, crouchUntil, launchedAt, navStuckUntil, progressTime, airStillTime;
         private const float MaxAirTime = 2.5f;
-        private NavEdge pendingJump, flyingEdge, rampEdge;
+        private NavEdge pendingJump, flyingEdge, rampEdge, dropEdge;
+        private float dropStartedAt, lastNavAt;
+        /// <summary>The jump-through plank it's dropping through (collision with it is off until it's clear).</summary>
+        private Collider2D throughPlank;
+        private float throughUntil;
         private NavGraph.JumpPlan pendingPlan;
         private Vector2 progressPos;
         private int stuckCount;
-        /// <summary>Jumps that failed for this enemy (came down where it started): left out of its routes for a while.</summary>
+        /// <summary>Jumps and drops that failed for this enemy (came down where it started): left out of its routes for a while.</summary>
         private readonly Dictionary<NavEdge, (int fails, float bannedUntil)> jumpFails = new();
         private float reachCheckedAt = -10f;
         private bool reachResult = true;
@@ -161,8 +166,7 @@ namespace Raccooninja
             NavGraph g = navArea ? navArea.Graph : null;
             if (g == null) return reachResult = true;
             Vector2 feet = Feet;
-            int cur = g.SurfaceAt(feet.x, feet.y);
-            if (cur < 0) cur = g.SurfaceAt(feet.x, feet.y, 0.6f);
+            int cur = CurrentSurface(g);
             int goal = g.SurfaceBelow(target.x, target.y);
             if (cur < 0 || goal < 0 || cur == goal) return reachResult = true;
             if (!navProfile.CanNavigate) return reachResult = false;
@@ -244,6 +248,8 @@ namespace Raccooninja
         public virtual int AttackWeight => 1;
         /// <summary>Hangs from a ceiling (Wasp Nest): spawns only where there's a ceiling above, and snaps up to it.</summary>
         public virtual bool HangsFromCeiling => false;
+        /// <summary>A floor boss (Trophy Fangs gives a bigger fang for it).</summary>
+        public virtual bool IsBoss => false;
 
         // ---------------------------------------------------------------- elites
 
@@ -478,6 +484,7 @@ namespace Raccooninja
         private void UpdateGrounded()
         {
             GroundSlope = null;
+            UpdateThroughPlank();
             if (bodyCollider == null) { IsGrounded = true; return; }
             Bounds b = bodyCollider.bounds;
             int n = Physics2D.OverlapBoxNonAlloc(new Vector2(b.center.x, b.min.y - 0.05f), new Vector2(b.size.x * 0.98f, 0.12f), 0f,
@@ -486,7 +493,7 @@ namespace Raccooninja
             for (int i = 0; i < n; i++)
             {
                 var c = groundHits[i];
-                if (c == null || c == bodyCollider) continue;
+                if (c == null || c == bodyCollider || c == throughPlank) continue;
                 if (c.TryGetComponent(out OneWaySlope ramp))
                 {
                     // on it only with the feet at or above its surface (not while passing up through it)
@@ -557,7 +564,50 @@ namespace Raccooninja
         protected void ResetNav()
         {
             path = null;
-            if (navMove == NavMove.Crouch) navMove = NavMove.Walking;
+            if (navMove == NavMove.Crouch || navMove == NavMove.Dropping) navMove = NavMove.Walking;
+            dropEdge = null;
+        }
+
+        /// <summary>The surface it stands on. A body hanging over an edge (still touching it) counts as on it.</summary>
+        private int CurrentSurface(NavGraph g)
+        {
+            Vector2 feet = Feet;
+            int cur = g.SurfaceAt(feet.x, feet.y);
+            if (cur < 0) cur = g.SurfaceAt(feet.x, feet.y, 0.6f); // perched on a corner
+            if (cur < 0 && IsGrounded) cur = g.SurfaceAt(feet.x, feet.y, 0.6f, BodyHalf.x + 0.1f); // half over the edge
+            return cur;
+        }
+
+        /// <summary>Collision with a plank it dropped through comes back once the body is clear of it.</summary>
+        private void UpdateThroughPlank()
+        {
+            if (throughPlank == null) return;
+            bool clear = !bodyCollider || bodyCollider.bounds.max.y < throughPlank.bounds.min.y - 0.05f ||
+                         !bodyCollider.bounds.Intersects(throughPlank.bounds);
+            if (Time.time < throughUntil || !clear) return;
+            if (bodyCollider) Physics2D.IgnoreCollision(bodyCollider, throughPlank, false);
+            throughPlank = null;
+        }
+
+        /// <summary>Start sinking through the plank under its feet. False if there's no plank there.</summary>
+        private bool StartDropThrough()
+        {
+            if (!bodyCollider) return false;
+            Bounds b = bodyCollider.bounds;
+            int n = Physics2D.OverlapBoxNonAlloc(new Vector2(b.center.x, b.min.y - 0.05f), new Vector2(b.size.x * 0.98f, 0.12f), 0f,
+                                                 groundHits, groundMask);
+            for (int i = 0; i < n; i++)
+            {
+                var c = groundHits[i];
+                if (c == null || c == bodyCollider || !c.usedByEffector || !c.TryGetComponent(out PlatformEffector2D eff) || !eff.useOneWay)
+                    continue;
+                if (throughPlank && throughPlank != c) Physics2D.IgnoreCollision(bodyCollider, throughPlank, false);
+                throughPlank = c;
+                throughUntil = Time.time + 0.35f;
+                Physics2D.IgnoreCollision(bodyCollider, c, true);
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Walk toward an x on the current surface. Optionally refuses to walk off ledges.</summary>
@@ -585,6 +635,9 @@ namespace Raccooninja
 
             // ---- mid-move states
             NavGraph g = navArea ? navArea.Graph : null;
+            // a drop it stopped following (knocked back, switched to attacking) is stale: start over, no blame
+            if (navMove == NavMove.Dropping && now - lastNavAt > 0.15f) { navMove = NavMove.Walking; dropEdge = null; path = null; }
+            lastNavAt = now;
             if (navMove == NavMove.Airborne)
             {
                 // Landed, came to rest on something (another body, a corner), or took too long: back to walking.
@@ -597,7 +650,43 @@ namespace Raccooninja
                     airStillTime = 0f;
                     CheckJumpLanding(g);
                 }
+                else if (flyingEdge != null && flyingEdge.Kind != NavEdgeKind.Jump) return SteerFall(g, v, flyingEdge, speed);
                 else return v; // keep the ballistic arc
+            }
+            if (navMove == NavMove.Dropping)
+            {
+                NavEdge d = dropEdge;
+                if (d == null) navMove = NavMove.Walking;
+                else if (!IsGrounded && now - dropStartedAt > 0.02f)
+                {
+                    // off the ledge (or through the plank): fall, steering onto the landing spot
+                    navMove = NavMove.Airborne;
+                    launchedAt = now;
+                    flyingEdge = d;
+                    dropEdge = null;
+                    return SteerFall(g, v, d, speed);
+                }
+                else if (now - dropStartedAt > 1.2f)
+                {
+                    // never got off (blocked by your body, a wall it didn't expect): go another way for a while
+                    BanJump(d, 4f);
+                    navMove = NavMove.Walking;
+                    dropEdge = null;
+                    path = null;
+                }
+                else
+                {
+                    if (d.Kind == NavEdgeKind.DropThrough)
+                    {
+                        v.x = Mathf.MoveTowards(v.x, 0f, 40f * Dt);
+                        if (throughPlank == null && !StartDropThrough()) { BanJump(d, 4f); navMove = NavMove.Walking; dropEdge = null; path = null; }
+                        return v;
+                    }
+                    int dir = d.LandingX >= d.TakeoffX ? 1 : -1;
+                    Face(dir);
+                    v.x = dir * Mathf.Max(speed, 2f) * persona.speed; // walk straight off: no ledge check
+                    return v;
+                }
             }
             if (navMove == NavMove.Crouch)
             {
@@ -621,8 +710,7 @@ namespace Raccooninja
                 return WalkToward(v, target.x, speed, separate: false);
 
             Vector2 feet = Feet;
-            int cur = g.SurfaceAt(feet.x, feet.y);
-            if (cur < 0) cur = g.SurfaceAt(feet.x, feet.y, 0.6f); // perched on a corner: still counts as that surface
+            int cur = CurrentSurface(g);
             if (cur < 0 && GroundSlope != null && rampEdge != null)
             {
                 // partway along a ramp: keep walking it to its other end
@@ -663,9 +751,33 @@ namespace Raccooninja
             }
             else if (edge.Kind == NavEdgeKind.Drop)
             {
-                // Walk past the edge and let gravity do the rest.
-                v = WalkToward(v, edge.TakeoffX + dirToLanding * 1.2f, speed, stopAtLedge: false, avoidRopes: false, separate: false);
-                if (!GroundAhead(0.3f, 0.6f)) { navMove = NavMove.Airborne; launchedAt = now; flyingEdge = null; }
+                // Walk to the edge, then commit: walk straight off it (no turning back halfway because the body is
+                // already past the surface's end, the Dec 2 "confused at ledges" bug) and steer onto the landing.
+                float dx = edge.TakeoffX - transform.position.x;
+                if (dx * dirToLanding < BodyHalf.x + 0.6f)
+                {
+                    navMove = NavMove.Dropping;
+                    dropEdge = edge;
+                    dropStartedAt = now;
+                    Face(dirToLanding);
+                    v.x = dirToLanding * Mathf.Max(speed, 2f) * persona.speed;
+                }
+                else v = WalkToward(v, edge.TakeoffX, speed, stopAtLedge: false, avoidRopes: false, separate: false);
+            }
+            else if (edge.Kind == NavEdgeKind.DropThrough)
+            {
+                // Walk to the spot over the landing, stop, and sink through the plank.
+                float dx = edge.TakeoffX - transform.position.x;
+                if (Mathf.Abs(dx) > 0.25f)
+                    v = WalkToward(v, edge.TakeoffX, Mathf.Min(speed, 1f + 4f * Mathf.Abs(dx)), avoidRopes: false, separate: false);
+                else
+                {
+                    v.x = 0f;
+                    navMove = NavMove.Dropping;
+                    dropEdge = edge;
+                    dropStartedAt = now;
+                    if (!StartDropThrough()) { BanJump(edge, 4f); navMove = NavMove.Walking; dropEdge = null; path = null; }
+                }
             }
             else
             {
@@ -695,6 +807,25 @@ namespace Raccooninja
             return v;
         }
 
+        /// <summary>
+        /// Falling after a drop: ease sideways onto the landing spot (a walk-off keeps its speed and could sail past a
+        /// small ledge). Never pulls back under the ledge it left while still beside it.
+        /// </summary>
+        private Vector2 SteerFall(NavGraph g, Vector2 v, NavEdge e, float speed)
+        {
+            float x = transform.position.x, tx = e.LandingX;
+            if (e.Kind == NavEdgeKind.Drop && g != null && e.From < g.Surfaces.Count && Feet.y > g.Surfaces[e.From].y - 0.2f)
+            {
+                int dir = e.LandingX >= e.TakeoffX ? 1 : -1;
+                float clearX = e.TakeoffX + dir * (BodyHalf.x + 0.05f);
+                tx = dir > 0 ? Mathf.Max(tx, clearX) : Mathf.Min(tx, clearX);
+            }
+            float max = Mathf.Max(speed, 2f) * persona.speed;
+            float want = Mathf.Clamp((tx - x) * 4f, -max, max);
+            v.x = Mathf.MoveTowards(v.x, want, 30f * Dt);
+            return v;
+        }
+
         /// <summary>Half the body's size (world units) and its gravity, for jump planning.</summary>
         protected Vector2 BodyHalf => bodyCollider ? (Vector2)bodyCollider.bounds.extents : new Vector2(0.5f, 0.5f);
         private float BodyGravity => -Physics2D.gravity.y * (rb ? rb.gravityScale : 1f);
@@ -702,8 +833,8 @@ namespace Raccooninja
         /// <summary>Edges this enemy may route over: jumps its body has a clean arc for, minus ones that just failed.</summary>
         private bool UsableEdge(NavEdge e)
         {
-            if (e.Kind != NavEdgeKind.Jump) return true;
             if (jumpFails.TryGetValue(e, out var f) && Time.time < f.bannedUntil) return false;
+            if (e.Kind != NavEdgeKind.Jump) return true;
             NavGraph g = navArea ? navArea.Graph : null;
             return g == null || g.JumpFeasible(e, BodyHalf.x, BodyHalf.y, BodyGravity, Dt);
         }
@@ -731,9 +862,7 @@ namespace Raccooninja
             NavEdge e = flyingEdge;
             flyingEdge = null;
             if (e == null || g == null) return;
-            Vector2 feet = Feet;
-            int at = g.SurfaceAt(feet.x, feet.y);
-            if (at < 0) at = g.SurfaceAt(feet.x, feet.y, 0.6f);
+            int at = CurrentSurface(g);
             if (at == e.To) { jumpFails.Remove(e); return; }
             if (GroundSlope != null) return; // came down on a ramp (the planner doesn't model them): not a failure
             if (at != e.From && at >= 0) return; // landed somewhere else useful: just re-plan from there
@@ -779,7 +908,7 @@ namespace Raccooninja
                 var a = new Vector3(e.TakeoffX, g.Surfaces[e.From].y + 0.3f);
                 var b = new Vector3(e.LandingX, g.Surfaces[e.To].y + 0.3f);
                 Debug.DrawLine(prev, a, Color.white, Time.fixedDeltaTime);
-                Debug.DrawLine(a, b, e.Kind == NavEdgeKind.Drop ? Color.cyan : Color.yellow, Time.fixedDeltaTime);
+                Debug.DrawLine(a, b, e.Kind == NavEdgeKind.Drop || e.Kind == NavEdgeKind.DropThrough ? Color.cyan : Color.yellow, Time.fixedDeltaTime);
                 prev = b;
             }
         }
@@ -907,6 +1036,20 @@ namespace Raccooninja
             rb.linearVelocity = velocity;
             knockbackUntil = Mathf.Max(knockbackUntil, Time.time + hold);
             slammedThisKnockback = true;
+        }
+
+        /// <summary>
+        /// Knocked flying by the player (Stampede Horns): physics owns the velocity for the knockback time, and hitting a
+        /// wall counts as a slam (Wall Slam). Immovable enemies (knockback resist ≈ 1) barely move.
+        /// </summary>
+        public void Knock(Vector2 velocity, float hold = 0.4f)
+        {
+            if (IsDead || !rb) return;
+            float scale = 1f - hitKnockbackResist;
+            if (scale <= 0.01f) return;
+            rb.linearVelocity = velocity * scale;
+            StartKnockback();
+            knockbackUntil = Mathf.Max(knockbackUntil, Time.time + hold);
         }
 
         protected void StartKnockback()

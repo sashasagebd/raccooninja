@@ -57,7 +57,9 @@ namespace Raccooninja
                 // clip to the area
                 float x0 = Mathf.Max(b.min.x, bounds.xMin), x1 = Mathf.Min(b.max.x, bounds.xMax);
                 float y0 = Mathf.Max(b.min.y, bounds.yMin), y1 = Mathf.Min(b.max.y, bounds.yMax);
-                if (x1 - x0 > 0.01f && y1 - y0 > 0.01f) solids.Add(new NavBox(x0, y0, x1, y1));
+                // jump-through planks: the jump planner lets arcs rise through them, and enemies can drop through them
+                bool oneWay = c.usedByEffector && c.TryGetComponent(out PlatformEffector2D eff) && eff.useOneWay;
+                if (x1 - x0 > 0.01f && y1 - y0 > 0.01f) solids.Add(new NavBox(x0, y0, x1, y1, oneWay));
             }
             // stair ramps (Slope layer): walk edges between the surfaces at their two ends
             var ramps = new List<NavRamp>();

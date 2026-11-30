@@ -20,6 +20,7 @@ namespace Raccooninja
         private Health health;
         private PlayerStats stats;
         private PlayerController player;
+        private PlayerEffects effects;
         private GUIStyle style;
         private Texture2D pixel;
 
@@ -36,6 +37,7 @@ namespace Raccooninja
             combat = player.GetComponent<PlayerCombat>();
             health = player.GetComponent<Health>();
             stats = player.GetComponent<PlayerStats>();
+            effects = player.GetComponent<PlayerEffects>();
             pixel = Texture2D.whiteTexture;
         }
 
@@ -80,6 +82,10 @@ namespace Raccooninja
                     Fill(new Rect(r.x, r.y + 14, r.width * combat.FocusProgress, 4), Color.white);
                 GUILayout.Space(8);
             }
+            if (!effects && player) effects = player.GetComponent<PlayerEffects>(); // added by PlayerStats at runtime
+            if (effects)
+                foreach (string line in effects.HudLines())
+                    GUILayout.Label($"<size=14><color=#ffe6a0>{line}</color></size>", style);
             if (DevSettings.InfiniteHealth)
                 GUILayout.Label("<size=13><color=#7fffb0>INFINITE HEALTH (F1 / `)</color></size>", style);
             if (run)
