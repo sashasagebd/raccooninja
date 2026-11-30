@@ -59,7 +59,21 @@ namespace Raccooninja
                 float y0 = Mathf.Max(b.min.y, bounds.yMin), y1 = Mathf.Min(b.max.y, bounds.yMax);
                 if (x1 - x0 > 0.01f && y1 - y0 > 0.01f) solids.Add(new NavBox(x0, y0, x1, y1));
             }
-            graph = NavGraph.Build(solids, bounds.yMax - 1.5f);
+            // stair ramps (Slope layer): walk edges between the surfaces at their two ends
+            var ramps = new List<NavRamp>();
+            int slopeLayer = LayerMask.NameToLayer("Slope");
+            if (slopeLayer >= 0)
+            {
+                var slopeFilter = new ContactFilter2D { useTriggers = false, useLayerMask = true, layerMask = 1 << slopeLayer };
+                Physics2D.OverlapBox(bounds.center, bounds.size, 0f, slopeFilter, overlap);
+                foreach (var c in overlap)
+                {
+                    if (!c || !c.enabled || !c.TryGetComponent(out OneWaySlope ramp)) continue;
+                    Vector2 a = ramp.WorldFrom, b = ramp.WorldTo;
+                    if (bounds.Contains(a) && bounds.Contains(b)) ramps.Add(new NavRamp(a.x, a.y, b.x, b.y));
+                }
+            }
+            graph = NavGraph.Build(solids, bounds.yMax - 1.5f, ramps);
         }
 
         private void OnDrawGizmosSelected()

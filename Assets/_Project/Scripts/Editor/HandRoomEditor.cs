@@ -46,6 +46,12 @@ namespace Raccooninja.EditorTools
                 "reach from inside (fine for ceiling entries).\n" +
                 "3. Bake & Validate, then Play This Room.", MessageType.Info);
 
+            if (GUILayout.Button(new GUIContent("Add free pogo orb",
+                    "A pogo orb you can put anywhere, e.g. the exact middle of an even-width room (a painted orb tile is always " +
+                    "centered in its tile). It's added at the room's center line: move it with W (hold Ctrl to step by whole " +
+                    "tiles and stay on the line). Bake doesn't touch it.")))
+                AddFreePogoOrb(hand, room);
+
             EditorGUI.BeginChangeCheck();
             var biome = (RoomBiome)EditorGUILayout.EnumPopup("Biome (which floors)", hand.biome);
             string idea = EditorGUILayout.TextField(new GUIContent("Idea", "One sentence: the room's one idea. A floor avoids repeating ideas."), room.idea);
@@ -182,6 +188,35 @@ namespace Raccooninja.EditorTools
                                     "current one is down to one enemy. No usable set: the floor's random fill. Put the marker's " +
                                     "center where the enemy's feet go (on a floor or platform).", MessageType.None);
             EditorGUI.indentLevel--;
+        }
+
+        /// <summary>
+        /// A free-placed pogo orb (Nov 30): the same trigger, Pogoable and PogoOrb as a baked orb tile, plus its sprite, as
+        /// one object under "Props" (outside "Baked", so baking keeps it). Room mirroring flips it with the room.
+        /// </summary>
+        private static void AddFreePogoOrb(HandRoom hand, RoomTemplate2 room)
+        {
+            Transform props = hand.transform.Find("Props");
+            if (props == null)
+            {
+                props = new GameObject("Props").transform;
+                props.SetParent(hand.transform, false);
+                Undo.RegisterCreatedObjectUndo(props.gameObject, "Add free pogo orb");
+            }
+            int n = props.GetComponentsInChildren<PogoOrb>(true).Length + 1;
+            var go = new GameObject($"FreePogoOrb_{n}") { layer = LayerMask.NameToLayer("EnemyAttack") };
+            go.transform.SetParent(props, false);
+            go.transform.localPosition = new Vector3(room.SizeInUnits.x * 0.5f, Mathf.Round(room.SizeInUnits.y * 0.5f) + 0.5f, 0f);
+            var box = go.AddComponent<BoxCollider2D>();
+            box.isTrigger = true;
+            box.size = new Vector2(0.8f, 0.8f);
+            go.AddComponent<Pogoable>();
+            go.AddComponent<PogoOrb>();
+            var sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = GreyboxSetup.LoadLevelSprite("Assets/_Project/Art/Canopy/Tiles/Room_PogoOrb.png", true); // same import as the tile
+            sr.sortingOrder = 1;
+            Undo.RegisterCreatedObjectUndo(go, "Add free pogo orb");
+            Selection.activeGameObject = go;
         }
 
         /// <summary>The floors whose room list has this room (cached per inspector repaint is fine: few assets).</summary>

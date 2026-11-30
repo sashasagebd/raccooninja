@@ -14,6 +14,8 @@ namespace Raccooninja
     {
         [Header("Senses")]
         [SerializeField] protected LayerMask groundMask;
+        /// <summary>What it can stand on: Ground plus stair ramps (ramps aren't walls and don't block sight).</summary>
+        protected LayerMask standMask;
 
         [Header("Reactions")]
         [Tooltip("0 = full knockback from player hits, 1 = immovable. Heavier enemies go higher.")]
@@ -136,7 +138,7 @@ namespace Raccooninja
         private List<NavEdge> path;
         private float nextRepath, crouchUntil, launchedAt, navStuckUntil, progressTime, airStillTime;
         private const float MaxAirTime = 2.5f;
-        private NavEdge pendingJump, flyingEdge;
+        private NavEdge pendingJump, flyingEdge, rampEdge;
         private NavGraph.JumpPlan pendingPlan;
         private Vector2 progressPos;
         private int stuckCount;
@@ -184,6 +186,8 @@ namespace Raccooninja
             rb.freezeRotation = true;
             rb.mass = bodyMass;
             if (groundMask.value == 0) groundMask = LayerMask.GetMask("Ground");
+            int slopeLayer = LayerMask.NameToLayer("Slope");
+            standMask = slopeLayer >= 0 ? groundMask | (1 << slopeLayer) : groundMask;
             if (body == null) body = GetComponentInChildren<SpriteRenderer>();
             if (body != null) baseColor = body.color;
             usesFlashShader = body && body.sharedMaterial && body.sharedMaterial.shader &&
@@ -372,6 +376,7 @@ namespace Raccooninja
                 }
             }
 
+            v = FollowSlope(v, now);
             rb.linearVelocity = v;
             UpdateTint(now);
             if (NavDebug.ShowPaths) DrawIntent();
@@ -449,7 +454,7 @@ namespace Raccooninja
         protected bool GroundAhead(float ahead = 0.7f, float depth = 1.6f)
         {
             Vector2 origin = (Vector2)transform.position + new Vector2(facing * ahead, 0f);
-            return Physics2D.Raycast(origin, Vector2.down, depth, groundMask);
+            return Physics2D.Raycast(origin, Vector2.down, depth, standMask);
         }
 
         protected bool WallAhead(float distance = 0.8f) =>
@@ -466,11 +471,44 @@ namespace Raccooninja
 
         // ================================================================== AI v2: perception, tokens, navigation
 
+        private static readonly Collider2D[] groundHits = new Collider2D[8];
+        /// <summary>The stair ramp it's standing on (null on flat ground).</summary>
+        protected OneWaySlope GroundSlope { get; private set; }
+
         private void UpdateGrounded()
         {
+            GroundSlope = null;
             if (bodyCollider == null) { IsGrounded = true; return; }
             Bounds b = bodyCollider.bounds;
-            IsGrounded = Physics2D.OverlapBox(new Vector2(b.center.x, b.min.y - 0.05f), new Vector2(b.size.x * 0.98f, 0.12f), 0f, groundMask);
+            int n = Physics2D.OverlapBoxNonAlloc(new Vector2(b.center.x, b.min.y - 0.05f), new Vector2(b.size.x * 0.98f, 0.12f), 0f,
+                                                 groundHits, standMask);
+            IsGrounded = false;
+            for (int i = 0; i < n; i++)
+            {
+                var c = groundHits[i];
+                if (c == null || c == bodyCollider) continue;
+                if (c.TryGetComponent(out OneWaySlope ramp))
+                {
+                    // on it only with the feet at or above its surface (not while passing up through it)
+                    if (b.min.y < ramp.SurfaceY(b.center.x) - 0.15f) continue;
+                    if (ramp.SpansX(b.center.x)) GroundSlope = ramp;
+                }
+                IsGrounded = true;
+            }
+        }
+
+        /// <summary>
+        /// Walking on a stair ramp (Nov 30): move along its slope instead of into it, and don't slide down it while
+        /// standing. Physics adds gravity after this, so it's pre-cancelled. Left alone while knocked back, launched by
+        /// a jump, or anything else moving it upward faster than the slope.
+        /// </summary>
+        private Vector2 FollowSlope(Vector2 v, float now)
+        {
+            if (GroundSlope == null || now < knockbackUntil || navMove == NavMove.Airborne || rb.gravityScale == 0f) return v;
+            float k = GroundSlope.Gradient;
+            if (v.y > Mathf.Abs(v.x * k) + 0.1f) return v; // jumping off it
+            v.y = v.x * k - Physics2D.gravity.y * rb.gravityScale * Dt;
+            return v;
         }
 
         /// <summary>True while the enemy is actively after the player (subclasses report their chase states).</summary>
@@ -585,6 +623,15 @@ namespace Raccooninja
             Vector2 feet = Feet;
             int cur = g.SurfaceAt(feet.x, feet.y);
             if (cur < 0) cur = g.SurfaceAt(feet.x, feet.y, 0.6f); // perched on a corner: still counts as that surface
+            if (cur < 0 && GroundSlope != null && rampEdge != null)
+            {
+                // partway along a ramp: keep walking it to its other end
+                int dir = rampEdge.LandingX >= transform.position.x ? 1 : -1;
+                v = WalkToward(v, rampEdge.LandingX + dir * 0.3f, speed, stopAtLedge: false, avoidRopes: false, separate: false);
+                TrackProgress(v);
+                return v;
+            }
+            if (cur >= 0) rampEdge = null;
             int goal = g.SurfaceBelow(target.x, target.y);
             if (cur < 0 || goal < 0 || cur == goal)
             {
@@ -608,7 +655,13 @@ namespace Raccooninja
             DrawPath(g);
             int dirToLanding = edge.LandingX >= edge.TakeoffX ? 1 : -1;
 
-            if (edge.Kind == NavEdgeKind.Drop)
+            if (edge.Kind == NavEdgeKind.Ramp)
+            {
+                // walk onto the ramp and up/down it (FollowSlope keeps the body on it)
+                rampEdge = edge;
+                v = WalkToward(v, edge.LandingX, speed, stopAtLedge: false, avoidRopes: false, separate: false);
+            }
+            else if (edge.Kind == NavEdgeKind.Drop)
             {
                 // Walk past the edge and let gravity do the rest.
                 v = WalkToward(v, edge.TakeoffX + dirToLanding * 1.2f, speed, stopAtLedge: false, avoidRopes: false, separate: false);
@@ -682,6 +735,7 @@ namespace Raccooninja
             int at = g.SurfaceAt(feet.x, feet.y);
             if (at < 0) at = g.SurfaceAt(feet.x, feet.y, 0.6f);
             if (at == e.To) { jumpFails.Remove(e); return; }
+            if (GroundSlope != null) return; // came down on a ramp (the planner doesn't model them): not a failure
             if (at != e.From && at >= 0) return; // landed somewhere else useful: just re-plan from there
             jumpFails.TryGetValue(e, out var f);
             f.fails++;

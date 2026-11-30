@@ -90,6 +90,7 @@ namespace Raccooninja
                     {
                         room.BudgetScale = 1.6f;
                         room.ForceElite = true;
+                        room.GivesRewardOnClear = true; // its totem rises before the doors open
                         int challengeSeed = rng.Next();
                         room.Cleared += r =>
                             ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, challengeSeed, floorIndex, "Challenge", rise: true,
@@ -661,7 +662,44 @@ namespace Raccooninja
             }
         }
 
-        private static Vector2 RewardPoint(Room room) => room.RewardSpawn ? (Vector2)room.RewardSpawn.position : room.Bounds.center;
+        private static Vector2 RewardPoint(Room room) =>
+            AwayFromDoors(room, room.RewardSpawn ? (Vector2)room.RewardSpawn.position : room.Bounds.center);
+
+        /// <summary>
+        /// Rewards (totems, the shopkeep, the bath) never sit over an open door (decided Nov 30): not over a floor hole you'd
+        /// drop through, under a ceiling door you'd drop in from, or in front of a side door. If the room's reward spot is,
+        /// slide it sideways along the same floor to the nearest clear spot (up to 10 tiles).
+        /// </summary>
+        private static Vector2 AwayFromDoors(Room room, Vector2 p)
+        {
+            if (room.OpenExits.Count == 0 || !OverDoor(room, p)) return p;
+            int ground = LayerMask.GetMask("Ground");
+            RaycastHit2D under = Physics2D.Raycast(p + Vector2.up * 0.3f, Vector2.down, 4f, ground);
+            float floorY = under ? under.point.y : p.y - 1f;
+            for (int step = 1; step <= 20; step++)
+            {
+                float dx = (step + 1) / 2 * (step % 2 == 1 ? 1f : -1f); // +1, −1, +2, −2 … ±10 tiles
+                var q = new Vector2(p.x + dx, p.y);
+                if (!room.Bounds.Contains(q) || OverDoor(room, q) || Physics2D.OverlapPoint(q + Vector2.up * 0.3f, ground)) continue;
+                RaycastHit2D hit = Physics2D.Raycast(q + Vector2.up * 0.3f, Vector2.down, 4f, ground);
+                if (!hit || Mathf.Abs(hit.point.y - floorY) > 0.6f || hit.normal.y < 0.7f) continue; // same floor, no gap
+                return q;
+            }
+            return p;
+        }
+
+        private static bool OverDoor(Room room, Vector2 p)
+        {
+            foreach (var (side, local) in room.OpenExits)
+            {
+                var r = new Rect(room.Bounds.position + local.position, local.size);
+                bool vertical = side == Side.Up || side == Side.Down;
+                if (vertical && p.x > r.xMin - 1.4f && p.x < r.xMax + 1.4f) return true;      // over a floor hole / under a ceiling door
+                if (!vertical && p.y > r.yMin - 1.5f && p.y < r.yMax + 1f &&
+                    p.x > r.xMin - 2.5f && p.x < r.xMax + 2.5f) return true;                  // in a side doorway
+            }
+            return false;
+        }
 
         /// <summary>Shop: 3 items from the loot table (rarity odds for this floor), priced by rarity.</summary>
         private void SpawnShop(Room room, PlayerStats owner, int floorIndex, IReadOnlyList<Upgrade> pool,

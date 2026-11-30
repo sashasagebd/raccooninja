@@ -31,6 +31,8 @@ first slash on an unaware enemy deals ×2 (testing). **Melee slots by weight** (
 3–4, 4 deeper; attack starts ≥ 0.35 s apart (0.2 deep); ranged attacks max 2 per second (4 deep). Walkers pick spots
 (presets below) instead of chasing, keep a body width apart, and differ a little each (speed ±7%, range ±15%).
 
+**Stair ramps (Nov 30):** walking enemies use them (pathing, standing, charges and rolls go up and down them).
+
 **Mushroom pads bounce walking enemies too** (straight up, drifting toward you at 5), so one knocked into a mushroom
 pit isn't stuck there. Thorns and sap still only affect you.
 

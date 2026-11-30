@@ -43,7 +43,8 @@ namespace Raccooninja
         public bool Visited { get; private set; }
         public Transform PlayerSpawn { get; private set; }
         public Transform RewardSpawn { get; private set; }
-        /// <summary>This floor's reward combat room: a free upgrade appears when it's cleared.</summary>
+        /// <summary>A reward totem rises here when the fight is won (the floor's reward combat room, challenge rooms):
+        /// the doors wait for it.</summary>
         public bool GivesRewardOnClear { get; set; }
         /// <summary>Pacing: multiplies this room's threat budget (breathers &lt; 1, the run-up to the exit &gt; 1).</summary>
         public float BudgetScale { get; set; } = 1f;
@@ -637,11 +638,85 @@ namespace Raccooninja
 
         private void Clear()
         {
-            if (State == RoomState.Locked) Sfx.Play("door_unlock", 1f, 0f);
+            bool wasLocked = State == RoomState.Locked;
             State = RoomState.Cleared;
-            ApplyBlockers(sealAll: false);
-            Cleared?.Invoke(this);
+            Cleared?.Invoke(this);      // rewards appear first (a totem rises)...
             AnyCleared?.Invoke(this);
+            if (wasLocked && isActiveAndEnabled) StartCoroutine(OpenDoorsSoon());
+            else ApplyBlockers(sealAll: false); // never sealed (an empty room)
+        }
+
+        /// <summary>How long the sealed doors rumble before they open after a fight.</summary>
+        private const float DoorRumbleTime = 1f;
+        /// <summary>A reward totem takes this long to rise (ItemTotem); the doors wait for it first.</summary>
+        private const float RewardRiseTime = 0.5f;
+
+        /// <summary>
+        /// After a fight (decided Nov 30): the doors (and lock spikes) shake and puff dust for a second, then open, so
+        /// you don't drop through a floor door the moment the last enemy dies. With a reward, the totem rises first and
+        /// the doors open a second after it's up. Only the art shakes; the colliders stay put.
+        /// </summary>
+        private System.Collections.IEnumerator OpenDoorsSoon()
+        {
+            if (GivesRewardOnClear) yield return new WaitForSeconds(RewardRiseTime);
+
+            var shakers = new List<(Transform t, Vector3 home)>();
+            var hidden = new List<SpriteRenderer>();
+            var dustAt = new List<Bounds>();
+            foreach (var (blocker, connected) in doors)
+            {
+                if (!blocker || !connected || !blocker.activeInHierarchy) continue; // only doors that will open
+                if (blocker.TryGetComponent(out Collider2D bc)) dustAt.Add(bc.bounds);
+                if (blocker.TryGetComponent(out SpriteRenderer sr) && sr.enabled)
+                {
+                    // shake a copy of the art, not the collider (you may be standing on a floor door)
+                    var copy = new GameObject("DoorRumble").AddComponent<SpriteRenderer>();
+                    copy.transform.SetParent(blocker.transform.parent, false);
+                    copy.transform.localPosition = blocker.transform.localPosition;
+                    copy.transform.localRotation = blocker.transform.localRotation;
+                    copy.transform.localScale = blocker.transform.localScale;
+                    copy.sprite = sr.sprite; copy.drawMode = sr.drawMode; copy.tileMode = sr.tileMode; copy.size = sr.size;
+                    copy.sharedMaterial = sr.sharedMaterial; copy.color = sr.color;
+                    copy.sortingLayerID = sr.sortingLayerID; copy.sortingOrder = sr.sortingOrder;
+                    sr.enabled = false;
+                    hidden.Add(sr);
+                    shakers.Add((copy.transform, copy.transform.localPosition));
+                }
+            }
+            foreach (var l in GetComponentsInChildren<LockedOnly>()) shakers.Add((l.transform, l.transform.localPosition));
+
+            if (shakers.Count > 0 || dustAt.Count > 0)
+            {
+                Sfx.Play("door_lock", 0.8f, 0f, 0.55f); // a low rumble
+                CameraShake.Add(0.12f);
+            }
+            float start = Time.time, nextDust = 0f;
+            while (Time.time < start + DoorRumbleTime)
+            {
+                float amp = Mathf.Lerp(0.03f, 0.1f, (Time.time - start) / DoorRumbleTime); // builds up
+                foreach (var (t, home) in shakers)
+                    if (t) t.localPosition = home + (Vector3)(UnityEngine.Random.insideUnitCircle * amp);
+                if (Time.time >= nextDust)
+                {
+                    nextDust = Time.time + 0.15f;
+                    foreach (var b in dustAt)
+                    {
+                        var p = new Vector2(UnityEngine.Random.Range(b.min.x, b.max.x), UnityEngine.Random.Range(b.min.y, b.max.y));
+                        FxSprite.Spawn(ProceduralSprites.SoftCircle, p, Vector2.one * 0.3f, Vector2.one * 0.9f,
+                                       new Color(0.75f, 0.65f, 0.5f, 0.55f), 0.35f);
+                    }
+                }
+                yield return null;
+            }
+            foreach (var (t, home) in shakers)
+            {
+                if (!t) continue;
+                t.localPosition = home;
+                if (t.name == "DoorRumble") Destroy(t.gameObject);
+            }
+            foreach (var sr in hidden) if (sr) sr.enabled = true;
+            Sfx.Play("door_unlock", 1f, 0f);
+            ApplyBlockers(sealAll: false);
         }
 
         private void ApplyBlockers(bool sealAll)

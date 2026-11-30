@@ -261,7 +261,7 @@ namespace Raccooninja
             int dir = push > 0f ? 1 : -1;
             // don't get pushed off a ledge or into a wall
             Vector2 origin = me + new Vector2(dir * (myHalf + 0.25f), 0f);
-            if (!Physics2D.Raycast(origin, Vector2.down, 1.6f, groundMask) ||
+            if (!Physics2D.Raycast(origin, Vector2.down, 1.6f, standMask) ||
                 Physics2D.Raycast(me, Vector2.right * dir, myHalf + 0.3f, groundMask)) return 0f;
             return Mathf.Clamp(push, -1f, 1f) * 2.5f;
         }

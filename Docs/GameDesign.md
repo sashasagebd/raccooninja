@@ -861,7 +861,7 @@ the Canopy art direction.
 | Mushroom cap | `BouncePad` | Landing on it launches you (like a pogo) and refreshes air jumps (not the dash, since Nov 28) | ✅ |
 | Pogo target | `Pogoable` | Down-slash bounces off it | ✅ |
 | Bark wall | — | Wall-clingable surface (ability gate) | 📝 needs wall cling |
-| Stair ramp (Nov 30) | `OneWaySlope` | A jump-through 45° wooden ramp: walk up/down it (no sliding while standing), jump up through it, Down drops through. Tiles **StairUp** (rises right, mock-up letter `/`) and **StairDown** (rises left, `\`); a diagonal run bakes into one ramp. "Slope" layer: **enemies ignore ramps** for now (they pass through, their nav doesn't use them) | ✅ 🧪 |
+| Stair ramp (Nov 30) | `OneWaySlope` | A jump-through 45° wooden ramp: walk up/down it (no sliding while standing), jump up through it, Down drops through. Tiles **StairUp** (rises right, mock-up letter `/`) and **StairDown** (rises left, `\`); a diagonal run bakes into one ramp. "Slope" layer. **Enemies use ramps too** (Nov 30): they follow the slope (no sliding), charges and Pillbug rolls carry up and down them, and the nav graph links the surfaces at a ramp's two ends | ✅ 🧪 |
 
 **Trap and hazard ideas (Nov 30, not built: waiting for the go-ahead):**
 1. **Crumbling branch:** sags and drops 0.6 s after you land on it, regrows after ~4 s (a tile with a timer).
@@ -1904,6 +1904,23 @@ straight into the project. Hand-made files with the same names replace them.
 - **Item pass (Nov 30):** cut Acorn Cap and Shadow Riposte; Tail Whip no longer bounces off walls/platforms; Fleet Feet
   +20% move speed; Bottle Shard +5% move speed; 8 Uncommons moved to Common for a better spread (24 / 24 / 9, see
   Items.md). **To apply:** *Raccooninja ▸ Build Upgrade Items*.
+- **Shaft chance per floor (Nov 30):** `FloorConfig.shaftChance` (was hard-coded 25%), next to `longCorridorChance`
+  (hazard tunnels 15%); the rest are tunnels. All floors still 0.25, so nothing changes until it's lowered. Harness
+  (real Canopy rooms): 25% → 1.8 shafts/floor, 15% → 1.1, 10% → 0.76, all solvable.
+- **Doors after a fight (Nov 30):** a won fight no longer opens the doors at once: they (and lock spikes) shake and puff
+  dust for **1 s** with a low rumble, then open, so you don't drop through a floor door the instant the last enemy dies.
+  Rooms that raise a reward totem (the floor's reward fight, challenge rooms) let it rise first (0.5 s), so the doors open
+  a second after it's up. Reward spots (totems, shopkeep, bath) that sit over an open door (floor hole, under a ceiling
+  door, in a side doorway) slide sideways along the floor to the nearest clear spot. No Unity step.
+- **Free pogo orbs (Nov 30):** hand-room Inspector button *Add free pogo orb*: an orb object (same behavior and art as
+  the tile) you can place anywhere, e.g. the exact middle of an even-width room. Lives under "Props", so baking keeps
+  it; `hand_rooms.py` counts it as the orb tile it overlaps.
+- **Enemies on ramps (Nov 30):** enemies collide with ramps and follow their slope (`EnemyBase.FollowSlope`); ramps
+  count as ground for standing and ledge checks but not as walls or sight blockers, so charges (Beetle, Brute, Termite)
+  and the Pillbug roll go up and down them without stopping or bonking. Nav: a ramp whose two ends meet surfaces is a
+  walk edge both ways (`NavGraph` ramp edges, built by `NavArea` from Slope colliders). Not modelled: the jump planner
+  ignores ramps (a jump that lands on one isn't counted as failed); spots are never picked on a ramp. No Unity step
+  (ramps baked earlier get enemy collision at runtime).
 - **Next:** playtest these, then the plan below (balance pass next; Boss 1 choice and "Canopy-only prototype?" still
   open).
 

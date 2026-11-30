@@ -24,7 +24,14 @@ namespace Raccooninja
         public bool ContainsX(float x, float pad = 0f) => x >= xMin - pad && x <= xMax + pad;
     }
 
-    public enum NavEdgeKind { Drop, Jump }
+    public enum NavEdgeKind { Drop, Jump, Ramp }
+
+    /// <summary>A walkable jump-through ramp (stair tiles), from one end to the other (world units).</summary>
+    public struct NavRamp
+    {
+        public float x0, y0, x1, y1;
+        public NavRamp(float x0, float y0, float x1, float y1) { this.x0 = x0; this.y0 = y0; this.x1 = x1; this.y1 = y1; }
+    }
 
     /// <summary>A way to get from one surface to another.</summary>
     public class NavEdge
@@ -58,9 +65,12 @@ namespace Raccooninja
 
         public bool CanNavigate => canDrop || maxJumpUp > 0f;
 
-        public bool Allows(NavEdge e) => e.Kind == NavEdgeKind.Drop
-            ? canDrop && -e.Rise <= (maxDrop > 0f ? maxDrop : float.MaxValue)
-            : maxJumpUp > 0f && Math.Max(e.Rise, e.Climb) <= maxJumpUp && e.Gap <= maxJumpGap;
+        public bool Allows(NavEdge e) => e.Kind switch
+        {
+            NavEdgeKind.Ramp => true, // anything that walks can walk a ramp
+            NavEdgeKind.Drop => canDrop && -e.Rise <= (maxDrop > 0f ? maxDrop : float.MaxValue),
+            _ => maxJumpUp > 0f && Math.Max(e.Rise, e.Climb) <= maxJumpUp && e.Gap <= maxJumpGap,
+        };
     }
 
     /// <summary>
@@ -131,7 +141,8 @@ namespace Raccooninja
         public const float JumpClearance = 1.2f;     // take off this far from the target's edge (room for the body to rise)
 
         /// <param name="maxSurfaceY">Surfaces above this (e.g. the top of a ceiling) are ignored.</param>
-        public static NavGraph Build(IList<NavBox> solids, float maxSurfaceY = float.MaxValue)
+        /// <param name="ramps">Stair ramps: each one whose ends both meet a surface becomes a walk edge both ways.</param>
+        public static NavGraph Build(IList<NavBox> solids, float maxSurfaceY = float.MaxValue, IList<NavRamp> ramps = null)
         {
             var g = new NavGraph();
             g.Solids.AddRange(solids);
@@ -140,6 +151,7 @@ namespace Raccooninja
             for (int i = 0; i < g.Surfaces.Count; i++) g.Surfaces[i].Id = i;
             for (int i = 0; i < g.Surfaces.Count; i++) g.outgoing.Add(new List<NavEdge>());
             g.BuildEdges(solids);
+            if (ramps != null) g.BuildRampEdges(ramps);
             return g;
         }
 
@@ -288,6 +300,34 @@ namespace Raccooninja
                                       ObstacleY = over, ObstacleX0 = ox0, ObstacleX1 = ox1 });
                 }
             }
+        }
+
+        /// <summary>Ramps join the surface at their low end to the one at their high end (walked both ways).</summary>
+        private void BuildRampEdges(IList<NavRamp> ramps)
+        {
+            foreach (var r in ramps)
+            {
+                bool lowFirst = r.y0 <= r.y1;
+                float lx = lowFirst ? r.x0 : r.x1, ly = lowFirst ? r.y0 : r.y1;
+                float hx = lowFirst ? r.x1 : r.x0, hy = lowFirst ? r.y1 : r.y0;
+                int up = hx > lx ? 1 : -1;
+                int low = SurfaceNear(lx - up * 0.5f, ly), high = SurfaceNear(hx + up * 0.5f, hy);
+                if (low < 0 || high < 0 || low == high) continue;
+                float len = Math.Abs(hx - lx);
+                // take off a step before the ramp's foot / top, land a step past its other end
+                Add(new NavEdge { From = low, To = high, Kind = NavEdgeKind.Ramp, TakeoffX = lx - up * 0.3f, LandingX = hx + up * 0.8f,
+                                  Rise = hy - ly, Gap = len, Climb = 0f });
+                Add(new NavEdge { From = high, To = low, Kind = NavEdgeKind.Ramp, TakeoffX = hx + up * 0.3f, LandingX = lx - up * 0.8f,
+                                  Rise = ly - hy, Gap = len, Climb = 0f });
+            }
+        }
+
+        /// <summary>A surface at height y (±0.3) that reaches x (±0.6), or −1.</summary>
+        private int SurfaceNear(float x, float y)
+        {
+            foreach (var s in Surfaces)
+                if (Math.Abs(s.y - y) < 0.3f && s.ContainsX(x, 0.6f)) return s.Id;
+            return -1;
         }
 
         /// <summary>

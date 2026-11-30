@@ -41,6 +41,9 @@ namespace Raccooninja
         [Range(0f, 1f)] public float corridorShinyChance = 0.3f;
         [Range(0f, 1f)] public float corridorEnemyChance = 0.2f;
         [Range(0f, 1f)] public float longCorridorChance = 0.15f;
+        [Tooltip("Chance a side-to-side corridor is a shaft (a big drop on the main path; a climb with a rope on branches). " +
+                 "Rolled after the long hazard chance; the rest are ordinary tunnels.")]
+        [Range(0f, 1f)] public float shaftChance = 0.25f;
 
         [Header("Layout")]
         public int gridWidth = 5;
@@ -116,6 +119,7 @@ namespace Raccooninja
             s.ShinyChance = corridorShinyChance;
             s.EnemyChance = corridorEnemyChance;
             s.LongCorridorChance = longCorridorChance;
+            s.ShaftChance = shaftChance;
             return s;
         }
 

@@ -138,6 +138,8 @@ namespace Raccooninja
         public float OutsideChance;
         public int MinCorridor, MaxCorridor;
         public float LongCorridorChance;
+        /// <summary>Chance a side link is a shaft (rolled after LongCorridorChance; the rest are tunnels).</summary>
+        public float ShaftChance;
         public float ShinyChance, EnemyChance;
         /// <summary>Rooms (<see cref="TemplateV3.Key"/>) used on earlier floors of this run: picked much less often.</summary>
         public HashSet<object> SeenThisRun;
@@ -145,7 +147,7 @@ namespace Raccooninja
         public static LayoutSettingsV3 Default(int roomCount) => new()
         {
             RoomCount = roomCount, ChallengeChance = 0.5f, SecretChance = 0.45f, TraversalChance = 0.6f,
-            OutsideChance = 0.5f, MinCorridor = 2, MaxCorridor = 10, LongCorridorChance = 0.15f,
+            OutsideChance = 0.5f, MinCorridor = 2, MaxCorridor = 10, LongCorridorChance = 0.15f, ShaftChance = 0.25f,
             ShinyChance = 0.3f, EnemyChance = 0.2f,
         };
     }
@@ -404,7 +406,7 @@ namespace Raccooninja
                 dy = 0;
                 len = rng.Next(16, 25);
             }
-            else if (roll < s.LongCorridorChance + 0.25)
+            else if (roll < s.LongCorridorChance + s.ShaftChance)
             {
                 // shaft: big height change. Main path only goes down; branches can go up (a rope gets you back)
                 kind = CorridorKind.Shaft;

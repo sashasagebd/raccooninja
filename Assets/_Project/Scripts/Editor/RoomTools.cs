@@ -666,8 +666,8 @@ namespace Raccooninja.EditorTools
         /// <summary>
         /// Stair tiles → OneWaySlope ramps. A StairUp run continues up-right (x+1, y+1) and goes from its first cell's
         /// bottom-left corner to its last cell's top-right corner; a StairDown run continues down-right (x+1, y−1) from
-        /// the first cell's top-left corner to the last cell's bottom-right corner. "Slope" layer (only the player
-        /// collides with it), one-way effector like the planks.
+        /// the first cell's top-left corner to the last cell's bottom-right corner. "Slope" layer (the player
+        /// and enemies collide with it), one-way effector like the planks.
         /// </summary>
         private static void BakeStairs(bool[,] up, bool[,] down, int w, int h, Transform parent, ref int n)
         {
@@ -698,7 +698,7 @@ namespace Raccooninja.EditorTools
                     eff.useOneWay = true;
                     eff.surfaceArc = 160f;
                     eff.useColliderMask = true;
-                    eff.colliderMask = LayerMask.GetMask("Player");
+                    eff.colliderMask = LayerMask.GetMask("Player", "Enemy");
                     var slope = go.AddComponent<OneWaySlope>();
                     slope.from = a;
                     slope.to = b;

@@ -68,6 +68,8 @@ class HandRoom:
             pos = re.search(r'm_LocalPosition: \{x: (-?[\d.e-]+), y: (-?[\d.e-]+)', body)
             px, py = int(float(pos.group(1))), int(float(pos.group(2)))
             if n == 'PlayerSpawn': s.spawn_at = (px, py)
+            if n.startswith('FreePogoOrb') and 0 <= px < s.W and 0 <= py < s.H and s.g[py][px] == ' ':
+                s.g[py][px] = 'O'                               # a free-placed orb counts as the orb tile it's over
             m = re.match(r'Door_(Left|Right|Up|Down)_(\d+)_(\d+)_s(\d+)$', n)
             if m: s.doors.append((m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4))))
             if re.match(r'Enemy_\d+$|EnemySpawn_', n) and 0 <= px < s.W and 0 <= py < s.H:

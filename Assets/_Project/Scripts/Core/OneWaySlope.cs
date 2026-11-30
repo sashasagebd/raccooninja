@@ -5,8 +5,9 @@ namespace Raccooninja
     /// <summary>
     /// A jump-through ramp (Stair tiles, Nov 30): an edge collider on the "Slope" layer with a one-way PlatformEffector2D.
     /// You walk up and down it (the controller follows its angle and doesn't slide while standing), jump up through it
-    /// from below, and Down drops you through, like a plank. Enemies ignore ramps for now (their layer doesn't collide
-    /// with Slope and the nav graph is built from Ground only), so put them where enemies don't need them.
+    /// from below, and Down drops you through, like a plank. Enemies walk them too (Nov 30): they follow the slope
+    /// (EnemyBase.FollowSlope), charges and rolls carry up and down them, and the nav graph links the surfaces at a
+    /// ramp's two ends (NavGraph ramp edges).
     /// </summary>
     [RequireComponent(typeof(EdgeCollider2D))]
     public class OneWaySlope : MonoBehaviour
@@ -16,6 +17,12 @@ namespace Raccooninja
 
         public Vector2 WorldFrom => transform.TransformPoint(from);
         public Vector2 WorldTo => transform.TransformPoint(to);
+
+        private void Awake()
+        {
+            // ramps baked before enemies used them only let the player collide: let enemies on too
+            if (TryGetComponent(out PlatformEffector2D eff)) eff.colliderMask |= LayerMask.GetMask("Enemy");
+        }
 
         /// <summary>Rise per unit of x (+1 = up to the right at 45°, −1 = down to the right).</summary>
         public float Gradient
