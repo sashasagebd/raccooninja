@@ -112,6 +112,8 @@ namespace Raccooninja
             if (ground >= 0) Physics2D.IgnoreLayerCollision(enemyAttack, ground, true);
         }
 
+        private readonly HashSet<object> roomsSeenThisRun = new();
+
         public void StartRun()
         {
             Seed = pendingSeed != 0 ? pendingSeed : seed != 0 ? seed : Random.Range(1, int.MaxValue);
@@ -119,6 +121,7 @@ namespace Raccooninja
             startTime = Time.time;
             Kills = ShiniesEarned = 0;
             PickBathFloors();
+            roomsSeenThisRun.Clear(); // each floor avoids rooms used earlier in the run
             Won = false;
             FloorIndex = Mathf.Clamp(startFloor, 0, Mathf.Max(0, floors.Count - 1));
             Shinies = 0;
@@ -153,7 +156,7 @@ namespace Raccooninja
             AIDifficulty.Level = FloorIndex;
             int floorSeed = unchecked(Seed + FloorIndex * 7919);
             Vector2 spawn = generator.Build(config, floorSeed, player.transform, upgradePool, pickupPrefab,
-                                            includeBath: bathFloors.Contains(FloorIndex));
+                                            includeBath: bathFloors.Contains(FloorIndex), roomsSeenThisRun: roomsSeenThisRun);
             player.Teleport(spawn);
             if (Camera.main)
             {

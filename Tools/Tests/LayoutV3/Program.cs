@@ -25,15 +25,30 @@ class P {
     foreach (var line in System.IO.File.ReadAllLines(path)) {
       var p = line.Split(' ');
       if (p[0]=="T") {
-        t = new TemplateV3{ W=int.Parse(p[2]), H=int.Parse(p[3]), Idea=p[1], Weight=3f };
+        t = new TemplateV3{ W=int.Parse(p[2]), H=int.Parse(p[3]), Idea=p[1], Weight=3f, CanMirror=true };
         // optional: weight, allowed mask, idea text (exact in-game picks need the real values)
         if (p.Length > 4) t.Weight = float.Parse(p[4], System.Globalization.CultureInfo.InvariantCulture);
         if (p.Length > 5) t.Allowed = (RoomTypeMask)int.Parse(p[5]);
         if (p.Length > 6) t.Idea = string.Join(" ", p.Skip(6));
         Names[t] = p[1]; list.Add(t); d=0; }
+      else if (p[0]=="M") t.CanMirror = p[1]=="1"; // "M 0": symmetric, the game doesn't mirror it
       else if (p[0]=="E") t.Exits.Add(new ExitV3{ Side=(Side)int.Parse(p[1]), A=int.Parse(p[2]), Len=int.Parse(p[3]), Reachable=p[4]=="1", Door=d++ });
     }
+    // the game also uses asymmetric rooms flipped (MIRROR=0 to turn off, like FloorConfig.mirrorRooms)
+    if (Environment.GetEnvironmentVariable("MIRROR") != "0") {
+      int n0 = list.Count; FloorLayoutGeneratorV3.AddMirrors(list);
+      for (int i = n0; i < list.Count; i++) Names[list[i]] = Names[list[i].Original] + "(m)";
+    }
     return list;
+  }
+  /// <summary>One Canopy run's floor settings, as RunManager + the FloorConfigs build them (room counts from ROOMCOUNTS).</summary>
+  static int[] RoomCounts() => (Environment.GetEnvironmentVariable("ROOMCOUNTS") ?? "6,8,10").Split(',').Select(int.Parse).ToArray();
+  static LayoutSettingsV3 FloorSettings(int[] counts, int floorIndex, int bathFloor, HashSet<object> seen) {
+    var s = LayoutSettingsV3.Default(counts[floorIndex]);
+    s.IncludeShop = floorIndex > 0; s.UseZones = false; s.OutsideChance = 0.5f; s.ShinyChance = 0.3f; s.EnemyChance = 0.2f; s.LongCorridorChance = 0.15f;
+    s.IncludeBath = bathFloor == floorIndex;
+    s.SeenThisRun = Environment.GetEnvironmentVariable("HISTORY") == "0" ? null : seen;
+    return s;
   }
   static void Dump(LayoutV3 L, string path) {
     var sb=new System.Text.StringBuilder();
@@ -55,13 +70,36 @@ class P {
       var a = repro.Split(','); int runSeed=int.Parse(a[0]), floorIndex=int.Parse(a[1]);
       var real = FromFile(a[2]);
       var bathRng = new Random(unchecked(runSeed * 31 + 7)); int bathFloor = bathRng.Next(1, 3); // one level of 3 floors
-      var s = LayoutSettingsV3.Default(int.Parse(Environment.GetEnvironmentVariable("ROOMCOUNT") ?? "8"));
-      s.IncludeShop = true; s.UseZones = false; s.OutsideChance = 0.5f; s.ShinyChance = 0.3f; s.EnemyChance = 0.2f; s.LongCorridorChance = 0.15f;
-      s.IncludeBath = bathFloor == floorIndex;
-      var L = FloorLayoutGeneratorV3.Generate(s, real, real, new Random(unchecked(runSeed + floorIndex * 7919)));
+      // floors avoid rooms used earlier in the run, so the earlier floors are rebuilt first
+      var counts = RoomCounts(); var seen = new HashSet<object>(); LayoutV3 L = null;
+      for (int f = 0; f <= floorIndex; f++) {
+        L = FloorLayoutGeneratorV3.Generate(FloorSettings(counts, f, bathFloor, seen), real, real, new Random(unchecked(runSeed + f * 7919)));
+        foreach (var r in L.Rooms) seen.Add(r.T.Key);
+      }
       Dump(L, "repro.txt");
       foreach (var r in L.Rooms) Console.WriteLine($"room {r.Id} {(Names.TryGetValue(r.T, out var nm) ? nm : r.T.Idea)} {r.Type} at {r.X},{r.Y} size {r.T.W}x{r.T.H}");
       foreach (var c in L.Corridors) Console.WriteLine($"corridor {c.Kind} {c.A.Id}->{c.B.Id} bounds {c.Bounds.x},{c.Bounds.y} {c.Bounds.w}x{c.Bounds.h} twoWay {c.TwoWay} ropes {c.Ropes.Count}");
+      return;
+    }
+    string runsFile = Environment.GetEnvironmentVariable("RUNS");
+    if (runsFile != null) {
+      // Whole runs (floors 6/8/10 by default): how often a room shows up twice in one run, and how much is mirrored.
+      var real = FromFile(runsFile); var counts = RoomCounts(); int N=3000, nulls=0, cleanRuns=0, mirrored=0, rooms=0;
+      double repeats=0, distinct=0; var perRoom = new Dictionary<string,int>();
+      for (int run=0; run<N; run++) {
+        int bathFloor = new Random(run * 31 + 7).Next(1, 3); var seen = new HashSet<object>(); var count = new Dictionary<object,int>();
+        for (int f=0; f<counts.Length; f++) {
+          var L = FloorLayoutGeneratorV3.Generate(FloorSettings(counts, f, bathFloor, seen), real, real, new Random(unchecked(run * 7 + f * 7919)));
+          if (L==null) { nulls++; continue; }
+          foreach (var r in L.Rooms) {
+            seen.Add(r.T.Key); count.TryGetValue(r.T.Key, out int c); count[r.T.Key]=c+1; rooms++; if (r.T.Mirrored) mirrored++;
+            string nm = Names[r.T.Original ?? r.T]; perRoom.TryGetValue(nm, out int k); perRoom[nm]=k+1; }
+        }
+        int rep = count.Values.Sum(v => v - 1); repeats += rep; distinct += count.Count; if (rep == 0) cleanRuns++;
+      }
+      Console.WriteLine($"Runs ({N}, floors {string.Join("/", counts)}, {real.Count(t=>!t.Mirrored)} rooms, history {(Environment.GetEnvironmentVariable("HISTORY")=="0"?"off":"on")}): " +
+                        $"unsolvable floors {nulls}, distinct rooms/run {distinct/N:F1}, repeats/run {repeats/N:F2}, runs with no repeat {100.0*cleanRuns/N:F0}%, mirrored {100.0*mirrored/rooms:F0}%");
+      Console.WriteLine("  rooms per run: "+string.Join(", ", perRoom.OrderByDescending(k=>k.Value).Select(k=>$"{k.Key.Replace("Mock_","").Replace("Canopy_","")} {k.Value/(double)N:F2}")));
       return;
     }
     string roomsFile = Environment.GetEnvironmentVariable("ROOMS");

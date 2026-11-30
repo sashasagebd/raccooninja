@@ -19,7 +19,7 @@ GameObject:
   - component: {fileID: 807133243259460892}
   - component: {fileID: 6060616919112839208}
   - component: {fileID: 4616069361950704792}
-  - component: {fileID: 9163233402065563883}
+  - component: {fileID: 8904032794949640010}
   m_Layer: 7
   m_Name: Player
   m_TagString: Untagged
@@ -178,6 +178,14 @@ MonoBehaviour:
   dashDuration: 0.16
   dashCooldown: 0.45
   dashBuffer: 0.1
+  wallSlideSpeed: 3
+  wallJumpVelocity: {x: 9.5, y: 13.5}
+  wallJumpLock: 0.15
+  glideFallSpeed: 2.2
+  glideWindBoost: 2
+  maxClingTime: 1.5
+  ceilingCrawlSpeed: 0.45
+  diveSpeed: 28
   groundMask:
     serializedVersion: 2
     m_Bits: 64
@@ -226,6 +234,16 @@ MonoBehaviour:
   enemyKnockback: 16
   sideRecoil: 7
   pogoVelocity: 12.5
+  spearHitbox:
+    offset: {x: 2, y: 0.1}
+    size: {x: 3.8, y: 0.7}
+  spearChargeTime: 0.6
+  spearFullChargeDamage: 2.5
+  spearLungeSpeed: 16
+  tailWhipHitbox:
+    offset: {x: 0, y: -0.2}
+    size: {x: 3.4, y: 2.8}
+  tailWhipSurfacePogo: 0.75
   hitStopOnHit: 0.04
   hitStopOnKill: 0.09
   minAttackCooldown: 0.2
@@ -244,6 +262,7 @@ MonoBehaviour:
   hurtKnockback: 10
   hurtControlLock: 0.2
   hurtHitStop: 0.1
+  stanceKiPerSecond: 30
 --- !u!114 &807133243259460892
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -306,7 +325,7 @@ MonoBehaviour:
   returnSpeed: 14
   shadowDashTint: {r: 0.55, g: 0.45, b: 0.95, a: 0.55}
   iFrameBlinkRate: 14
---- !u!114 &9163233402065563883
+--- !u!114 &8904032794949640010
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -338,6 +357,7 @@ MonoBehaviour:
   focus: focus
   death: death
   climb: climb
+  wallSlide: wall_slide
   defaultOneShotTime: 0.3
 --- !u!1 &2340705759891033254
 GameObject:
@@ -371,7 +391,7 @@ Transform:
   - {fileID: 8011375893655516979}
   - {fileID: 6132327512904743037}
   - {fileID: 3575743958849394706}
-  - {fileID: 8542988692934116444}
+  - {fileID: 6511419299716742684}
   m_Father: {fileID: 8928325953448755879}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3750617438743132269
@@ -650,7 +670,7 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
---- !u!1001 &2007285109148629841
+--- !u!1001 &3965613558385164561
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -711,8 +731,8 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: -8435245712485981826, guid: a726bd1dc96e6762c937f32f9f68629e, type: 3}
---- !u!4 &8542988692934116444 stripped
+--- !u!4 &6511419299716742684 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7878350319992209165, guid: a726bd1dc96e6762c937f32f9f68629e, type: 3}
-  m_PrefabInstance: {fileID: 2007285109148629841}
+  m_PrefabInstance: {fileID: 3965613558385164561}
   m_PrefabAsset: {fileID: 0}

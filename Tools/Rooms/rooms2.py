@@ -121,6 +121,124 @@ r.fill(6, 6, 13, 14, 'B'); r.fill(16, 17, 12, 14, 'B')     # bark stalactites fr
 r.fill(11, 11, 14, 14, 'B')
 r.put(1, 1, 'P'); r.put(11, 1, 'R')
 
+# ============================================================== 8 rooms for the new enemies (Nov 29)
+# Each has a floor-1 set (Rat, Caterpillar, Crow, Termite, Puff) and sets built around the new enemies
+# (x Sniper Crow, v Bat Roost, f Tongue Frog, y Flying Squirrel). Sets: spawn(..., set='B', wave=2).
+
+# Sniper Roost (2x1): a high nest-ledge at the far end; advance along the floor between bark cover, climb the rope
+r = room('Mock_SniperRoost', (2, 1), 'Canopy',
+         'sniper roost: a crow perches on a high ledge at the far end; advance between bark cover and climb the rope to knock it off',
+         ['SniperCrow', 'RoninRat', 'CaterpillarCrawler', 'TermiteSoldier'],
+         [('Left', 0, 0, 0), ('Right', 1, 0, 1), ('Up', 0, 0, 1), ('Down', 0, 0, 2)])
+r.fill(6, 7, 1, 2, 'B'); r.fill(26, 27, 1, 2, 'B')          # bark cover on the floor
+r.fill(29, 34, 4, 4, '-')                                   # a mid platform (a second line of fire)
+r.fill(38, 46, 9, 9, 'W'); r.rope(37, 1, 9)                 # the sniper's ledge, and the rope up to it
+r.fill(43, 46, 5, 5, 'W'); r.fill(40, 42, 3, 3, '_')        # ledge under the right door, a plank step to it
+r.put(2, 1, 'P'); r.put(24, 1, 'R')
+r.spawn('e', 42, 10); r.spawn('r', 31, 5); r.spawn('e', 14, 1, set='A', wave=2)
+r.spawn('x', 42, 12, set='B'); r.spawn('r', 31, 5, set='B'); r.spawn('c', 33, 5, set='B', wave=2); r.spawn('r', 14, 1, set='B', wave=2)
+
+# Bat Belfry (1x1): roosts tucked in ceiling pockets; fight the swarm on the open floor, pogo off bats to the ledges
+r = room('Mock_BatBelfry', (1, 1), 'Canopy',
+         'bat belfry: roosts hang in pockets of a low arched ceiling; fight the swarm on the open floor, pogo off bats to the ledges',
+         ['BatRoost', 'CrowBomber', 'RoninRat', 'CaterpillarCrawler'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Down', 0, 0, 1)])
+r.fill(1, 6, 12, 14, 'B'); r.fill(10, 13, 12, 14, 'B'); r.fill(17, 22, 12, 14, 'B')   # arches; pockets at 7-9 and 14-16
+r.fill(2, 5, 4, 4, 'W'); r.fill(18, 21, 4, 4, 'W')         # side ledges
+r.put(2, 1, 'P'); r.put(16, 1, 'R')
+r.spawn('c', 4, 11); r.spawn('k', 12, 9); r.spawn('r', 16, 1, wave=2)
+r.spawn('v', 8, 13, set='B'); r.spawn('v', 15, 13, set='B'); r.spawn('r', 16, 1, set='B', wave=2)
+
+# Frog Pond (2x1): sap slows you on the floor; lily planks over it where frogs sit and lash across
+r = room('Mock_FrogPond', (2, 1), 'Canopy',
+         'frog pond: a sap pool slows you on the floor; lily planks over it where tongue frogs sit, so cross by plank and dodge the lashes',
+         ['TongueFrog', 'CaterpillarCrawler', 'SporePuff', 'RoninRat', 'TermiteSoldier'],
+         [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 0, 0, 0), ('Up', 1, 0, 1)])
+r.fill(9, 37, 1, 1, '~')                                    # the pond (sap)
+r.fill(10, 15, 3, 3, '_'); r.fill(20, 26, 4, 4, '_'); r.fill(28, 32, 3, 3, '_')   # lily planks
+r.fill(40, 45, 7, 7, '-'); r.rope(39, 1, 6)                 # a high perch, rope up to it
+r.put(2, 1, 'P'); r.put(18, 1, 'R')
+r.spawn('p', 42, 8); r.spawn('r', 23, 5); r.spawn('e', 12, 4, wave=2)
+r.spawn('f', 12, 4, set='B'); r.spawn('f', 30, 4, set='B'); r.spawn('c', 23, 5, set='B'); r.spawn('p', 42, 8, set='B', wave=2)
+
+# Squirrel Hollow (1x2): tall walls the flying squirrels climb; one wide catch ledge where you fight as they swoop
+r = room('Mock_SquirrelHollow', (1, 2), 'Canopy',
+         'squirrel hollow: tall walls the flying squirrels climb, a wide catch ledge where you fight as they swoop down',
+         ['FlyingSquirrel', 'BatRoost', 'SniperCrow', 'CaterpillarCrawler', 'CrowBomber', 'RoninRat'],
+         [('Up', 0, 0, 1), ('Left', 0, 1, 0), ('Right', 0, 0, 0)])
+r.fill(1, 6, 14, 14, 'W'); r.rope(7, 1, 13)                 # the catch ledge (off the drop lane), rope up to it
+r.fill(18, 22, 16, 16, 'W'); r.rope(16, 1, 16)              # ledge under the right door, rope up to it
+r.put(2, 1, 'P'); r.put(12, 1, 'R')
+r.spawn('c', 1, 8); r.spawn('c', 22, 24); r.spawn('k', 12, 24); r.spawn('r', 3, 15, wave=2)
+r.spawn('y', 19, 1, set='B'); r.spawn('y', 3, 15, set='B', wave=2); r.spawn('c', 1, 8, set='B')
+r.spawn('v', 20, 14, set='C'); r.spawn('x', 12, 26, set='C'); r.spawn('c', 22, 24, set='C', wave=2)
+
+# Glider Gap (2x1): two bark towers split the hall; squirrels swoop across from them, a sniper watches the far tower
+r = room('Mock_GliderGap', (2, 1), 'Canopy',
+         'glider gap: two bark towers split the hall; climb them by rope while squirrels swoop across and a sniper watches',
+         ['FlyingSquirrel', 'SniperCrow', 'RoninRat', 'TermiteSoldier', 'CrowBomber', 'CaterpillarCrawler'],
+         [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 0, 0, 1), ('Down', 1, 0, 2)])
+r.fill(15, 17, 1, 9, 'B'); r.fill(30, 32, 1, 9, 'B')        # the towers
+for x in (14, 18, 29, 33): r.rope(x, 1, 9)                  # ropes up both sides of each tower
+r.fill(21, 26, 5, 5, '_')                                   # a plank in the middle section
+r.put(2, 1, 'P'); r.put(24, 1, 'R')
+r.spawn('r', 8, 1); r.spawn('e', 16, 10); r.spawn('k', 24, 12, wave=2)
+r.spawn('x', 31, 12, set='B'); r.spawn('r', 8, 1, set='B'); r.spawn('c', 31, 10, set='B', wave=2)
+r.spawn('y', 23, 1, set='C'); r.spawn('y', 35, 1, set='C', wave=2); r.spawn('x', 31, 12, set='C')
+
+# Frog Steps (1x1): a short stair climbs to a raised door; frogs on the steps lash down at the floor where you fight
+r = room('Mock_FrogSteps', (1, 1), 'Canopy',
+         'frog steps: a short stair climbs to a raised door; frogs on the steps lash down at the open floor where you fight',
+         ['TongueFrog', 'TermiteSoldier', 'RoninRat', 'SporePuff', 'CaterpillarCrawler'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 1), ('Up', 0, 0, 0)])
+r.fill(11, 14, 1, 2, 'W'); r.fill(15, 18, 1, 4, 'W'); r.fill(19, 22, 1, 5, 'W')   # the stair (the door ledge on top)
+r.fill(4, 9, 5, 5, '_')                                     # a plank over the fighting floor
+r.put(2, 1, 'P'); r.put(6, 1, 'R')
+r.spawn('e', 21, 6); r.spawn('r', 16, 5); r.spawn('p', 7, 6, wave=2)
+r.spawn('f', 17, 5, set='B'); r.spawn('f', 21, 6, set='B'); r.spawn('c', 12, 3, set='B', wave=2)
+
+# Crawler Cave (1x1): overhangs where caterpillars cling to walls and ceilings; pogo them off the overhang lips
+r = room('Mock_CrawlerCave', (1, 1), 'Canopy',
+         'crawler cave: low overhangs where caterpillars cling to walls and ceilings; pogo them as they drop off the lips',
+         ['CaterpillarCrawler', 'CrowBomber', 'BatRoost', 'RoninRat', 'WaspNest'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 1)])
+r.fill(1, 8, 10, 14, 'B'); r.fill(15, 22, 10, 14, 'B')     # overhangs (an open chimney in the middle)
+r.fill(2, 6, 4, 4, '-'); r.fill(17, 21, 4, 4, '-')         # platforms under them
+r.put(2, 1, 'P'); r.put(12, 1, 'R')
+r.spawn('c', 4, 9); r.spawn('c', 19, 9); r.spawn('k', 12, 8, wave=2)
+r.spawn('v', 6, 9, set='B'); r.spawn('c', 19, 9, set='B'); r.spawn('r', 12, 1, set='B', wave=2)
+r.spawn('n', 18, 9, set='C'); r.spawn('c', 4, 9, set='C'); r.spawn('r', 12, 1, set='C')
+
+# Treetop Trail (2x1): a broken walkway over a thorn floor; pogo orbs in the gaps; a sniper or crows harass the crossing
+r = room('Mock_TreetopTrail', (2, 1), 'Canopy',
+         'treetop trail: a broken branch walkway over thorns; jump the gaps (orbs help) while a sniper or crows harass the crossing',
+         ['SniperCrow', 'CrowBomber', 'RoninRat', 'TermiteSoldier', 'FlyingSquirrel', 'CaterpillarCrawler'],
+         [('Left', 0, 0, 1), ('Right', 1, 0, 1), ('Up', 0, 0, 2), ('Up', 1, 0, 2)])
+r.fill(1, 9, 1, 5, 'W'); r.fill(38, 46, 1, 5, 'W')          # walkway ends (under the raised doors)
+r.fill(14, 21, 1, 4, 'W'); r.fill(26, 33, 1, 4, 'W')        # inner pillars one lower: you can always jump out of a pit
+for (x0, x1) in ((10, 13), (22, 25), (34, 37)): r.fill(x0, x1, 1, 1, 'X')          # thorns in the gaps
+for x in (12, 24, 36): r.put(x, 8, 'O')                    # pogo orbs over the gaps
+r.fill(27, 32, 10, 10, '-')                                # a high branch (reach it off the middle orb)
+r.put(2, 6, 'P'); r.put(18, 6, 'R')
+r.spawn('k', 24, 12); r.spawn('r', 30, 5); r.spawn('e', 42, 6, wave=2)
+r.spawn('x', 30, 12, set='B'); r.spawn('c', 16, 5, set='B'); r.spawn('r', 42, 6, set='B', wave=2)
+r.spawn('y', 42, 6, set='C'); r.spawn('x', 30, 12, set='C'); r.spawn('r', 18, 5, set='C', wave=2)
+
+# Treasure Nook (1x1): the treasure room (Nov 29). Treasure-only, so the floor's treasure always uses it and combat
+# rooms are never used up as treasure rooms. The item (R) sits on a raised wood platform in the middle; stumps step up
+# to wood ledges under the higher doors. No enemies. Doors at floor level and one step up on both sides, so it can
+# hang off either side at either height as a dead end.
+r = room('Mock_TreasureNook', (1, 1), 'Canopy',
+         'treasure nook: a quiet hollow with the item on a raised wood platform',
+         [], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Left', 0, 0, 1), ('Right', 0, 0, 1)])
+r.allowed = ['Treasure']
+r.fill(9, 14, 1, 1, 'W')                                   # the platform (the item stands on it)
+r.fill(5, 6, 1, 2, 'L'); r.fill(17, 18, 1, 2, 'L')        # stumps: step up toward the ledges
+r.fill(1, 3, 5, 5, 'W'); r.fill(20, 22, 5, 5, 'W')        # ledges under the higher doors
+r.fill(8, 8, 13, 14, 'B'); r.fill(15, 15, 13, 14, 'B')    # bark stalactites framing the platform
+r.fill(11, 12, 14, 14, 'B')
+r.put(2, 1, 'P'); r.put(11, 2, 'R')
+
 # Shelved rooms: kept and still checked, but built with *Shelved* on, so they're left off every floor.
 # (Nov 28: the 2×2 arenas and Spore Spring were shelved, then deleted.)
 SHELVED = set()

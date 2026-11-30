@@ -44,13 +44,16 @@ namespace Raccooninja
         private readonly Dictionary<GenRoom, Room> genToRoom = new();
         private readonly List<(Room room, GameObject blocker, Room other, GameObject otherBlocker)> secretDoors = new();
         private Vector2 cellSize;
+        private HashSet<object> seenThisRun; // V3: rooms used on earlier floors (the run owns it); new rooms are added
 
         /// <summary>Destroys the previous floor and builds a new one. Returns the player spawn position.</summary>
         /// <param name="includeBath">Put a bath (pay shinies to heal) on this floor. The run decides which floors.</param>
         public Vector2 Build(FloorConfig floorConfig, int seed, Transform playerTransform,
-                             IReadOnlyList<Upgrade> upgradePool, GameObject pickupPrefab, bool includeBath = false)
+                             IReadOnlyList<Upgrade> upgradePool, GameObject pickupPrefab, bool includeBath = false,
+                             HashSet<object> roomsSeenThisRun = null)
         {
             Clear();
+            seenThisRun = roomsSeenThisRun;
             config = floorConfig;
             this.includeBath = includeBath;
             player = playerTransform;
@@ -328,18 +331,29 @@ namespace Raccooninja
 
         // ================================================================== V3: free rooms + corridors
 
+        /// <summary>A floor's rooms for V3, plus mirrored copies of the asymmetric ones (if the floor allows mirroring).</summary>
+        private List<TemplateV3> TemplatesV3(IEnumerable<RoomTemplate2> rooms)
+        {
+            var list = rooms.Where(t => t).Select(t => t.ToInfoV3()).Where(t => t.Exits.Count > 0).ToList();
+            if (config.mirrorRooms)
+                FloorLayoutGeneratorV3.AddMirrors(list, t => ((RoomTemplate2)t.Source).ToInfoV3(mirrored: true));
+            return list;
+        }
+
         private Room BuildV3(Random rng)
         {
-            var inside = config.v2Templates.Where(t => t).Select(t => t.ToInfoV3()).Where(t => t.Exits.Count > 0).ToList();
-            var outside = config.v2OutsideTemplates.Where(t => t).Select(t => t.ToInfoV3()).Where(t => t.Exits.Count > 0).ToList();
+            var inside = TemplatesV3(config.v2Templates);
+            var outside = TemplatesV3(config.v2OutsideTemplates);
             if (inside.Count == 0)
                 throw new InvalidOperationException($"FloorConfig '{config.name}' uses V3 but has no room templates. " +
                                                     "Run Raccooninja ▸ Build Generation V2 Content.");
             LayoutSettingsV3 settings = config.ToLayoutSettingsV3();
             settings.IncludeBath = includeBath;
+            settings.SeenThisRun = seenThisRun;
             LayoutV3 = FloorLayoutGeneratorV3.Generate(settings, inside, outside, rng);
             if (LayoutV3 == null)
                 throw new InvalidOperationException($"V3 generation failed for '{config.name}'. Add rooms with more exits.");
+            if (seenThisRun != null) foreach (RoomV3 r in LayoutV3.Rooms) seenThisRun.Add(r.T.Key);
 
             var roomOf = new Dictionary<RoomV3, Room>();
             Room start = null;
@@ -348,7 +362,8 @@ namespace Raccooninja
                 var prefab = (RoomTemplate2)gen.T.Source;
                 var origin = new Vector2(gen.X, gen.Y);
                 RoomTemplate2 instance = Instantiate(prefab, origin, Quaternion.identity, floorRoot);
-                instance.name = $"{gen.Type} #{gen.Id} ({prefab.name})";
+                instance.name = $"{gen.Type} #{gen.Id} ({prefab.name}{(gen.T.Mirrored ? ", mirrored" : "")})";
+                if (gen.T.Mirrored) RoomMirror.Apply(instance);
                 if (HidesBackdrops) HideRoomBackdrop(instance.transform);
 
                 var doors = new List<(GameObject, bool)>();
@@ -378,6 +393,7 @@ namespace Raccooninja
                     }
                     doors.Add((d.blocker, (used && !secretLink) || isHole));
                 }
+                TrimOverlappingBlockers(instance, origin, doors);
 
                 var room = instance.gameObject.AddComponent<Room>();
                 room.Init(new RoomSetup
@@ -437,6 +453,55 @@ namespace Raccooninja
                 path[k].BudgetScale = Mathf.Lerp(0.75f, 1.25f, t); // (breather every 3rd fight removed Nov 28; idea kept in the design doc)
             }
             return start;
+        }
+
+        /// <summary>
+        /// Safety net for rooms with overlapping door spots on one side (Nov 29: Canopy Hand 03 had a free door and an old
+        /// grid door 1 tile apart, so the closed one's blocker covered 3 of the 4 tiles of the exit hole). A closed door's
+        /// blocker is cut back to the part outside every open door's opening (or hidden if nothing is left).
+        /// </summary>
+        private static void TrimOverlappingBlockers(RoomTemplate2 room, Vector2 origin, List<(GameObject blocker, bool open)> doors)
+        {
+            var openRects = new List<(Side side, Rect rect)>();
+            for (int i = 0; i < room.doors.Count && i < doors.Count; i++)
+                if (doors[i].open)
+                {
+                    Rect o = room.OpeningOf(room.doors[i]);
+                    openRects.Add((room.doors[i].side, new Rect(origin + o.position, o.size)));
+                }
+            if (openRects.Count == 0) return;
+            for (int i = 0; i < room.doors.Count && i < doors.Count; i++)
+            {
+                GameObject b = doors[i].blocker;
+                if (doors[i].open || !b || !b.TryGetComponent(out BoxCollider2D col)) continue;
+                Side side = room.doors[i].side;
+                bool horizontal = side is Side.Up or Side.Down; // the opening runs along x
+                Physics2D.SyncTransforms();
+                Bounds wb = col.bounds;
+                float lo = horizontal ? wb.min.x : wb.min.y, hi = horizontal ? wb.max.x : wb.max.y;
+                foreach (var (s2, r) in openRects)
+                {
+                    if (s2 != side) continue;
+                    float olo = horizontal ? r.xMin : r.yMin, ohi = horizontal ? r.xMax : r.yMax;
+                    if (ohi <= lo + 0.01f || olo >= hi - 0.01f) continue;      // no overlap
+                    // keep the larger piece outside the open door
+                    float left = olo - lo, right = hi - ohi;
+                    if (left >= right) hi = Mathf.Min(hi, olo); else lo = Mathf.Max(lo, ohi);
+                }
+                float len = hi - lo;
+                if (len < 0.2f) { b.SetActive(false); continue; }
+                float full = horizontal ? wb.size.x : wb.size.y;
+                if (Mathf.Abs(len - full) < 0.01f) continue;                    // untouched
+                Vector3 c = b.transform.position;
+                if (horizontal) c.x = (lo + hi) * 0.5f; else c.y = (lo + hi) * 0.5f;
+                b.transform.position = c;
+                Vector2 size = col.size;
+                float scale = horizontal ? Mathf.Abs(b.transform.lossyScale.x) : Mathf.Abs(b.transform.lossyScale.y);
+                if (horizontal) size.x = len / Mathf.Max(0.0001f, scale); else size.y = len / Mathf.Max(0.0001f, scale);
+                col.size = size;
+                col.offset = Vector2.zero;
+                if (b.TryGetComponent(out SpriteRenderer sr) && sr.drawMode != SpriteDrawMode.Simple) sr.size = size;
+            }
         }
 
         /// <summary>The floor has a parallax background, so rooms' flat fills and corridor backdrops are hidden.</summary>
@@ -600,16 +665,10 @@ namespace Raccooninja
         private void SpawnShop(Room room, PlayerStats owner, int floorIndex, IReadOnlyList<Upgrade> pool,
                                GameObject pickupPrefab, Random rng)
         {
-            if (pickupPrefab == null || pool == null || pool.Count == 0) return;
-            Vector2 basePos = RewardPoint(room);
+            if (pool == null || pool.Count == 0) return;
+            // the firefly shopkeep sells them as cards (Nov 29; was three priced pickups on the floor)
             var choices = LootTable.RollOffer(pool, owner, floorIndex, 3, rng, wildcard: false);
-            for (int i = 0; i < choices.Count; i++)
-            {
-                Vector2 pos = basePos + Vector2.right * ((i - (choices.Count - 1) * 0.5f) * 3f);
-                var go = Instantiate(pickupPrefab, pos, Quaternion.identity, room.transform);
-                var pickup = go.GetComponent<UpgradePickup>();
-                if (pickup) pickup.Setup(choices[i], LootTable.Price(choices[i].rarity));
-            }
+            if (choices.Count > 0) Shopkeep.Spawn(RewardPoint(room), room.transform, choices, u => LootTable.Price(u.rarity));
         }
 
         private void Update()

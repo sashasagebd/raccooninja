@@ -61,7 +61,7 @@ namespace Raccooninja
         [SerializeField] private Color pounceTell = new(1f, 0.95f, 0.6f);
 
         private State state = State.Patrol;
-        private float stateUntil, nextShotAt, nextPounceRollAt, pounceChance, launchedAt;
+        private float stateUntil, nextShotAt, nextPounceRollAt, pounceChance, pounceLaunchedAt;
         private EnemyHitbox biteHitbox;
         private Rigidbody2D playerRb;
 
@@ -141,8 +141,8 @@ namespace Raccooninja
                     break;
 
                 case State.Airborne:
-                    bool landed = IsGrounded && now - launchedAt > 0.12f && v.y <= 0.05f;
-                    if (landed || now - launchedAt > 2f)
+                    bool landed = IsGrounded && now - pounceLaunchedAt > 0.12f && v.y <= 0.05f;
+                    if (landed || now - pounceLaunchedAt > 2f)
                     {
                         biteHitbox.SetActive(false);
                         v.x = 0f;
@@ -230,7 +230,7 @@ namespace Raccooninja
             float t = vy / g + Mathf.Sqrt(2f * Mathf.Max(0.01f, apex - to.y) / g);
             float vx = Mathf.Clamp((to.x - from.x) / Mathf.Max(0.1f, t), -maxPounceSpeedX, maxPounceSpeedX);
             Face(vx >= 0f ? 1 : -1);
-            launchedAt = now;
+            pounceLaunchedAt = now;
             biteHitbox.SetActive(true);
             state = State.Airborne; // set directly so Face() above wasn't blocked
             PlayAnim("leap");

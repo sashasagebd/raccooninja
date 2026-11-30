@@ -29,6 +29,9 @@ The game plays them by file name (`Sfx.Play("slash")`), so a better `slash.wav` 
 - `duel_swarm_enemies.py`: the Leaf Mantis (idle, guard, windup, slash, stunned), Pillbug Roller (idle, curl, roll,
   dizzy), Wasp Nest (idle, buzz) and Wasp (idle, dart), all 32×32. Same flow: `ds_meta.json`, `ds_preview.png`.
   `make_enemy_tags.lua` plays every tag once except idle, charge and roll, which loop.
+- `canopy_more_enemies.py` (Nov 29): Sniper Crow (idle, aim), Bat Roost (idle, wake), Bat (idle, swoop), Tongue Frog
+  (idle, windup, lash, hop), Flying Squirrel (idle, run, climb, cling, windup, glide). Same flow: `cm_meta.json`,
+  `cm_preview.png`. Aseprite is at `~/src/aseprite/build/bin/aseprite`.
 - `make_enemy_tags.lua` builds one enemy file from its PNGs. Parameters are dir, name, out, w, h, frames, dur (comma
   list), pal (comma list of hex colors) and tags (`idle:1-2,windup:3-3`).
 
@@ -42,6 +45,12 @@ Code plays enemy tags by name (`EnemyBase.PlayAnim`), so a missing tag just keep
 Generates the Canopy's six parallax layers (seamless tiles) straight into `Assets/_Project/Art/Canopy/Backgrounds/`,
 plus `bg_preview.png` (delete it from Assets, or pass an output folder: `python3 canopy_background.py <out> <preview_dir>`).
 No dependencies (pure Python). Then in Unity: *Raccooninja ▸ Build Canopy Background*.
+
+## Item icons: `Art/Items/item_icons.py`
+Placeholder 16×16 icons, one per item (named by the item's id in `GreyboxSetup.CreateUpgrades()`), drawn as 12×12
+grids in one palette. `python3 Tools/Art/Items/item_icons.py Assets/_Project/Art/Items [sheet.png]` writes them (and an
+optional contact sheet); then *Raccooninja ▸ Build Upgrade Items* attaches them. Props (bath, totem, firefly
+shopkeep) work the same way in `Art/Props/`.
 
 ## Generation tests: `Tests/LayoutV3/`
 Stress test for the V3 (corridor) generator, run outside Unity:
@@ -60,8 +69,20 @@ rooms end floors. The file lists each room as `T <name> <width> <height>` follow
 <reachable>` line per door (side: 1 up, 2 down, 4 left, 8 right; start = the door's lowest tile for side doors, its
 leftmost tile for top/bottom doors).
 
+**Export the real rooms:** `python3 Tools/Tests/LayoutV3/export_rooms.py Floor_1 > <scratch>/canopy.txt` (from the repo
+root) writes that file from the floor asset's room list and the prefabs (size, weight, types, doors). Rooms that are
+symmetric get an `M 0` line (not mirrored); every other room is also used flipped, as in the game (`MIRROR=0` turns
+that off).
+
+**Whole runs:** `RUNS=<file> dotnet run -c Release` plays 3,000 runs (floors of 6/8/10 rooms; `ROOMCOUNTS=6,8,10` to
+change, e.g. for a longer Canopy) and reports distinct rooms per run, repeats per run, the share of mirrored rooms and
+how often each room shows up. `HISTORY=0` turns off the run-wide repeat avoidance for comparison. REPRO also replays
+the earlier floors of the run first (they affect which rooms a floor avoids); it uses `ROOMCOUNTS` too.
+
 ## Mock-up rooms: `Rooms/`
-The 15 mock-up room layouts (`rooms.py` = the first 4, `rooms2.py` = the other 11; 5 were deleted Nov 28) and an approximate reachability
+Enemy markers: `r.spawn(letter, x, y, chance=1.0, set='A', wave=1)` (encounter sets, see GameDesign §5);
+`enemy_fit.py` prints each room's sets and the first floor each can appear on, and flags later-wave markers by a door.
+The 25 mock-up room layouts (`rooms.py` = the first 4, `rooms2.py` = the other 21; 5 were deleted Nov 28) and an approximate reachability
 checker (`reach.py`: run, jump 4 onto solid / 3 onto planks, gaps up to 6, drops, ropes, updrafts, mushrooms ≈4.5,
 pogo orbs). Run from a scratch folder:
 - `python3 <project>/Tools/Rooms/rooms.py` writes `rooms.json` (+ preview PNGs of the first 5);

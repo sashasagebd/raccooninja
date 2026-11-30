@@ -483,6 +483,14 @@ namespace Raccooninja.EditorTools
             var nineTails = CreateOrLoad<NineTailsEffect>($"{EffectDir}/Effect_NineTails.asset");
             var smokeBomb = CreateOrLoad<SmokeBombEffect>($"{EffectDir}/Effect_SmokeBomb.asset");
             var cursed = CreateOrLoad<CursedMaskEffect>($"{EffectDir}/Effect_CursedMask.asset");
+            var grapple = CreateOrLoad<GrapplingTailEffect>($"{EffectDir}/Effect_GrapplingTail.asset");
+            var glider = CreateOrLoad<GliderLeafEffect>($"{EffectDir}/Effect_GliderLeaf.asset");
+            var meteor = CreateOrLoad<MeteorDiveEffect>($"{EffectDir}/Effect_MeteorDive.asset");
+            var bouncy = CreateOrLoad<BouncyBonesEffect>($"{EffectDir}/Effect_BouncyBones.asset");
+            var acorns = CreateOrLoad<AcornStashEffect>($"{EffectDir}/Effect_AcornStash.asset");
+            var ribbon = CreateOrLoad<DuelistRibbonEffect>($"{EffectDir}/Effect_DuelistRibbon.asset");
+            var firefly = CreateOrLoad<FireflyJarEffect>($"{EffectDir}/Effect_FireflyJar.asset");
+            var magpie = CreateOrLoad<MagpieEyeEffect>($"{EffectDir}/Effect_MagpieEye.asset");
 
             const Rarity C = Rarity.Common, U = Rarity.Uncommon, L = Rarity.Legendary;
             var none = new StatModifier[0];
@@ -507,12 +515,27 @@ namespace Raccooninja.EditorTools
                     new Color(0.8f, 0.8f, 0.9f), BuildTag.None, C, new[] { Mod(StatType.MaxHealth, 1f) }, none, null),
                 ("RipePersimmon", "Ripe Persimmon", "+1 max mask and +0.2 s invulnerability after being hit",
                     new Color(1f, 0.55f, 0.2f), BuildTag.None, C, new[] { Mod(StatType.MaxHealth, 1f), Mod(StatType.HurtInvulnerability, 0.2f) }, none, null),
+                ("FireflyJar", "Firefly Jar", "A firefly lights the way; loose shinies fly to you; 20% off at the firefly shop",
+                    new Color(1f, 0.95f, 0.5f), BuildTag.None, U,
+                    new[] { Mod(StatType.ShopDiscount, 0.2f), Mod(StatType.ShinyMagnet, 3f) }, none, firefly),
+                ("MagpieEye", "Magpie's Eye", "+1 shiny per kill; elites you kill leave an item",
+                    new Color(0.4f, 0.45f, 0.7f), BuildTag.None, C, none, none, magpie),
+                ("GamblersDice", "Gambler's Dice", "Once per floor, reroll an item choice (shops, totems, treasure)",
+                    new Color(0.95f, 0.95f, 0.9f), BuildTag.None, U, new[] { Mod(StatType.FloorRerolls, 1f) }, none, null),
+                ("ScoutsMap", "Scout's Map", "The minimap shows the whole floor, secret rooms included",
+                    new Color(0.9f, 0.82f, 0.6f), BuildTag.None, C, new[] { Mod(StatType.RevealMap, 1f) }, none, null),
                 ("Whetstone", "Whetstone", "+25% damage for all item effects",
                     new Color(0.7f, 0.75f, 0.85f), BuildTag.None, C, new[] { Mod(StatType.EffectDamage, 0.25f) }, none, null),
                 ("ThickFur", "Thick Fur", "+0.5 s invulnerability after being hit",
                     new Color(0.65f, 0.55f, 0.45f), BuildTag.None, C, new[] { Mod(StatType.HurtInvulnerability, 0.5f) }, none, null),
 
                 // ---- Shadow (dash)
+                ("GrapplingTail", "Grappling Tail", "ACTIVE [E]: your tail latches onto a rope, plank or enemy ahead and yanks you to it (light enemies get yanked to you). Recharges in 1.2 s",
+                    new Color(0.55f, 0.5f, 0.65f), BuildTag.Shadow, L, none, none, grapple),
+                ("WallClingClaws", "Wall Cling Claws", "Hang on walls and ceilings for up to 1.5 s (hold toward a wall, or Up under a ceiling) and wall jump off them",
+                    new Color(0.7f, 0.7f, 0.75f), BuildTag.Shadow, U, new[] { Mod(StatType.WallCling, 1f) }, none, null),
+                ("MomentumSandals", "Momentum Sandals", "+1 dash in the air",
+                    new Color(0.8f, 0.65f, 0.45f), BuildTag.Shadow, C, new[] { Mod(StatType.ExtraAirDashes, 1f) }, none, null),
                 ("ShadowDash", "Shadow Dash", "Dash grants invulnerability",
                     new Color(0.5f, 0.4f, 0.8f), BuildTag.Shadow, U, new[] { Mod(StatType.DashInvulnerable, 1f) },
                     new[] { Mod(StatType.DashDistance, 0.2f) }, null),
@@ -531,10 +554,28 @@ namespace Raccooninja.EditorTools
                     new Color(0.55f, 0.9f, 1f), BuildTag.Pogo, U, none, none, shockwave),
                 ("SpringyTail", "Springy Tail", "Pogo off enemies one more time before you land",
                     new Color(0.65f, 0.9f, 0.75f), BuildTag.Pogo, U, new[] { Mod(StatType.EnemyPogos, 1f) }, none, null),
+                ("MeteorDive", "Meteor Dive", "Down + Dash in the air: plunge straight down and land in a shockwave that grows the further you fell",
+                    new Color(1f, 0.6f, 0.3f), BuildTag.Pogo, L, new[] { Mod(StatType.MeteorDive, 1f) }, none, meteor),
+                ("BouncyBones", "Bouncy Bones", "Enemies you pogo off are stunned for 0.5 s",
+                    new Color(0.95f, 0.92f, 0.8f), BuildTag.Pogo, U, none, none, bouncy),
+                ("AcornStash", "Acorn Stash", "Each pogo drops an acorn bomb: 60% slash in a small burst",
+                    new Color(0.75f, 0.5f, 0.25f), BuildTag.Pogo, U, none, none, acorns),
+                ("GliderLeaf", "Glider Leaf", "Hold Jump while falling to glide; air currents carry you twice as far",
+                    new Color(0.5f, 0.8f, 0.35f), BuildTag.Pogo, U, new[] { Mod(StatType.Glide, 1f) }, none, glider),
                 ("AcornCap", "Acorn Cap", "Pogo bounces 20% higher",
                     new Color(0.75f, 0.55f, 0.3f), BuildTag.Pogo, C, new[] { Mod(StatType.PogoHeight, 0.2f) }, none, null),
+                ("HeelDrop", "Heel Drop", "Down-slashing an enemy when you have no pogo left deals +50% damage",
+                    new Color(0.95f, 0.65f, 0.3f), BuildTag.Pogo, U, new[] { Mod(StatType.FinalPogoDamage, 0.5f) }, none, null),
 
                 // ---- Riposte (parry)
+                ("WhirlwindGuard", "Whirlwind Guard", "Your parry covers every side, not just the way you face",
+                    new Color(0.6f, 0.95f, 1f), BuildTag.Riposte, U, new[] { Mod(StatType.ParryAllAround, 1f) }, none, null),
+                ("MirrorShell", "Mirror Shell", "Parry enemy projectiles to send them back at their shooter for 200% slash",
+                    new Color(0.65f, 0.95f, 1f), BuildTag.Riposte, U, new[] { Mod(StatType.ParryProjectiles, 1f) }, none, null),
+                ("CounterStance", "Counter Stance", "Hold Parry to keep it open (drains Ki): anything that hits you from the front is parried",
+                    new Color(0.8f, 0.9f, 1f), BuildTag.Riposte, L, new[] { Mod(StatType.CounterStance, 1f) }, none, null),
+                ("DuelistRibbon", "Duelist's Ribbon", "+20% damage for each parry in a row (up to +100%) until you get hit",
+                    new Color(0.9f, 0.25f, 0.25f), BuildTag.Riposte, U, none, none, ribbon),
                 ("KeenEyes", "Keen Eyes", "+0.08 s parry window",
                     new Color(1f, 1f, 0.7f), BuildTag.Riposte, C, new[] { Mod(StatType.ParryWindow, 0.08f) },
                     new[] { Mod(StatType.ParryWindow, 0.03f) }, null),
@@ -611,6 +652,9 @@ namespace Raccooninja.EditorTools
                 u.modifiers = new List<StatModifier>(d.first);
                 u.extraCopyModifiers = new List<StatModifier>(d.extra);
                 u.effect = d.effect;
+                // placeholder icon (Tools/Art/Items/item_icons.py → Art/Items/<id>.png); keeps a hand-set icon if none
+                var icon = AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/_Project/Art/Items/{d.file}.png");
+                if (icon) u.icon = icon;
                 list.Add(u);
                 byFile[d.file] = u;
             }
@@ -625,6 +669,19 @@ namespace Raccooninja.EditorTools
                 ("ShadowRiposte", new[] { "KeenEyes", "CounterSlash" }),
                 ("Shockwave", new[] { "SpringyTail", "CloudStep", "AcornCap", "QuickPaws", "Whetstone", "ExploitWeakness", "RippleCharm" }),
                 ("SpringyTail", new[] { "CloudStep", "AcornCap" }),
+                ("HeelDrop", new[] { "TailWhip", "Shockwave", "HeavyPaws", "SharpClaws" }),
+                ("MirrorShell", new[] { "WhirlwindGuard", "TempleBell", "ShadowRiposte", "CounterStance" }),
+                ("CounterStance", new[] { "WhirlwindGuard", "InnerKi", "DuelistRibbon", "CounterSlash", "MirrorShell" }),
+                ("DuelistRibbon", new[] { "KeenEyes", "CounterSlash", "WhirlwindGuard" }),
+                ("MeteorDive", new[] { "Shockwave", "GliderLeaf", "CloudStep", "AcornStash" }),
+                ("BouncyBones", new[] { "SpringyTail", "HeelDrop", "ExploitWeakness" }),
+                ("AcornStash", new[] { "SpringyTail", "Shockwave", "Whetstone" }),
+                ("GliderLeaf", new[] { "CloudStep", "GrapplingTail", "MomentumSandals" }),
+                ("GrapplingTail", new[] { "WallClingClaws", "MomentumSandals", "ShadowDash" }),
+                ("WallClingClaws", new[] { "WallRunnerWraps", "MomentumSandals" }),
+                ("FireflyJar", new[] { "MagpieEye", "Rummage", "GamblersDice" }),
+                ("MagpieEye", new[] { "Scavenger", "Rummage" }),
+                ("WhirlwindGuard", new[] { "TempleBell", "CounterSlash", "KeenEyes" }),
                 ("CloudStep", new[] { "AcornCap" }),
                 ("CounterSlash", new[] { "ExploitWeakness", "KeenEyes", "Whetstone" }),
                 ("ExploitWeakness", new[] { "WallSlam", "EmberClaws", "ThornMantle", "StaticWhiskers" }),
@@ -1189,6 +1246,10 @@ namespace Raccooninja.EditorTools
             CreateMantis(sq);
             CreatePillbug(sq);
             CreateWaspNest(sq); // also builds the Wasp it releases
+            CreateSniperCrow(sq);
+            CreateBatRoost(sq);  // also builds the Bat it releases
+            CreateTongueFrog(sq);
+            CreateFlyingSquirrel(sq);
             AssignEnemyPools();
             AssetDatabase.SaveAssets();
             ApplyEnemyArt();
@@ -1367,9 +1428,64 @@ namespace Raccooninja.EditorTools
             SavePrefab(root, PrefabDir + "/Enemy_WaspNest.prefab");
         }
 
+        /// <summary>Sniper Crow (Nov 29): a crow that perches and fires an aimed bolt. Aim line made at runtime.</summary>
+        private static void CreateSniperCrow(Sprite sq)
+        {
+            var size = new Vector2(0.9f, 0.6f);
+            GameObject root = NewEnemy("SniperCrow", size, new Color(0.2f, 0.22f, 0.28f), 0f, 25, sq,
+                out EnemySniperCrow brain, out Transform _);
+            Box("Scope", root.transform, new Vector2(0.18f, 0.04f), new Vector2(0.18f, 0.16f), sq, new Color(0.8f, 0.65f, 0.3f), enemyLayer, false, 6);
+            Box("Beak", root.transform, new Vector2(0.45f, -0.08f), new Vector2(0.25f, 0.12f), sq, new Color(0.9f, 0.6f, 0.2f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.2f);
+            Set(brain, "shinyDrop", p => p.intValue = 3);
+            SavePrefab(root, PrefabDir + "/Enemy_SniperCrow.prefab");
+        }
+
+        /// <summary>Bat Roost (hangs from a ceiling, bursts into bats) and the Bat (not in any spawn list itself).</summary>
+        private static void CreateBatRoost(Sprite sq)
+        {
+            var batSize = new Vector2(0.5f, 0.35f);
+            GameObject broot = NewEnemy("Bat", batSize, new Color(0.3f, 0.26f, 0.36f), 0f, 6, sq, out EnemyBat bat, out Transform _);
+            Set(bat, "hitKnockbackResist", p => p.floatValue = 0f);
+            Set(bat, "shinyDrop", p => p.intValue = 1);
+            SavePrefab(broot, PrefabDir + "/Enemy_Bat.prefab");
+            var batPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Enemy_Bat.prefab");
+
+            var size = new Vector2(1.0f, 0.8f);
+            GameObject root = NewEnemy("BatRoost", size, new Color(0.25f, 0.22f, 0.3f), 0f, 15, sq, out EnemyBatRoost brain, out Transform _);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 1f);
+            Set(brain, "shinyDrop", p => p.intValue = 0);
+            Set(brain, "batPrefab", p => p.objectReferenceValue = batPrefab ? batPrefab.GetComponent<EnemyBat>() : null);
+            SavePrefab(root, PrefabDir + "/Enemy_BatRoost.prefab");
+        }
+
+        /// <summary>Tongue Frog (Nov 29): sits on planks, grabs you with its tongue. Tongue made at runtime.</summary>
+        private static void CreateTongueFrog(Sprite sq)
+        {
+            var size = new Vector2(1.1f, 0.8f);
+            GameObject root = NewEnemy("TongueFrog", size, new Color(0.35f, 0.6f, 0.35f), 3f, 40, sq, out EnemyTongueFrog brain, out Transform _);
+            Box("Throat", root.transform, new Vector2(0.15f, -0.3f), new Vector2(0.4f, 0.2f), sq, new Color(0.85f, 0.8f, 0.55f), enemyLayer, false, 6);
+            Box("Eye", root.transform, new Vector2(0.2f, 0.2f), new Vector2(0.15f, 0.15f), sq, new Color(0.95f, 0.85f, 0.3f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.4f);
+            Set(brain, "shinyDrop", p => p.intValue = 3);
+            SavePrefab(root, PrefabDir + "/Enemy_TongueFrog.prefab");
+        }
+
+        /// <summary>Flying Squirrel (Nov 29): climbs walls and swoops. Swoop hitbox made at runtime.</summary>
+        private static void CreateFlyingSquirrel(Sprite sq)
+        {
+            var size = new Vector2(1.0f, 0.7f);
+            GameObject root = NewEnemy("FlyingSquirrel", size, new Color(0.55f, 0.45f, 0.38f), 3f, 35, sq, out EnemyFlyingSquirrel brain, out Transform _);
+            Box("Tail", root.transform, new Vector2(-0.8f, 0f), new Vector2(0.35f, 0.3f), sq, new Color(0.7f, 0.6f, 0.5f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.2f);
+            Set(brain, "shinyDrop", p => p.intValue = 4);
+            SavePrefab(root, PrefabDir + "/Enemy_FlyingSquirrel.prefab");
+        }
+
         /// <summary>
-        /// Canopy floors (unlocked floor by floor): 1 = Ronin Rat, Caterpillar, Crow (Pillbug is Trunk only); 2 = + Leaf Mantis, Spore Puff,
-        /// Bark Beetle; 3 = + Weaver Spider, Quill Brute, Wasp Nest, Termite Soldier. Rooms only use unlocked types.
+        /// Canopy floors (unlocked floor by floor): 1 = Ronin Rat, Caterpillar, Crow, Termite Soldier, Spore Puff (Pillbug is
+        /// Trunk only); 2 = + Leaf Mantis, Bark Beetle, Sniper Crow, Bat Roost, Tongue Frog; 3 = + Weaver Spider, Quill Brute,
+        /// Wasp Nest, Flying Squirrel. Rooms only use unlocked types.
         /// Trunk floors: inside = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis,
         ///               Pillbug, Wasp Nest; outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider,
         ///               Leaf Mantis. (Wasps only come from nests.)
@@ -1381,7 +1497,8 @@ namespace Raccooninja.EditorTools
             GameObject ronin = E("RoninRat"), termite = E("TermiteSoldier"), crawler = E("CaterpillarCrawler"),
                        crow = E("CrowBomber"), beetle = E("BarkBeetle"), puff = E("SporePuff"),
                        brute = E("QuillBrute"), spider = E("WeaverSpider"),
-                       mantis = E("LeafMantis"), pillbug = E("PillbugRoller"), nest = E("WaspNest");
+                       mantis = E("LeafMantis"), pillbug = E("PillbugRoller"), nest = E("WaspNest"),
+                       sniper = E("SniperCrow"), roost = E("BatRoost"), frog = E("TongueFrog"), squirrel = E("FlyingSquirrel");
             List<GameObject> L(params GameObject[] g) => g.Where(x => x != null).ToList();
 
             foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
@@ -1390,17 +1507,17 @@ namespace Raccooninja.EditorTools
                 if (f == null) continue;
                 if (f.useTrunkZones)
                 {
-                    f.enemyPrefabs = L(termite, beetle, puff, ronin, brute, spider, mantis, pillbug, nest);
-                    f.outsideEnemyPrefabs = L(ronin, crow, crawler, spider, mantis);
+                    f.enemyPrefabs = L(termite, beetle, puff, ronin, brute, spider, mantis, pillbug, nest, roost, frog);
+                    f.outsideEnemyPrefabs = L(ronin, crow, crawler, spider, mantis, sniper, squirrel);
                 }
                 else
                 {
                     // Canopy: enemies unlock floor by floor (spiders last: the hardest so far)
                     var m = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
                     int n = m.Success ? int.Parse(m.Groups[1].Value) : 3;
-                    var pool = L(ronin, crawler, crow);                                // floor 1 (Pillbug: Trunk only)
-                    if (n >= 2) pool.AddRange(L(mantis, puff, beetle));               // floor 2
-                    if (n >= 3) pool.AddRange(L(spider, brute, nest, termite));       // floor 3
+                    var pool = L(ronin, crawler, crow, termite, puff);                 // floor 1 (Pillbug: Trunk only; Termite + Puff moved here Nov 29)
+                    if (n >= 2) pool.AddRange(L(mantis, beetle, sniper, roost, frog)); // floor 2 (+ Sniper Crow, Bat Roost, Tongue Frog Nov 29)
+                    if (n >= 3) pool.AddRange(L(spider, brute, nest, squirrel));      // floor 3 (+ Flying Squirrel Nov 29)
                     f.enemyPrefabs = pool;
                 }
                 EditorUtility.SetDirty(f);
@@ -2267,11 +2384,11 @@ namespace Raccooninja.EditorTools
             // Nov 28: walkers jump close to what the player can (≈4 up, ≈6 across) so they can follow you;
             // jumps also have to clear whatever stands in the way (NavEdge.Climb).
             ["RoninRat"] = new NavProfile { canDrop = true, maxJumpUp = 4.0f, maxJumpGap = 6.0f }, // agile duelist: follows you anywhere you can jump
-            ["TermiteSoldier"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.5f }, // hops low cover and gaps; still mostly a moving turret
+            ["TermiteSoldier"] = new NavProfile { canDrop = true, maxJumpUp = 3.2f, maxJumpGap = 4.5f }, // hops cover, gaps and 3-tall stalks (Nov 29: got trapped between reeds); still mostly a moving turret
             ["BarkBeetle"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.5f }, // hops low obstacles between charges
             ["QuillBrute"] = new NavProfile { canDrop = true, maxJumpUp = 2.0f, maxJumpGap = 4.0f }, // heavy hop: clears low posts, not the 3-tall stumps it slams into
             ["WeaverSpider"] = new NavProfile { canDrop = true, maxJumpUp = 5.0f, maxJumpGap = 7.0f }, // agile: out-jumps you
-            ["LeafMantis"] = new NavProfile { canDrop = true, maxJumpUp = 3.5f, maxJumpGap = 5.5f }, // stalks you up ledges
+            ["LeafMantis"] = new NavProfile { canDrop = true, maxJumpUp = 4.5f, maxJumpGap = 6.0f }, // stalks you up ledges; clears every reed (Nov 29)
             ["PillbugRoller"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.5f }, // hops low obstacles
             ["CaterpillarCrawler"] = new NavProfile(), // patrols its own surface
         };

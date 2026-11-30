@@ -7,7 +7,7 @@ for r in R:
     doors=', '.join('(Side.%s, %d, %d, %d)'%tuple(d) for d in r['doors'])
     types=', '.join('"%s"'%t for t in r['types'])
     sp=sorted(r['spawns'], key=lambda t:(-t[2], t[1]))
-    spawns=', '.join("('%s', %sf)"%(t[0],t[3]) for t in sp)
+    spawns=', '.join("('%s', %sf, \"%s\", %d)"%(t[0],t[3],t[4] if len(t)>4 else 'A',t[5] if len(t)>5 else 1) for t in sp)
     shelf='\n                Shelved = true,' if r['name'] in SHELVED else ''
     mask=('\n                Types = ' + ' | '.join('RoomTypeMask.' + t for t in r['allowed']) + ',') if r.get('allowed') else ''
     specs.append(f'''            new Spec
@@ -16,7 +16,7 @@ for r in R:
                 Idea = "{r['idea']}",
                 EnemyTypes = {('new[] { ' + types + ' }') if types else 'System.Array.Empty<string>()'},
                 Doors = new[] {{ {doors} }},{shelf}{mask}
-                Chances = {('new[] { ' + spawns + ' }') if spawns else 'System.Array.Empty<(char, float)>()'},
+                Chances = {('new[] { ' + spawns + ' }') if spawns else 'System.Array.Empty<(char, float, string, int)>()'},
                 Rows = new[]
                 {{
 {rows},

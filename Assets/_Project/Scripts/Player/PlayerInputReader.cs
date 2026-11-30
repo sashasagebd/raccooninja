@@ -22,6 +22,7 @@ namespace Raccooninja
         public bool JumpHeld => jump.IsPressed();
         public bool AttackHeld => attack.IsPressed();
         public bool FocusHeld => focus.IsPressed();
+        public bool ParryHeld => parry.IsPressed();
 
         private void Awake()
         {

@@ -55,6 +55,28 @@ namespace Raccooninja
         public bool DedicatedTo(RoomType t) => Allowed == RoomTypes.Bit(t);
         /// <summary>Shop/bath-sized (a 1×1 nook or a tall 16×24 one).</summary>
         public bool IsSmall => W * H <= 24 * 24;
+
+        /// <summary>The room may also be used flipped left↔right (it isn't symmetric). See <see cref="FloorLayoutGeneratorV3.AddMirrors"/>.</summary>
+        public bool CanMirror;
+        /// <summary>This is the flipped copy of <see cref="Original"/>.</summary>
+        public bool Mirrored;
+        public TemplateV3 Original;
+        /// <summary>Identity for repeat avoidance: a room and its mirrored copy count as the same room.</summary>
+        public object Key => Source ?? (Original != null ? Original.Key : this);
+
+        /// <summary>Flipped left↔right: left and right exits swap, top/bottom exits move to the mirrored x.</summary>
+        public TemplateV3 MirroredCopy()
+        {
+            var m = new TemplateV3 { W = W, H = H, Allowed = Allowed, Weight = Weight, Idea = Idea, Source = Source };
+            foreach (var e in Exits)
+                m.Exits.Add(new ExitV3
+                {
+                    Side = e.Side == Side.Left ? Side.Right : e.Side == Side.Right ? Side.Left : e.Side,
+                    A = e.Side is Side.Left or Side.Right ? e.A : W - e.A - e.Len,
+                    Len = e.Len, Reachable = e.Reachable, Door = e.Door,
+                });
+            return m;
+        }
     }
 
     public enum CorridorKind { Tunnel, Shaft, Drop, Hazard }
@@ -117,6 +139,8 @@ namespace Raccooninja
         public int MinCorridor, MaxCorridor;
         public float LongCorridorChance;
         public float ShinyChance, EnemyChance;
+        /// <summary>Rooms (<see cref="TemplateV3.Key"/>) used on earlier floors of this run: picked much less often.</summary>
+        public HashSet<object> SeenThisRun;
 
         public static LayoutSettingsV3 Default(int roomCount) => new()
         {
@@ -156,6 +180,32 @@ namespace Raccooninja
             public Random Rng;
             public LayoutV3 L;
             public readonly List<IRect> Blocked = new(); // rooms, corridors, reserved space (with walls)
+            public readonly HashSet<object> UsedHere = new(); // rooms already on this floor
+        }
+
+        /// <summary>Pick weight for a room already on this floor / seen earlier in the run (rarely repeats, never fails).</summary>
+        public const float RepeatOnFloor = 0.03f, RepeatInRun = 0.1f;
+
+        /// <summary>
+        /// Adds a flipped copy of every room with <see cref="TemplateV3.CanMirror"/>. The pair shares the room's weight,
+        /// so a room comes up as often as before, half the time mirrored. <paramref name="mirror"/> builds the copy
+        /// (the game computes it from the real door openings); default <see cref="TemplateV3.MirroredCopy"/>.
+        /// </summary>
+        public static void AddMirrors(List<TemplateV3> list, Func<TemplateV3, TemplateV3> mirror = null)
+        {
+            int n = list.Count;
+            for (int i = 0; i < n; i++)
+            {
+                var t = list[i];
+                if (!t.CanMirror || t.Mirrored) continue;
+                var m = mirror != null ? mirror(t) : t.MirroredCopy();
+                t.Weight *= 0.5f;
+                m.Weight = t.Weight;
+                m.Mirrored = true;
+                m.CanMirror = false;
+                m.Original = t;
+                list.Add(m);
+            }
         }
 
         private static LayoutV3 TryGenerate(LayoutSettingsV3 s, IList<TemplateV3> inside, IList<TemplateV3> outside, Random rng)
@@ -225,6 +275,7 @@ namespace Raccooninja
                                  Depth = parent == null ? 0 : parent.Depth + 1 };
             c.L.Rooms.Add(r);
             c.Blocked.Add(r.Rect);
+            c.UsedHere.Add(t.Key);
             return r;
         }
 
@@ -278,9 +329,11 @@ namespace Raccooninja
         private static TemplateV3 Pick(Ctx c, List<TemplateV3> list)
         {
             if (list.Count == 0) return null;
-            float total = list.Sum(t => Math.Max(0.01f, t.Weight));
+            float W(TemplateV3 t) => Math.Max(0.01f, t.Weight) *
+                (c.UsedHere.Contains(t.Key) ? RepeatOnFloor : c.S.SeenThisRun != null && c.S.SeenThisRun.Contains(t.Key) ? RepeatInRun : 1f);
+            float total = list.Sum(W);
             double roll = c.Rng.NextDouble() * total;
-            foreach (var t in list) { roll -= Math.Max(0.01f, t.Weight); if (roll <= 0) return t; }
+            foreach (var t in list) { roll -= W(t); if (roll <= 0) return t; }
             return list[^1];
         }
 

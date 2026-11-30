@@ -53,7 +53,7 @@ namespace Raccooninja
         private void HangFromCeiling()
         {
             var col = bodyCollider as BoxCollider2D;
-            float top = col ? col.offset.y + col.size.y * 0.5f : 0.5f;
+            float top = col ? col.offset.y + col.size.y * 0.5f + col.edgeRadius : 0.5f;
             RaycastHit2D hit = Physics2D.Raycast(transform.position, Vector2.up, 12f, groundMask);
             if (hit) transform.position = new Vector3(transform.position.x, hit.point.y - top, transform.position.z);
         }

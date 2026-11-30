@@ -155,8 +155,14 @@ namespace Raccooninja
         }
 
         /// <summary>V3: real room shapes (scaled to fit), corridors in a lighter shade. Only places you've visited.</summary>
+        /// <summary>Scout's Map: the whole floor is on the minimap (unvisited places dimmer).</summary>
+        private bool RevealMap => player && player.TryGetComponent(out PlayerStats ps) && ps.Get(StatType.RevealMap) > 0f;
+
+        private static Color Dim(Color c, bool known) => known ? c : new Color(c.r * 0.55f, c.g * 0.55f, c.b * 0.55f, 0.7f);
+
         private void DrawMinimapV3(FloorGenerator gen)
         {
+            bool reveal = RevealMap;
             IRect b = gen.LayoutV3.Bounds;
             float scale = Mathf.Min(300f / Mathf.Max(1, b.w), 200f / Mathf.Max(1, b.h));
             float w = b.w * scale, h = b.h * scale;
@@ -167,14 +173,16 @@ namespace Raccooninja
             // corridors first (under the rooms)
             foreach (Room room in gen.AllRooms)
             {
-                if (room.Type != RoomType.Corridor || (!room.Visited && room != gen.CurrentRoom)) continue;
-                Fill(ToScreen(room.Bounds), room == gen.CurrentRoom ? new Color(0.75f, 0.75f, 0.7f) : new Color(0.5f, 0.52f, 0.5f));
+                bool known = room.Visited || room == gen.CurrentRoom;
+                if (room.Type != RoomType.Corridor || (!known && !reveal)) continue;
+                Fill(ToScreen(room.Bounds), Dim(room == gen.CurrentRoom ? new Color(0.75f, 0.75f, 0.7f) : new Color(0.5f, 0.52f, 0.5f), known));
             }
             foreach (Room room in gen.AllRooms)
             {
-                if (room.Type == RoomType.Corridor || (!room.Visited && room != gen.CurrentRoom)) continue;
+                bool known = room.Visited || room == gen.CurrentRoom;
+                if (room.Type == RoomType.Corridor || (!known && !reveal)) continue;
                 Rect rect = ToScreen(room.Bounds);
-                Color col = RoomColor(room);
+                Color col = Dim(RoomColor(room), known);
                 if (room.Zone == RoomZone.Outside)
                     Fill(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), new Color(0.35f, 0.9f, 0.35f));
                 Fill(rect, col);

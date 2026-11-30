@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -126,13 +127,39 @@ namespace Raccooninja.EditorTools
                 new GUIContent("Enemy types", "Only these spawn here (the amount still comes from the floor's scaling). Empty = the floor's usual enemies. Drag enemy prefabs from Assets/_Project/Prefabs."), true);
             so.ApplyModifiedProperties();
 
-            foreach (var m in markers)
+            // encounter sets: each fight picks one set the floor has unlocked every enemy of, and spawns it wave by wave
+            var sets = markers.GroupBy(m => m.SetName).OrderBy(g => g.Key).ToList();
+            var floors = FloorsUsing(room);
+            if (sets.Count > 0)
             {
-                EditorGUILayout.BeginHorizontal();
-                string what = (m.enemy ? m.enemy.name.Replace("Enemy_", "") : "any") + (m.chance < 1f ? $" · {m.chance:P0}" : " · always") + (m.elite ? " · elite" : "");
-                EditorGUILayout.LabelField(m.name, what);
-                if (GUILayout.Button("Select", GUILayout.Width(60))) Selection.activeGameObject = m.gameObject;
-                EditorGUILayout.EndHorizontal();
+                string[] filterNames = new[] { "All sets" }.Concat(sets.Select(g => "Set " + g.Key)).ToArray();
+                int current = EnemySpawnMarker.GizmoSet == null ? 0 : Mathf.Max(0, sets.FindIndex(g => g.Key == EnemySpawnMarker.GizmoSet) + 1);
+                int chosen = EditorGUILayout.Popup(new GUIContent("Show in Scene", "Draw only this set's markers brightly."), current, filterNames);
+                if (chosen != current)
+                {
+                    EnemySpawnMarker.GizmoSet = chosen == 0 ? null : sets[chosen - 1].Key;
+                    SceneView.RepaintAll();
+                }
+            }
+            foreach (var set in sets)
+            {
+                var prev = GUI.color;
+                GUI.color = Color.Lerp(Color.white, EnemySpawnMarker.ColorOf(set.Key), 0.5f);
+                var ok = floors.Where(f => set.All(m => m.enemy == null || Unlocked(f, m.enemy))).Select(f => f.name).ToList();
+                EditorGUILayout.LabelField($"Set {set.Key}", floors.Count == 0 ? "(room isn't on any floor)" :
+                    ok.Count == 0 ? "on no floor: an enemy isn't unlocked anywhere this room is used" : "floors: " + string.Join(", ", ok),
+                    EditorStyles.boldLabel);
+                GUI.color = prev;
+                foreach (var wave in set.GroupBy(m => Mathf.Max(1, m.wave)).OrderBy(g => g.Key))
+                foreach (var m in wave)
+                {
+                    EditorGUILayout.BeginHorizontal();
+                    string what = $"wave {wave.Key} · " + (m.enemy ? m.enemy.name.Replace("Enemy_", "") : "any") +
+                                  (m.chance < 1f ? $" · {m.chance:P0}" : "") + (m.elite ? " · elite" : "");
+                    EditorGUILayout.LabelField(m.name, what);
+                    if (GUILayout.Button("Select", GUILayout.Width(60))) Selection.activeGameObject = m.gameObject;
+                    EditorGUILayout.EndHorizontal();
+                }
             }
             if (GUILayout.Button("Add enemy spawn"))
             {
@@ -150,9 +177,34 @@ namespace Raccooninja.EditorTools
                 Undo.RegisterCreatedObjectUndo(go, "Add enemy spawn");
                 Selection.activeGameObject = go; // move it with the Move tool (W), set enemy/chance in the Inspector
             }
-            EditorGUILayout.HelpBox("Spawn markers: put the marker's center where the enemy's feet go (on a floor or platform). " +
-                                    "Each rolls its chance when the fight starts and uses up part of the room's normal enemy amount.", MessageType.None);
+            EditorGUILayout.HelpBox("Encounter sets: give each marker a Set (A, B, C…) and a Wave (1–3). Each fight picks one set " +
+                                    "whose enemies the floor has unlocked and spawns exactly that; the next wave comes when the " +
+                                    "current one is down to one enemy. No usable set: the floor's random fill. Put the marker's " +
+                                    "center where the enemy's feet go (on a floor or platform).", MessageType.None);
             EditorGUI.indentLevel--;
+        }
+
+        /// <summary>The floors whose room list has this room (cached per inspector repaint is fine: few assets).</summary>
+        private static List<FloorConfig> FloorsUsing(RoomTemplate2 room)
+        {
+            var source = PrefabUtility.GetCorrespondingObjectFromSource(room);
+            var asset = source != null ? source : room;
+            string path = AssetDatabase.GetAssetPath(asset);
+            if (string.IsNullOrEmpty(path) && PrefabStageUtility.GetPrefabStage(room.gameObject) is var stage && stage != null)
+                path = stage.assetPath;
+            var result = new List<FloorConfig>();
+            foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig"))
+            {
+                var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
+                if (f && f.v2Templates.Concat(f.v2OutsideTemplates).Any(t => t && AssetDatabase.GetAssetPath(t) == path)) result.Add(f);
+            }
+            return result.OrderBy(f => f.name).ToList();
+        }
+
+        private static bool Unlocked(FloorConfig f, GameObject enemy)
+        {
+            var all = f.enemyPrefabs.Concat(f.outsideEnemyPrefabs).Where(e => e).ToList();
+            return all.Count == 0 || all.Contains(enemy);
         }
 
         private static bool doorsFoldout = true;

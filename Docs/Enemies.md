@@ -22,8 +22,8 @@ Threat cost, spawn spot and max per room are in each enemy's script.
   along the path; challenge rooms 1.6×). Enemies are bought from it.
 - **Hits to kill** lines: plain slashes at 0 / 1 / 2 / 3 / 4 / 5 Sharp Claws (10 / 13 / 15 / 18 / 20 / 23 damage).
 
-**Canopy unlocks (Nov 28):** floor 1 = Rat, Caterpillar, Crow · floor 2 = + Mantis, Puff, Beetle · floor 3 =
-+ Spider, Brute, Nest, Termite. Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
+**Canopy unlocks (Nov 29):** floor 1 = Rat, Caterpillar, Crow, Termite, Puff · floor 2 = + Mantis, Beetle, Sniper Crow,
+Bat Roost, Tongue Frog · floor 3 = + Spider, Brute, Nest, Flying Squirrel. (Termite and Puff moved to floor 1 on Nov 29, for now.) Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
 
 **Mushroom pads bounce walking enemies too** (straight up, drifting toward you at 5), so one knocked into a mushroom
 pit isn't stuck there. Thorns and sap still only affect you.
@@ -31,7 +31,8 @@ pit isn't stuck there. Thorns and sap still only affect you.
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ needs changes
 
 **Contents:** Caterpillar Crawler · Crow Bomber · Spore Puff · Ronin Rat · Weaver Spider · Bark Beetle ·
-Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp)
+Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp) · Sniper Crow · Bat Roost (+ Bat) ·
+Tongue Frog · Flying Squirrel
 
 ---
 
@@ -42,10 +43,17 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 |---|---|---|---|---|---|
 | 20 | 0 | 1 | 1 | Platforms (≥ 3 wide) | **Crawls on any surface**: floors, walls, ceilings |
 
-- **Behavior:** crawls at 1.6 and **follows the surface**: curls around ledges onto the wall below, climbs walls onto
-  ceilings and keeps going (a crawlid loop). Its body turns with the surface (upside down on ceilings). A **hit knocks it
-  loose**: it falls and grabs the floor again where it lands (0.35 s later). On jump-through planks it only walks the top
-  and turns at the ends. If it stops making progress for 1.2 s it lets go and drops.
+- **Behavior:** crawls at 1.6 and **follows the outline of the solid tiles**: floors, walls, ceilings, stairs, door
+  blockers, around any edge (a crawlid loop). Kinematic while attached (physics can't shove it into the level); it
+  turns in place at inner corners and swings around outer edges. It only moves along solid faces, so it stays inside
+  any walled-in space, and it turns back at its room's edge as a safety net. A **hit knocks it loose**: it falls and
+  grabs the floor where it lands (0.35 s later), then crawls toward you. On jump-through planks it only walks the top and turns at the ends.
+  If it stops making progress for 1.5 s it lets go and drops.
+- **Spawning (Nov 29):** grabs the nearest surface (floor, wall or ceiling, within about a tile) as it spawns, so
+  a marker against a wall or under a ceiling spawns it latched there.
+- **Ceiling drop (Nov 29):** on a ceiling with you below (within 1.1 to the side, up to 10 below, nothing in between,
+  on screen) it stops and **blinks orange for 0.45 s**, then drops (gravity 6). Once it lands it crawls toward you as usual;
+  no new drop for 3 s.
 - **Attacks:** contact damage only.
 - **Teaches:** pogo.
 - **Hits to kill:** 2 · 2 · 2 · 2 · 1 · 1 · staggered 1 · never elite
@@ -222,6 +230,72 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 
 ---
 
+## Sniper Crow
+**Canopy floor 2+; Trunk outcrops · Ranged · 🧪 (new Nov 29)**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 25 | 0.2 | 3 (max 1 per room) | 3 | Air | Flies at 6 to a perch |
+
+- **Behavior:** flies to a perch (a surface top 5–13 from you, higher than you, that can see you) and lands.
+- **Shot:** a thin **red aim line** from its beak follows you for **1.0 s** (turning at 65°/s, slower than you), then
+  **locks** (stops, flashes white, a click) for **0.35 s** and fires a very fast bolt (32/s, **2 masks**) along it.
+  After 2 shots, or if it loses sight of you, it moves to a new perch.
+- **Counterplay:** hit it while it aims: the shot is cancelled and it leaves its perch. Cover: loses sight for 0.5 s
+  and it gives up; it never fires into a wall. Mirror Shell sends the bolt back. Only one sniper aims at a time.
+- **Teaches:** reading a locked shot, stepping off a line.
+
+## Bat Roost (+ Bat)
+**Canopy floor 2+; Trunk inside · Filler · 🧪 (new Nov 29)**
+
+| | HP | KB resist | Threat cost | Shinies | Spawns on |
+|---|---|---|---|---|---|
+| Roost | 15 | 1 | 3 (max 2 per room) | 0 | Under a ceiling (hangs) |
+| Bat | 6 | 0 | — (made by the roost) | 1 | — |
+
+- **Roost:** a sleeping cluster of 3 bats, harmless (no contact damage). Wakes when you're within 5.5 with a clear
+  line (or when hit): squeak, eyes open, 0.35 s later it **bursts into 4 bats**.
+- **Bat:** flutters erratically around and above you (5.5/s); every 1.6–3 s it squeaks, **pauses 0.25 s (red)** and
+  **swoops** straight at you (11/s, contact damage). One slash kills; pogo off it.
+- **Teaches:** crowd control (Tail Whip, Whirlwind Guard, Shockwave shine here).
+
+## Tongue Frog
+**Canopy floor 2+; Trunk inside · Ranged (grabber) · 🧪 (new Nov 29)**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 40 | 0.4 | 3 | 3 | Any surface ≥ 2.5 wide (planks too) | Hops (3.5 across, 7 up) every 1.3 s to stay 3–6 away |
+
+- **Lash:** when you're within 6.5 to the side and 2.2 up/down, its throat swells and **blinks red (0.6 s,
+  unparryable)**, then the tongue shoots out in a straight line (26/s, up to 6.5). Caught: it **reels you in** and
+  **bites (1 mask)**. Cooldown 1.8 s.
+- **Counterplay:** step out of line, jump over it, or be invulnerable (Shadow Dash). While you're being reeled in,
+  **hit the frog and it lets go**.
+- **Idea, not built:** slashing the tongue mid-lash cuts it short.
+- **Teaches:** reading reach, staying out of a line.
+
+## Flying Squirrel
+**Canopy floor 3+; Trunk outcrops · Melee · 🧪 (new Nov 29)**
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 35 | 0.2 | 3 | 4 | Floor | Runs 5, climbs walls 6 |
+
+- **Behavior:** runs to the nearest wall at least 2 tall, scampers up to about **4 above you**, clings 0.7–1.3 s
+  watching you, then **flashes yellow (0.45 s, parryable)** and **glides down at you** in a straight swoop (13/s,
+  always downward, 1 mask). Lands, shakes off for 0.7 s, and heads for a wall again. No wall nearby: it chases on foot.
+- **Counterplay:** parry the swoop (1.2 s stun, ×2 damage); a hit knocks it off its wall.
+- **Teaches:** parrying an attack from above.
+
+## Enemy ideas (not built)
+- **Acorn Hoarder** (squirrel, peek-a-boo ranged): lives in a tree-hollow prop in a wall; pops out, lobs 2 acorns in
+  arcs, ducks back in (invulnerable while hidden). Hit it in the short pop-out window.
+- **Shellback Snail** (armored blocker): slow; its shell blocks hits from the front, so hit it from behind or above
+  (pogo); leaves a slime trail that slows you like sap.
+- **Toad Shaman** (support): hangs back and puts a bark shield (blocks one hit, with a visible link line) on one
+  nearby enemy at a time. Kill it first.
+- **Tongue Frog:** slashing the tongue mid-lash cuts it short.
+
 ## Open balance questions
 - Hits-to-kill pass: **waiting for go-ahead.**
 - Ronin Rat 40 → 36 HP (breakpoint fix)?
@@ -233,6 +307,16 @@ Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ 
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Nov 29 (later):** new enemies **Sniper Crow**, **Bat Roost (+ Bat)**, **Tongue Frog** (floor 2+) and **Flying
+  Squirrel** (floor 3+). Mock-up letters x / v / f / y. Ideas kept: Acorn Hoarder, Shellback Snail, Toad Shaman.
+- **Nov 29 (later):** enemy body boxes get rounded corners (same size) so they don't snag where a plank meets a block;
+  random spawns keep ~1 tile clear of ropes; walkers don't park on a rope top while tracking you below.
+- **Nov 29 (later):** jumps over obstacles now clear them with the whole body (the arc used to peak just 0.8 over a
+  stalk, so wide bodies caught the corner). **Leaf Mantis jump 3.5/5.5 → 4.5/6** (clears every reed in Mantis Reeds),
+  **Termite Soldier 2.5 → 3.2 up** (was trapped between 3-tall reeds).
+- **Nov 29 (later):** Termite Soldier and Spore Puff unlock on Canopy floor 1 (were floors 3 and 2).
+- **Nov 29 (later):** Caterpillar crawling rewritten (outline-following, kinematic): handles stairs and door
+  blockers, never escapes enclosed space. New ceiling drop (0.45 s blink tell, 3 s cooldown).
 - **Nov 29:** Caterpillar Crawler crawls along walls and ceilings (knocked loose by hits).
 - **Nov 28 (following):** walkers jump close to the player (≈4 up, ≈6 across): Rat 4/6 (was 3.2/4.5), Spider 5/7,
   Mantis 3.5/5.5 (was 2.5/3.5), Termite, Beetle and Pillbug 2.5/4.5 (were drop-only), Brute 2/4 (was drop-only; still

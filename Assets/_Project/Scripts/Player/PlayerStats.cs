@@ -27,6 +27,18 @@ namespace Raccooninja
         WallRunner,         // > 0: wall slide + wall jump, touching a wall refreshes the dash (Wall Runner's Wraps)
         TailWhip,           // > 0: the air down-slash is a spinning tail whip that hits all around (Tail Whip)
         CursedMask,         // > 0: max masks capped at 2, slash damage ×2 (Cursed Mask)
+        FinalPogoDamage,    // bonus damage on the down-slash that can't bounce you (no enemy pogos left) (Heel Drop)
+        ParryAllAround,     // > 0: the parry catches hits from every side, not just the way you face (Whirlwind Guard)
+        ParryProjectiles,   // > 0: the parry also catches enemy projectiles and sends them back (Mirror Shell)
+        ExtraAirDashes,     // additive: more dashes before you land; the base is 1 (Momentum Sandals)
+        Glide,              // > 0: hold Jump while falling to glide; air currents carry you twice as far (Glider Leaf)
+        WallCling,          // > 0: hang on walls/ceilings up to 1.5 s per airtime, wall jump off them (Wall Cling Claws)
+        MeteorDive,         // > 0: Down + Dash in the air dives straight down, landing in a shockwave (Meteor Dive)
+        CounterStance,      // > 0: hold Parry to keep it open, draining Ki (Counter Stance)
+        ShopDiscount,       // fraction off shop prices (Firefly Jar)
+        ShinyMagnet,        // radius in tiles: loose shinies fly to you (Firefly Jar)
+        RevealMap,          // > 0: the minimap shows the whole floor (Scout's Map)
+        FloorRerolls,       // rerolls of an item choice per floor (Gambler's Dice)
     }
 
     /// <summary>

@@ -6,7 +6,9 @@ using UnityEngine.InputSystem;
 namespace Raccooninja
 {
     /// <summary>
-    /// Slay the Spire-style item choice: cards slide up one after another, you pick one (or skip).
+    /// Slay the Spire-style item choice: cards slide up one after another, you pick one (or skip). With prices (the
+    /// firefly shop) each card shows its cost, your shinies show under the heading, and a card you can't afford
+    /// shakes instead of being taken.
     /// Each card shows rarity, build, description, what owning another copy changes (now → next), and which of
     /// your items it works with. Keyboard (A/D or arrows, Enter/Z/J, Esc), gamepad (stick/d-pad, South, East)
     /// and mouse (hover, click) all work. The game is frozen while it's open.
@@ -31,6 +33,24 @@ namespace Raccooninja
         private int flipsPlayed;
         private float closingAt = -1f; // picked: brief "chosen" beat before closing
         private int chosen = -1;
+        private Func<Upgrade, int> priceOf;   // shop: shinies per item (null = free choice)
+        private Action<List<Upgrade>> onRerolled; // the opener keeps the rerolled offer (shop stock, totem)
+
+        // Gambler's Dice: rerolls used this floor (keyed by run seed + floor)
+        private static int diceSeed = int.MinValue, diceFloor = -1, diceUsed;
+        private int RerollsLeft
+        {
+            get
+            {
+                if (!owner) return 0;
+                var run = RunManager.Instance;
+                int seed = run ? run.Seed : 0, floor = run ? run.FloorIndex : 0;
+                if (seed != diceSeed || floor != diceFloor) { diceSeed = seed; diceFloor = floor; diceUsed = 0; }
+                return Mathf.RoundToInt(owner.Get(StatType.FloorRerolls)) - diceUsed;
+            }
+        }
+        private int deniedIndex = -1;
+        private float deniedAt = -10f;
 
         private Texture2D white, circle;
         private GUIStyle nameStyle, smallStyle, bodyStyle, valueStyle, headingStyle, skipStyle, letterStyle;
@@ -41,8 +61,10 @@ namespace Raccooninja
         private const float CardW = 190f, CardH = 280f, Gap = 26f, Stagger = 0.09f, SlideTime = 0.28f;
 
         /// <summary>Show a choice of items. onPick gets the chosen item; onSkip runs if the player skips.</summary>
+        /// <param name="priceOf">Shop: each item's price in shinies; a card you can't afford can't be picked.</param>
         public static void Open(List<Upgrade> items, PlayerStats owner, Action<Upgrade> onPick, Action onSkip,
-                                string heading = "Choose an item", string skipLabel = "Skip")
+                                string heading = "Choose an item", string skipLabel = "Skip", Func<Upgrade, int> priceOf = null,
+                                Action<List<Upgrade>> onRerolled = null)
         {
             if (items == null || items.Count == 0) { onSkip?.Invoke(); return; }
             if (instance == null)
@@ -63,6 +85,9 @@ namespace Raccooninja
             p.flipsPlayed = 0;
             p.closingAt = -1f;
             p.chosen = -1;
+            p.priceOf = priceOf;
+            p.onRerolled = onRerolled;
+            p.deniedIndex = -1;
             p.open = true;
             HitStop.SetPaused(true);
             SetPlayerInput(false);
@@ -84,9 +109,38 @@ namespace Raccooninja
         private void Pick(int index)
         {
             if (closingAt >= 0f || index < 0 || index >= offer.Count) return;
+            if (!CanAfford(offer[index]))
+            {
+                deniedIndex = index;
+                deniedAt = Time.unscaledTime;
+                Sfx.Play("deny", 1f, 0f);
+                return;
+            }
             chosen = index;
             closingAt = Time.unscaledTime;
             Sfx.Play("card_pick", 1f, 0f);
+        }
+
+        private static int Wallet => RunManager.Instance ? RunManager.Instance.Shinies : 0;
+        private bool CanAfford(Upgrade u) => priceOf == null || Wallet >= priceOf(u);
+
+        /// <summary>Gambler's Dice: swap the whole offer for new items (the floor's odds, nothing already shown).</summary>
+        private void Reroll()
+        {
+            if (closingAt >= 0f) return;
+            var run = RunManager.Instance;
+            List<Upgrade> rolled = RerollsLeft > 0 && run
+                ? LootTable.RollOffer(run.UpgradePool, owner, run.FloorIndex, offer.Count, new System.Random(), wildcard: false, exclude: offer)
+                : null;
+            if (rolled == null || rolled.Count == 0) { Sfx.Play("deny", 1f, 0f); return; }
+            diceUsed++;
+            offer = rolled;
+            openedAt = Time.unscaledTime;
+            flipsPlayed = 0;
+            deniedIndex = -1;
+            selected = Mathf.Min(1, offer.Count - 1);
+            Sfx.Play("card_pick", 0.8f, 0f, 1.3f);
+            onRerolled?.Invoke(new List<Upgrade>(offer));
         }
 
         private void Skip()
@@ -160,6 +214,8 @@ namespace Raccooninja
                            (pad != null && pad.buttonSouth.wasPressedThisFrame);
             bool back = (kb != null && kb.escapeKey.wasPressedThisFrame) || (pad != null && pad.buttonEast.wasPressedThisFrame);
             if (back) { Skip(); return; }
+            bool reroll = (kb != null && kb.rKey.wasPressedThisFrame) || (pad != null && pad.buttonNorth.wasPressedThisFrame);
+            if (reroll && RerollsLeft > 0) { Reroll(); return; }
             if (confirm)
             {
                 if (selected == offer.Count) Skip();
@@ -185,6 +241,11 @@ namespace Raccooninja
 
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.02f, 0.03f, 0.04f, Mathf.Clamp01(t / 0.2f) * 0.78f));
             GUI.Label(new Rect(0, 40f * s, Screen.width, 40f * s), heading, headingStyle);
+            if (priceOf != null)
+            {
+                skipStyle.normal.textColor = new Color(1f, 0.86f, 0.4f);
+                GUI.Label(new Rect(0, 78f * s, Screen.width, 24f * s), $"You have {Wallet} shinies", skipStyle);
+            }
 
             int n = offer.Count;
             float w = CardW * s, h = CardH * s, gap = Gap * s;
@@ -198,7 +259,9 @@ namespace Raccooninja
                 bool sel = i == selected && closingAt < 0f;
                 bool picked = i == chosen;
                 float lift = sel ? 14f * s : picked ? 24f * s : 0f;
-                var r = new Rect(x0 + i * (w + gap), y0 + (1f - ease) * 340f * s - lift, w, h);
+                float shake = i == deniedIndex ? Mathf.Sin((Time.unscaledTime - deniedAt) * 60f) * 6f * s *
+                                                 Mathf.Clamp01(1f - (Time.unscaledTime - deniedAt) / 0.3f) : 0f;
+                var r = new Rect(x0 + i * (w + gap) + shake, y0 + (1f - ease) * 340f * s - lift, w, h);
 
                 // mouse: hover selects, click picks
                 if (closingAt < 0f && t > 0.3f && r.Contains(Event.current.mousePosition))
@@ -227,6 +290,17 @@ namespace Raccooninja
             }
             skipStyle.normal.textColor = skipSel ? new Color(1f, 0.85f, 0.45f) : new Color(0.65f, 0.67f, 0.7f);
             GUI.Label(skipRect, skipSel ? "› " + skipLabel : skipLabel, skipStyle);
+
+            // Gambler's Dice
+            if (RerollsLeft > 0)
+            {
+                var rr = new Rect((Screen.width - 260f * s) * 0.5f, skipRect.yMax + 8f * s, 260f * s, 26f * s);
+                bool hover = rr.Contains(Event.current.mousePosition);
+                if (hover) Fill(rr, new Color(1f, 1f, 1f, 0.1f));
+                skipStyle.normal.textColor = hover ? new Color(1f, 0.85f, 0.45f) : new Color(0.8f, 0.75f, 0.55f);
+                GUI.Label(rr, "[R] Reroll (Gambler's Dice)", skipStyle);
+                if (closingAt < 0f && t > 0.3f && hover && Event.current.type == EventType.MouseDown) { Event.current.Use(); Reroll(); }
+            }
         }
 
         private void DrawCard(Rect r, Upgrade u, float s, float alpha, bool highlighted)
@@ -250,10 +324,19 @@ namespace Raccooninja
             float d = 58f * s;
             var em = new Rect(inner.center.x - d * 0.5f, header.yMax + 10f * s, d, d);
             DrawCircle(new Rect(em.x - 3f * s, em.y - 3f * s, d + 6f * s, d + 6f * s), WithA(rarity, alpha));
-            DrawCircle(em, WithA(Color.Lerp(u.color, Color.black, 0.25f), alpha));
-            DrawCircle(new Rect(em.x + d * 0.18f, em.y + d * 0.12f, d * 0.64f, d * 0.64f), WithA(u.color, alpha));
-            letterStyle.normal.textColor = WithA(new Color(0.08f, 0.08f, 0.1f), alpha);
-            GUI.Label(em, u.displayName.Substring(0, 1), letterStyle);
+            if (u.icon && u.icon.texture)
+            {
+                // the item's icon on a dark medallion tinted with its color
+                DrawCircle(em, WithA(Color.Lerp(u.color, new Color(0.08f, 0.08f, 0.1f), 0.7f), alpha));
+                DrawSprite(new Rect(em.x + d * 0.1f, em.y + d * 0.1f, d * 0.8f, d * 0.8f), u.icon, alpha);
+            }
+            else
+            {
+                DrawCircle(em, WithA(Color.Lerp(u.color, Color.black, 0.25f), alpha));
+                DrawCircle(new Rect(em.x + d * 0.18f, em.y + d * 0.12f, d * 0.64f, d * 0.64f), WithA(u.color, alpha));
+                letterStyle.normal.textColor = WithA(new Color(0.08f, 0.08f, 0.1f), alpha);
+                GUI.Label(em, u.displayName.Substring(0, 1), letterStyle);
+            }
 
             float y = em.yMax + 8f * s;
             smallStyle.normal.textColor = WithA(rarity, alpha);
@@ -278,13 +361,27 @@ namespace Raccooninja
                 y = vr.yMax + 4f * s;
             }
 
+            // shop: price tag along the bottom (gold if you can afford it, red if not)
+            float bottom = inner.yMax;
+            if (priceOf != null)
+            {
+                var tag = new Rect(inner.x, inner.yMax - 26f * s, inner.width, 26f * s);
+                bool afford = CanAfford(u);
+                Fill(tag, WithA(afford ? new Color(0.32f, 0.25f, 0.08f) : new Color(0.3f, 0.08f, 0.08f), alpha));
+                float c = 12f * s;
+                DrawCircle(new Rect(tag.center.x - 34f * s, tag.center.y - c * 0.5f, c, c), WithA(new Color(1f, 0.85f, 0.35f), alpha));
+                nameStyle.normal.textColor = WithA(afford ? new Color(1f, 0.88f, 0.45f) : new Color(1f, 0.45f, 0.4f), alpha);
+                GUI.Label(new Rect(tag.x + 14f * s, tag.y, tag.width, tag.height), priceOf(u).ToString(), nameStyle);
+                bottom = tag.y;
+            }
+
             var works = ItemText.WorksWith(u, owner);
             if (works.Count > 0)
             {
                 valueStyle.normal.textColor = WithA(new Color(0.55f, 0.85f, 1f), alpha);
                 string txt = "Works with: " + string.Join(", ", works);
                 float hh = valueStyle.CalcHeight(new GUIContent(txt), inner.width - 2 * pad);
-                GUI.Label(new Rect(inner.x + pad, Mathf.Max(y, inner.yMax - hh - 8f * s), inner.width - 2 * pad, hh), txt, valueStyle);
+                GUI.Label(new Rect(inner.x + pad, Mathf.Max(y, bottom - hh - 8f * s), inner.width - 2 * pad, hh), txt, valueStyle);
             }
         }
 
@@ -326,6 +423,18 @@ namespace Raccooninja
             Color old = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, white);
+            GUI.color = old;
+        }
+
+        /// <summary>A sprite's pixels (point-filtered by its import settings) stretched over a rect.</summary>
+        private static void DrawSprite(Rect r, Sprite sp, float alpha)
+        {
+            Texture2D tex = sp.texture;
+            Rect tr = sp.textureRect;
+            var uv = new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height);
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            GUI.DrawTextureWithTexCoords(r, tex, uv);
             GUI.color = old;
         }
 

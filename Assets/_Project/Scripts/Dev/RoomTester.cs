@@ -13,6 +13,11 @@ namespace Raccooninja
     {
         public GameObject roomPrefab;
         public FloorConfig floor;
+        [Tooltip("Always use this encounter set (A, B, C…), even if the floor hasn't unlocked its enemies. Empty = pick " +
+                 "like a run would. Keys 1–5 pick A–E, 0 = pick.")]
+        public string forceSet = "";
+        [Tooltip("Test every encounter set, even ones the test floor hasn't unlocked the enemies of (a run would skip those).")]
+        public bool allSetsUsable = true;
         [SerializeField] private PlayerController player;
 
         private GameObject current;
@@ -49,6 +54,8 @@ namespace Raccooninja
                 PlayerSpawn = template.playerSpawn,
                 OpenDoors = new List<DoorInfo>(),
             }, floor, new System.Random(Random.Range(1, int.MaxValue)));
+            room.ForceSet = forceSet;
+            room.AllSetsUsable = allSetsUsable;
             Vector2 spawn = template.playerSpawn ? (Vector2)template.playerSpawn.position : new Vector2(3f, 3f);
             player.Teleport(spawn);
         }
@@ -58,6 +65,14 @@ namespace Raccooninja
             if (room && player) room.TickPlayerInside(player.transform.position);
             var kb = Keyboard.current;
             if (kb != null && kb.rKey.wasPressedThisFrame && !GameMenus.IsOpen && !CardPicker.IsOpen) Restart();
+            // pick an encounter set to test (rebuilds the room)
+            if (kb != null && !GameMenus.IsOpen && !CardPicker.IsOpen)
+            {
+                if (kb.digit0Key.wasPressedThisFrame) { forceSet = ""; Restart(); }
+                var keys = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key };
+                for (int i = 0; i < keys.Length; i++)
+                    if (keys[i].wasPressedThisFrame) { forceSet = ((char)('A' + i)).ToString(); Restart(); }
+            }
             if (playerHealth && playerHealth.IsDead && reviveAt < 0f) reviveAt = Time.unscaledTime + 1.5f;
             if (reviveAt > 0f && Time.unscaledTime >= reviveAt) Restart();
         }
@@ -79,7 +94,9 @@ namespace Raccooninja
             style ??= new GUIStyle(GUI.skin.label) { fontSize = 16, richText = true };
             string name = roomPrefab ? roomPrefab.name : "(none)";
             GUI.Label(new Rect(16, Screen.height - 34, 900, 26),
-                $"<color=#ffd34d>Room test:</color> {name}   ·   <b>R</b> new fight   ·   walk in to start   ·   ` infinite health", style);
+                $"<color=#ffd34d>Room test:</color> {name}   ·   set {(room && room.CurrentSet != null ? room.CurrentSet : room && room.State != Room.RoomState.Unvisited ? "none (random fill)" : "-")}" +
+                $"{(string.IsNullOrEmpty(forceSet) ? "" : " (forced)")}   ·   <b>R</b> new fight   ·   <b>1–5</b> set A–E, <b>0</b> any   ·   " +
+                "walk in to start   ·   ` infinite health", style);
         }
     }
 }

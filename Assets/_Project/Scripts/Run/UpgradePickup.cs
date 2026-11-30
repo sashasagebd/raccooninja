@@ -32,7 +32,12 @@ namespace Raccooninja
             if (visual && u)
             {
                 visual.color = u.color;
-                if (u.icon) visual.sprite = u.icon;
+                if (u.icon)
+                {
+                    visual.sprite = u.icon;
+                    visual.color = Color.white;                       // the icon has its own colors
+                    visual.transform.localScale = Vector3.one * 1.25f; // 16 px icon → a bit over a tile
+                }
             }
         }
 

@@ -52,10 +52,22 @@ namespace Raccooninja
         [Tooltip("After a wall jump, horizontal input is ignored this long so you actually leave the wall.")]
         [SerializeField] private float wallJumpLock = 0.15f;
 
+        [Header("Movement items")]
+        [Tooltip("Glider Leaf: the slowest you fall while gliding.")]
+        [SerializeField] private float glideFallSpeed = 2.2f;
+        [Tooltip("Glider Leaf: air currents push this much harder while gliding.")]
+        [SerializeField] private float glideWindBoost = 2f;
+        [Tooltip("Wall Cling Claws: seconds you can hang on walls/ceilings per airtime.")]
+        [SerializeField] private float maxClingTime = 1.5f;
+        [Tooltip("Wall Cling Claws: move speed while hanging from a ceiling (fraction of run speed).")]
+        [SerializeField] private float ceilingCrawlSpeed = 0.45f;
+        [Tooltip("Meteor Dive: falling speed of the dive.")]
+        [SerializeField] private float diveSpeed = 28f;
+
         [Header("Ground Check")]
         [SerializeField] private LayerMask groundMask;
         [SerializeField] private float groundCheckDepth = 0.08f;
-        [Tooltip("Enemy bodies are solid; count standing on one as grounded so you can jump off it.")]
+        [Tooltip("Enemy bodies are solid; count standing on one as grounded so you can jump off it (only while it can't hurt you: staggered, a dummy).")]
         [SerializeField] private bool standOnEnemies = true;
 
         [Header("Visual")]
@@ -158,7 +170,7 @@ namespace Raccooninja
         private bool isJumping;
         private bool jumpWasCut;
         private int airJumpsUsed;
-        private bool airDashAvailable = true;
+        private int airDashesUsed;          // dashes since you left the ground (Momentum Sandals adds more)
         private float dashEndTime;
         private float nextDashTime;
         private int dashDirection;
@@ -171,6 +183,21 @@ namespace Raccooninja
         private float wallJumpLockUntil;
         private readonly Collider2D[] wallHits = new Collider2D[4];
         private float nextDashBonusUntil;
+        private float clingTimeLeft;
+        private float diveStartY, diveStartTime;
+        private readonly Collider2D[] ceilingHits = new Collider2D[4];
+
+        /// <summary>Dashes allowed before you land: 1, plus Momentum Sandals.</summary>
+        public int MaxAirDashes => 1 + (stats ? Mathf.RoundToInt(stats.Get(StatType.ExtraAirDashes)) : 0);
+        /// <summary>Glider Leaf: falling slowly with Jump held.</summary>
+        public bool IsGliding { get; private set; }
+        /// <summary>Wall Cling Claws: hanging on a wall (WallSide) or a ceiling.</summary>
+        public bool IsClinging { get; private set; }
+        public bool IsClingingToCeiling { get; private set; }
+        /// <summary>Meteor Dive: plunging straight down.</summary>
+        public bool IsDiving { get; private set; }
+        /// <summary>Meteor Dive landed: where (feet) and how far it fell.</summary>
+        public event Action<Vector2, float> DiveImpact;
 
         private void Awake()
         {
@@ -218,7 +245,8 @@ namespace Raccooninja
                 lastGroundedTime = now;
                 jumpWasCut = false;
                 airJumpsUsed = 0;
-                airDashAvailable = true;
+                airDashesUsed = 0;
+                clingTimeLeft = maxClingTime;
             }
 
             RestoreDropThrough(now);
@@ -248,6 +276,9 @@ namespace Raccooninja
                 return;
             }
 
+            // --- Meteor Dive: straight down until something stops it ---
+            if (IsDiving && UpdateDive(now)) return;
+
             // --- Dash overrides everything ---
             if (IsDashing)
             {
@@ -264,6 +295,7 @@ namespace Raccooninja
             if (!controlLocked) hurtLock = false;
             float moveX = (controlLocked || Rooted) ? 0f : input.Move.x;
             Vector2 wind = WindAt();
+            if (IsGliding) wind.x *= glideWindBoost; // Glider Leaf: currents carry you further
 
             // --- Wall Runner's Wraps: touching a wall in the air (slide, wall jump, dash refresh) ---
             UpdateWall(moveX);
@@ -345,6 +377,9 @@ namespace Raccooninja
             }
             if (v.y <= 0f) isJumping = false;
 
+            // --- Wall Cling Claws: hang on a wall (toward it) or a ceiling (Up), up to maxClingTime per airtime ---
+            UpdateCling(ref v, moveX, now);
+
             // --- Gravity ---
             bool rising = v.y > 0f && !jumpWasCut;
             float g = rising ? gravity : gravity * fallGravityMultiplier;
@@ -355,9 +390,23 @@ namespace Raccooninja
             // air currents: up-currents cancel gravity and carry you toward their speed; down-currents push you down
             if (wind.y > 0f) v.y = Mathf.MoveTowards(v.y, wind.y, (-g + windAcceleration) * dt);
             else if (wind.y < 0f) v.y = Mathf.MoveTowards(v.y, wind.y - 4f, windAcceleration * dt);
+            // Glider Leaf: hold Jump while falling to drift down slowly
+            IsGliding = stats && stats.Get(StatType.Glide) > 0f && !IsGrounded && !IsClimbing && !IsWallSliding &&
+                        !IsClinging && input.JumpHeld && !isJumping && v.y < 0f && !(wind.y < 0f);
+            if (IsGliding) v.y = Mathf.Max(v.y, -glideFallSpeed);
+            if (IsClinging) v = IsClingingToCeiling ? new Vector2(v.x, 0.5f) : Vector2.zero;
 
             // --- Dash start ---
-            if (!controlLocked && !Rooted && now >= nextDashTime && (IsGrounded || airDashAvailable)
+            // --- Meteor Dive: Down + Dash in the air ---
+            if (!controlLocked && !Rooted && now >= nextDashTime && !IsGrounded && input.Move.y < -0.5f &&
+                stats && stats.Get(StatType.MeteorDive) > 0f && input.DashBuffered(dashBuffer))
+            {
+                input.ClearDash();
+                StartDive();
+                return;
+            }
+
+            if (!controlLocked && !Rooted && now >= nextDashTime && (IsGrounded || airDashesUsed < MaxAirDashes)
                 && input.DashBuffered(dashBuffer))
             {
                 input.ClearDash();
@@ -430,6 +479,8 @@ namespace Raccooninja
                 if (probe[i] == null || IsDroppingThrough(probe[i])) continue;
                 // a jump-through platform only holds you if your feet are above its top (not while passing up through it)
                 if (probe[i].GetComponent<PlatformEffector2D>() && b.min.y < probe[i].bounds.max.y - 0.1f) continue;
+                // an enemy is only ground while it can't hurt you (staggered, a dummy); otherwise its contact damage applies
+                if (probe[i].GetComponentInParent<EnemyBase>() is EnemyBase enemy && enemy.HurtsOnContact) continue;
                 IsGrounded = true;
                 return;
             }
@@ -469,7 +520,7 @@ namespace Raccooninja
                 rope = found;
                 isJumping = false;
                 airJumpsUsed = 0;
-                airDashAvailable = true;
+                airDashesUsed = 0;
             }
             if (rope == null || !rope.isActiveAndEnabled) { LeaveRope(now); return false; }
 
@@ -625,7 +676,7 @@ namespace Raccooninja
         private void UpdateState(Vector2 v)
         {
             if (hurtLock) State = MoveState.Hurt;
-            else if (IsWallSliding) State = MoveState.WallSlide;
+            else if (IsWallSliding || (IsClinging && !IsClingingToCeiling)) State = MoveState.WallSlide;
             else if (IsGrounded) State = Mathf.Abs(v.x) > 0.1f ? MoveState.Run : MoveState.Idle;
             else State = v.y > 0f ? MoveState.Jump : MoveState.Fall;
         }
@@ -641,7 +692,7 @@ namespace Raccooninja
             nextDashBonusUntil = 0f; // one-shot
             dashEndTime = Time.time + dashDuration * (stats ? stats.Multiplier(StatType.DashDistance) : 1f) * bonus;
             nextDashTime = Time.time + dashCooldown;
-            if (!IsGrounded) airDashAvailable = false;
+            if (!IsGrounded) airDashesUsed++;
             if (health && stats && stats.Get(StatType.DashInvulnerable) > 0f) health.SetInvulnerable(true);
             State = MoveState.Dash;
             DashStarted?.Invoke(direction);
@@ -683,14 +734,107 @@ namespace Raccooninja
         {
             IsWallSliding = false;
             WallSide = 0;
-            bool owned = stats && stats.Get(StatType.WallRunner) > 0f;
+            bool owned = stats && (stats.Get(StatType.WallRunner) > 0f || stats.Get(StatType.WallCling) > 0f);
             if (!owned || IsGrounded || IsClimbing || IsDashing) { lastWallTouch = 0; return; }
             if (TouchingWall(1)) WallSide = 1;
             else if (TouchingWall(-1)) WallSide = -1;
-            if (WallSide != 0 && WallSide != lastWallTouch) RefreshDash();
+            if (WallSide != 0 && WallSide != lastWallTouch && stats.Get(StatType.WallRunner) > 0f) RefreshDash();
             lastWallTouch = WallSide;
             bool pressing = moveX != 0f && (int)Mathf.Sign(moveX) == WallSide;
-            IsWallSliding = WallSide != 0 && pressing && rb.linearVelocity.y < 0f && !Rooted;
+            IsWallSliding = WallSide != 0 && pressing && rb.linearVelocity.y < 0f && !Rooted && stats.Get(StatType.WallRunner) > 0f;
+        }
+
+        /// <summary>
+        /// Wall Cling Claws: in the air, holding toward a wall (not a plank) or Up under a ceiling, you hang there until
+        /// you let go, press Down, jump (a wall jump off walls) or run out of cling time (reset when you land).
+        /// You can creep along a ceiling slowly.
+        /// </summary>
+        private void UpdateCling(ref Vector2 v, float moveX, float now)
+        {
+            bool was = IsClinging;
+            IsClinging = IsClingingToCeiling = false;
+            if (!stats || stats.Get(StatType.WallCling) <= 0f || IsGrounded || IsClimbing || Rooted || clingTimeLeft <= 0f) return;
+            if (input.Move.y < -0.5f || v.y > 0.5f) return; // dropping off, or rising (a jump just happened)
+            bool wall = WallSide != 0 && moveX != 0f && (int)Mathf.Sign(moveX) == WallSide;
+            bool ceiling = !wall && input.Move.y > 0.5f && TouchingCeiling();
+            if (!wall && !ceiling) return;
+            IsClinging = true;
+            IsClingingToCeiling = ceiling;
+            clingTimeLeft -= Time.fixedDeltaTime;
+            if (ceiling) v.x = moveX * maxSpeed * ceilingCrawlSpeed;
+            if (!was) { airJumpsUsed = 0; isJumping = false; } // grabbing on gives your air jump back
+        }
+
+        private bool TouchingCeiling()
+        {
+            Bounds b = col.bounds;
+            var filter = new ContactFilter2D { useLayerMask = true, layerMask = LayerMask.GetMask("Ground"), useTriggers = false };
+            int n = Physics2D.OverlapBox(new Vector2(b.center.x, b.max.y + 0.08f), new Vector2(b.size.x * 0.8f, 0.12f), 0f, filter, ceilingHits);
+            for (int i = 0; i < n; i++)
+                if (ceilingHits[i] && !ceilingHits[i].usedByEffector) return true;
+            return false;
+        }
+
+        // ---------------------------------------------------------------- Meteor Dive
+
+        private void StartDive()
+        {
+            CancelDash();
+            IsDiving = true;
+            isJumping = false;
+            diveStartY = rb.position.y;
+            diveStartTime = Time.time;
+            nextDashTime = Time.time + dashCooldown;
+            if (health) health.SetInvulnerable(true); // a falling attack: you crash through
+            rb.linearVelocity = new Vector2(0f, -diveSpeed);
+            State = MoveState.Fall;
+        }
+
+        /// <summary>Keep plunging (true = this frame is handled). Lands on the ground, a plank or an enemy.</summary>
+        private bool UpdateDive(float now)
+        {
+            Bounds b = col.bounds;
+            var filter = new ContactFilter2D { useLayerMask = true, layerMask = LayerMask.GetMask("Ground", "Enemy"), useTriggers = false };
+            bool hit = IsGrounded || Physics2D.OverlapBox(new Vector2(b.center.x, b.min.y - 0.15f), new Vector2(b.size.x * 0.9f, 0.3f), 0f, filter, probe) > 0;
+            if (!hit && now - diveStartTime < 2.5f && !IsClimbing)
+            {
+                rb.linearVelocity = new Vector2(0f, -diveSpeed);
+                State = MoveState.Fall;
+                return true;
+            }
+            EndDive(impact: hit);
+            return true; // this frame belongs to the landing (keeps the hop)
+        }
+
+        private void EndDive(bool impact)
+        {
+            if (!IsDiving) return;
+            IsDiving = false;
+            if (health)
+            {
+                health.SetInvulnerable(false);
+                health.GrantInvulnerability(0.3f); // don't get clipped by what you landed on
+            }
+            if (!impact) return;
+            float height = Mathf.Max(0f, diveStartY - rb.position.y);
+            rb.linearVelocity = new Vector2(0f, 6f); // a little hop off the impact
+            CameraShake.Add(Mathf.Clamp(0.15f + height * 0.03f, 0.15f, 0.5f));
+            DiveImpact?.Invoke(new Vector2(rb.position.x, col.bounds.min.y), height);
+        }
+
+        /// <summary>Grappling Tail: fling the player toward a point (input briefly locked); refreshes the air jump and dash.</summary>
+        public void Yank(Vector2 velocity, float lockDuration)
+        {
+            CancelDash();
+            EndDive(impact: false);
+            LeaveRope(Time.time);
+            mantleUntil = 0f;
+            rb.linearVelocity = velocity;
+            controlLockedUntil = Time.time + lockDuration;
+            isJumping = false;
+            jumpWasCut = true; // full gravity on the way: the arc is the yank's
+            airJumpsUsed = 0;
+            airDashesUsed = 0;
         }
 
         private bool TouchingWall(int dir)
@@ -708,7 +852,7 @@ namespace Raccooninja
         public void RefreshDash()
         {
             nextDashTime = 0f;
-            airDashAvailable = true;
+            airDashesUsed = 0;
         }
 
         /// <summary>The next dash started before <paramref name="expiresAt"/> lasts <paramref name="multiplier"/>× as long.</summary>
@@ -741,6 +885,7 @@ namespace Raccooninja
         public void Knockback(Vector2 velocity, float lockDuration)
         {
             CancelDash();
+            EndDive(impact: false);
             LeaveRope(Time.time);
             rb.linearVelocity = velocity;
             controlLockedUntil = Time.time + lockDuration;
@@ -751,6 +896,7 @@ namespace Raccooninja
         public void Teleport(Vector2 position)
         {
             CancelDash();
+            EndDive(impact: false);
             mantleUntil = 0f;
             LeaveRope(Time.time);
             rb.position = position;

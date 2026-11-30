@@ -191,6 +191,10 @@ are built around it. The base version is deliberately solid but modest; upgrades
 - Press parry and you're in a **parry window** (**0.20 s**, about 12 frames at 60 fps; raised from
   0.18 s). An attack that would hit you in that window is negated. Keen Eyes adds +0.06 s for
   the first copy.
+- **Directional (decided Nov 29):** the parry only covers the side you're **facing** (hits from straight above or
+  below count as in front). Facing is locked while the window is open; a bright crescent shows the covered side.
+  **Whirlwind Guard** brings back the all-around parry; **Bramble Fan** lets it catch enemy projectiles (they pop).
+  Projectiles still aren't parryable without it.
 - **On success:** big hit-stop, a spark, +Ki, and the attacker is **staggered** (stunned
   about 1.2 s and takes **2× damage**). **Immobilized enemies (staggered, or a training dummy)
   deal no contact damage**, so you can walk up and punish them. Your parry recovers instantly, so you can chain
@@ -329,13 +333,13 @@ Jumps use a **calculated arc** (velocity solved from the enemy's real gravity to
   Exploit Weakness and the ×2 stagger damage apply to all of them.
 
 **Spawn pools (built). Canopy enemies unlock floor by floor (decided Nov 28):** each floor's list is what it allows.
-A room's own enemy types only use the unlocked ones (if none are unlocked, the room uses the floor's list), and a
-spawn marker for a locked enemy spawns an unlocked one instead, in the same spot.
+A room's own enemy types only use the unlocked ones (if none are unlocked, the room uses the floor's list). Since
+Nov 29 an encounter set with a locked enemy is skipped (see Encounter sets).
 | Floors | Inside / main | Outside (outcrops) |
 |---|---|---|
-| Canopy 1 | Ronin Rat, Caterpillar Crawler, Crow Bomber (Pillbug Roller moved to the Trunk only, Nov 28) | — |
-| Canopy 2 | + Leaf Mantis, Spore Puff, Bark Beetle | — |
-| Canopy 3 | + Weaver Spider (the hardest so far), Quill Brute, Wasp Nest, Termite Soldier | — |
+| Canopy 1 | Ronin Rat, Caterpillar Crawler, Crow Bomber, Termite Soldier, Spore Puff (Termite + Puff moved here Nov 29, for now; Pillbug Roller is Trunk only) | — |
+| Canopy 2 | + Leaf Mantis, Bark Beetle | — |
+| Canopy 3 | + Weaver Spider (the hardest so far), Quill Brute, Wasp Nest | — |
 | Trunk (4–6) | Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat, Quill Brute, Weaver Spider, Leaf Mantis, Pillbug Roller, Wasp Nest | Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider, Leaf Mantis |
 
 
@@ -608,6 +612,14 @@ sections, help platforming, or change how you fight that enemy. Preset sizes onl
 | **Mock_WaspChimney** | 1×3 | Nest, Spider, Puff | A tall climb: an **updraft carries you into a rope**, then a second updraft; a nest hangs under the middle ledge |
 | **Mock_MantisReeds** | 2×1 | Mantis, Spider, Termite | Bark stalks of different heights to weave over; mantises hide between them, a spider leaps over the stalks |
 | **Mock_BruteGauntlet** | 2×1 | Brute, Termite, Rat | The brute owns the floor lane while a termite snipes from a high shelf; climb the rope to silence it |
+| **Mock_SniperRoost** (Nov 29) | 2×1 | Sniper Crow, Rat, Caterpillar, Termite | A crow on a high ledge at the far end; advance between bark cover, climb the rope to knock it off. Floor hole |
+| **Mock_BatBelfry** (Nov 29) | 1×1 | Bat Roost, Crow, Rat, Caterpillar | Roosts in pockets of a low arched ceiling; fight the swarm on the open floor. Floor hole |
+| **Mock_FrogPond** (Nov 29) | 2×1 | Tongue Frog, Puff, Rat, Termite, Caterpillar | A sap pool slows you on the floor; lily planks where frogs sit and lash across |
+| **Mock_SquirrelHollow** (Nov 29) | 1×2 | Flying Squirrel, Bat Roost, Sniper Crow, Caterpillar, Crow, Rat | Tall walls the squirrels climb; one wide catch ledge where you fight their swoops |
+| **Mock_GliderGap** (Nov 29) | 2×1 | Flying Squirrel, Sniper Crow, Rat, Termite, Crow, Caterpillar | Two bark towers split the hall (ropes up both sides); squirrels swoop across, a sniper watches. Floor hole |
+| **Mock_FrogSteps** (Nov 29) | 1×1 | Tongue Frog, Termite, Rat, Puff, Caterpillar | A short stair to a raised door; frogs on the steps lash down at the open floor |
+| **Mock_CrawlerCave** (Nov 29) | 1×1 | Caterpillar, Crow, Bat Roost, Rat, Wasp Nest | Low overhangs where caterpillars cling to walls and ceilings; pogo them as they drop |
+| **Mock_TreetopTrail** (Nov 29) | 2×1 | Sniper Crow, Crow, Rat, Termite, Flying Squirrel, Caterpillar | A broken walkway over thorn pits (shallow enough to jump out of), pogo orbs over the gaps, a high branch |
 | **Mock_HotSpring** | 1×1 | none (the bath room) | A quiet grotto: a 3-wide steaming basin framed by wood lips, benches by the doors, bark stalactites. **Bath-only**: every bath (Canopy floor 2 or 3) uses it |
 
 **Checked before building:** an offline reachability check (run, jump up to 4 onto solid / 3 onto planks, gaps up to
@@ -633,7 +645,7 @@ Trunk and Outcrop placeholders). **The Trunk keeps its `Trunk_*`/`Outcrop_*` pla
 
 **Menus:** *Build Mockup Rooms* makes any that are missing; *Rebuild All Mockup Rooms (overwrites edits)* deletes and
 rebuilds them all. Enemy marker letters in
-the layouts: q Brute, w Spider, r Rat, c Crawler, k Crow, e Termite, p Puff, b Beetle, m Mantis, u Pillbug, n Nest.
+the layouts: q Brute, w Spider, r Rat, c Crawler, k Crow, e Termite, p Puff, b Beetle, m Mantis, u Pillbug, n Nest, x Sniper Crow, v Bat Roost, f Tongue Frog, y Flying Squirrel.
 
 ### Hand-made rooms: the beginner approach (agreed Nov 28)
 1. **Order:** 4 pockets (1×1) → 3 halls (2×1) → 3 shafts (1×2, 1×3) → 2 arenas (2×2). That's about 12 Canopy rooms.
@@ -686,7 +698,26 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
   ceiling opening (drop lane), or on thorns, sap or bounce pads.
 - **Tested** (2,000 seeded arenas): caterpillars 100% on platforms, about 25% of all enemies on the floor, 0 rule breaks.
 
-### Encounters (decided and built, Nov 28)
+### Encounter sets (decided and built, Nov 29): hand-made fights, Gungeon-style
+Rooms have **set enemies** so they can be designed around them; the random threat budget below is now only the
+fallback.
+- **Sets:** each `EnemySpawnMarker` has a **Set** (A, B, C…) and a **Wave** (1–3). A fight picks **one set** at random
+  among those whose enemies this floor has **all** unlocked (a set is one designed fight: never half a set, never a
+  swapped-in enemy) and spawns exactly that. Nothing random is added on top.
+- **Floors:** one room can carry a floor-1 set and a floor-3 set built around the same layout. The room inspector
+  lists which floors each set can appear on; `enemy_fit.py` prints the same ("A: qkc floor 3+").
+- **Waves:** wave 1 when the fight starts; the next wave (horn, "Another wave!") when the current one is **down to one
+  enemy** (decided Nov 29; a timer or "all dead" trigger can come later per set). The room stays locked until the
+  last wave is down. A hand-placed spawn waits while you stand on it.
+- **Elites:** same odds as before, rolled once per fight; a non-filler in wave 1 gets it (or a marker's Elite box).
+- **Fallback:** a room with no markers, or no set for this floor, uses the random threat-budget fill (below).
+- **Testing:** *Play This Room*: keys **1–5** force set A–E (even with locked enemies), **0** = pick like a run.
+- **Ideas, not built (wait):** (3) extra enemies for endless/hard modes: markers flagged *Extra* that only spawn
+  in those modes, bonus waves (hand-made or budget-filled), spawn zones (rects where random top-ups may appear), a
+  FloorConfig budget top-up (0 by default). (4) difficulty without more enemies: per-floor/per-loop enemy stat
+  multipliers (HP, damage, speed), Gungeon "jammed" style, on top of elites.
+
+### Encounters: random fill (decided and built, Nov 28; the fallback since Nov 29)
 - **Threat budget** instead of a flat count. Costs (`EnemyBase.ThreatCost`): Caterpillar 1; Rat, Crow, Spore Puff 2;
   Pillbug 2; Termite, Beetle, Weaver Spider, Leaf Mantis, Wasp Nest 3 (nest max 1 per room); Quill Brute 5 (max 1 per
   room). Wasps cost nothing (only nests make them). Budget = (the floor's enemies-per-room roll + 1 per extra cell) × 2 × the room's pacing scale.
@@ -707,8 +738,8 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
   - **Settings:** a specific enemy, or "any" (from the room's pool, fitting the budget); a **chance** (1 = always,
     lower = occasionally); **counts toward budget** (on by default, so the room doesn't get extra enemies); an
     optional **elite**.
-  - **When the fight starts:** markers roll first and spawn exactly there with the normal warning. The remaining
-    budget is filled as usual, with the planner keeping clear of the markers.
+  - **When the fight starts (since Nov 29):** see Encounter sets above. Markers no longer mix into the random fill
+    (*counts toward budget* is kept for the planned endless extras).
 
 ### Floor pacing and room roles (decided and built, Nov 28)
 - **Main-path curve:** fight budgets ramp from **0.75×** after the start to **1.25×** at the exit. Branch fights stay 1×.
@@ -725,6 +756,12 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
   nothing else attaches to it. Treasure takes the deepest spare dead end; if none is left, an off-path combat room,
   then a path room, then (rarely) the secret or challenge room.
 - **Variety:** a floor avoids reusing a template (weight ×0.15) or repeating a room's **idea** tag (×0.4).
+  **V3 (Nov 29):** a room already on this floor is picked at ×0.03, one used on an earlier floor of the run at ×0.1
+  (`RunManager` keeps the run's list), so repeats only happen once the pool runs out. **Mirroring:** rooms that aren't
+  left/right symmetric (tiles + doors; checked once per room at runtime) are also used flipped, sharing the room's
+  weight (`FloorConfig.mirrorRooms`, per room `RoomTemplate2.allowMirror`). A room and its mirror count as the same
+  room for repeats. Mirroring flips the room's children around its center (the root stays unflipped, so spawned
+  enemies face correctly), mirrors the doors, and flips side winds.
 - **Variant layers** (`Room.ApplyVariants`, for hand-made rooms too): children named `Variant_<Group>_<Option>` keep
   one option per group; `Optional_<Name>` children appear 50% of the time (`Optional70_<Name>` = 70%). The placeholder
   builder uses them for the Trunk floor feature (mushroom / sap / none), arena perches (70%) and the arena pyramid (75%).
@@ -741,7 +778,7 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
 | **Shaft** | Trunk main-path rooms you fall into and out of (runs of up to 3) | Combat room built for fighting mid-descent; falls back to combat layouts | ✅ |
 | **Treasure** | Deepest dead end (prefers outside/outcrop rooms) | An item totem: walk up, pick 1 of 3 cards | ✅ |
 | **Reward combat** | One random combat room per floor | A normal fight; an item totem rises when it's cleared | ✅ |
-| **Shop** | 1×1 dead end on shop floors (floors 2, 3, 5, 6) | 3 loot-table items priced by rarity (15 / 30 / 55) (later: rerolls) | ✅ |
+| **Shop** | 1×1 dead end on shop floors (floors 2, 3, 5, 6) | The **firefly shopkeep** sells 3 loot-table items as priced cards (15 / 30 / 55) (later: rerolls) | ✅ |
 | **Traversal** | One middle main-path room (~50% of floors) | No enemies; shinies on the highest platforms. A breather that rewards climbing | ✅ |
 | **Challenge** | Its own side branch (~50% of floors) | 1.6× budget with a guaranteed elite; an item totem rises when cleared. Orange on the minimap until cleared | ✅ |
 | **Secret** | Its own side branch (~45%), behind a cracked wall (3 slashes) | 4 shinies, 50% an item totem. Hidden from the minimap until found | ✅ |
@@ -1633,7 +1670,10 @@ straight into the project. Hand-made files with the same names replace them.
 - **Balance lists (Nov 28):** `Docs/Items.md` and `Docs/Enemies.md` hold every item's and enemy's current numbers,
   hits-to-kill tables, testing notes and a change log. Keep them updated whenever values change.
 - **Offered, not decided:** a bake note for solid-looking blocks painted on Decor; 5-wide centered doors for
-  odd-width rooms (on hold).
+  odd-width rooms (on hold). **Later (Nov 29):** paintable Variant/Optional tile layers in hand rooms (bake each into
+  its own collider group so `ApplyVariants` toggles it; checker tests every combination). Bake ignores them today.
+  **Room count advice (Nov 29):** ~20 Canopy combat rooms + run-wide no-repeat to stop repeats within a run; 30–36 to
+  vary runs; per-floor pools (~8 each + ~10 shared) and room mirroring for a longer Canopy.
 
 **Since commit 4f1cafb (Nov 28, late night; uncommitted, not yet played in Unity unless noted):**
 - **Enemies unlock floor by floor** on the Canopy (floor 1 Rat, Caterpillar, Crow, Pillbug; 2 + Mantis, Puff, Beetle;
@@ -1715,6 +1755,82 @@ straight into the project. Hand-made files with the same names replace them.
 - **Nov 29:** Caterpillars crawl along walls and ceilings (crawlid-style; hits knock them loose). **Focus heal costs
   66 Ki** (was 33): a full bar (99) is one heal with change, so healing is a bigger decision (and Ki Burst competes for
   the same bar).
+- **Caterpillar rework (Nov 29, later):** crawling now follows the tile outline (kinematic while attached), fixing
+  stairs and getting stuck at door spots; on a ceiling above you it blinks and drops on you, then crawls on as usual
+  (see `Docs/Enemies.md`). No Unity step (code only).
+- **Run-wide no-repeat + room mirroring (Nov 29):** see §5 Variety. Harness (3,000 runs, 19 Canopy rooms, floors
+  6/8/10): 18.4 distinct rooms per run (was 15.3 with floor-only avoidance), 4.8 repeats per run (a run has ~23 rooms,
+  so about 4–5 are unavoidable until there are more rooms), 39% of rooms mirrored; 0 unsolvable floors. Symmetric (not
+  mirrored): Mantis Grove, Rat Dojo, Stampede Lane, Beetle Bridge. No Unity step; mirrored rooms show "mirrored" in
+  their Hierarchy name.
+- **Heel Drop (Nov 29):** new Uncommon pogo item (see `Docs/Items.md`); new stat `FinalPogoDamage` (appended).
+  **To apply:** *Raccooninja ▸ Build Upgrade Items*.
+- **Fixes (Nov 29):** enemies snagged where a jump-through plank butts onto a solid block (sharp box corners on the
+  seam): enemy body boxes now get rounded corners at runtime (same outer size). Random spawns keep ~1 tile clear of
+  ropes (a Spore Puff sat where a rope comes up through a plank); `enemy_fit.py` flags markers on ropes (Termite
+  Descent has one). Walking enemies won't park on a rope top (where a rope comes up through a plank) while tracking
+  you below: they stop ~1 tile beside it (`EnemyBase.AvoidRopeTop`, in `WalkToward`; ranged enemies holding distance
+  step off too). No Unity step.
+- **8 new mock-up rooms (Nov 29):** Sniper Roost, Bat Belfry, Frog Pond, Squirrel Hollow, Glider Gap, Frog Steps,
+  Crawler Cave, Treetop Trail (see §5 Mock-up rooms), built around the 4 new enemies with **encounter sets**: every
+  one has a floor-1 set A (Rat, Caterpillar, Crow, Termite, Puff; before this only Rat Dojo and Termite Bunker did),
+  a floor-2 set with the new enemies, and some a floor-3 set C (squirrels; Crawler Cave's C has a Wasp Nest). Most
+  sets have 2 waves. All pass reachability and enemy fit; harness: 0 unsolvable in 10,000 floors with them, repeats per
+  run 4.8 → 3.0. **To apply:** *Room Tools ▸ Build Mockup Rooms* (builds only the missing ones: these 8 + the Treasure
+  Nook). **Pillbug / Wasp Nest:** the Pillbug has been Trunk-only since Nov 28 (never in Canopy runs); nests are floor 3
+  only and, with encounter sets, only in rooms whose set has one (Nest Hollow, Wasp Chimney, now Crawler Cave C).
+- **Fix: 1-tile exit hole (Nov 29):** Canopy Hand 03 had overlapping door spots top and bottom (a free door at x 9
+  and an old grid slot at x 10, both on), so the closed one's blocker covered 3 of the hole's 4 tiles. The generator
+  now trims a closed blocker back to the part outside any open door (`FloorGenerator.TrimOverlappingBlockers`); *Bake &
+  Validate* and `hand_rooms.py` warn about overlapping doors. **User:** turn off `Door_Down_0_2_s1` and
+  `Door_Up_0_0_s1` in Canopy Hand 03 and bake it.
+- **4 new enemies (Nov 29):** **Sniper Crow** (perches, red aim line follows you, locks with a white flash, then a
+  fast bolt), **Bat Roost** (sleeping cluster under a ceiling, bursts into 4 erratic swooping bats), **Tongue Frog**
+  (red-throat tell, tongue grab reels you in for a bite; hit it to make it let go), **Flying Squirrel** (climbs walls,
+  yellow tell, parryable glide-swoop). Floor 2+: crow, roost, frog; floor 3+: squirrel. Art from
+  `Tools/Art/Enemies/canopy_more_enemies.py` (built to .aseprite). New `Room.LeaveFight` (an enemy turning into
+  others). Details in `Docs/Enemies.md`. **To apply:** *Raccooninja ▸ Build Enemies* (prefabs, art, floor lists), then
+  rebuild the Dev Sandbox for their pens.
+- **14 new items (Nov 29):** Grappling Tail, Glider Leaf, Wall Cling Claws, Momentum Sandals (+1 air dash), Meteor
+  Dive, Bouncy Bones, Acorn Stash, Mirror Shell (replaces Bramble Fan: parried shots fly back for 200%), Counter Stance,
+  Duelist's Ribbon, Firefly Jar, Magpie's Eye, Gambler's Dice (passive reroll), Scout's Map; 59 items. New stats appended
+  (ExtraAirDashes … FloorRerolls); active items can recharge on a timer (`ActiveItemEffect.cooldownSeconds`). Future
+  ideas (Berserker Paint, Glass Claws, Hermit's Shell, Tamer's Whistle, Hornet Lure) in Items.md "Planned". Details in
+  `Docs/Items.md`. **To apply:** *Raccooninja ▸ Build Upgrade Items*.
+- **No free jumps off enemies (Nov 29):** an enemy only counts as ground while it can't hurt you (staggered,
+  immobilized, a dummy: `EnemyBase.HurtsOnContact`). Landing on a dangerous one is contact damage as usual; bounce
+  off it with a pogo (down-slash) instead. No Unity step.
+- **Placeholder item icons (Nov 29):** every item has a 16×16 pixel icon (`Tools/Art/Items/item_icons.py` →
+  `Art/Items/<item id>.png`, one shared palette). *Build Upgrade Items* puts them on the items (`Upgrade.icon`); item
+  cards show the icon on a medallion (instead of the initial), dropped pickups and the active-item slot show it too.
+  New items: add a drawing to `ICONS` in the script and rerun it. **To apply:** *Raccooninja ▸ Build Upgrade Items*.
+- **Firefly shopkeep (Nov 29):** shops have a keeper: a big firefly (`Shopkeep`, art `Tools/Art/Props/shopkeep.py` →
+  `Resources/Props/Shopkeep.png` + `Shopkeep_Glow.png`) hovering where the items used to lie. Walk up and press Up:
+  its wares open as **item cards with prices** (`CardPicker` got prices: a tag per card, your shinies under the
+  heading, a card you can't afford shakes); click or confirm to buy, Leave to close. Each purchase streams your
+  shinies into its lantern, which **glows brighter** (sprite + halo + a point Light2D) for the rest of the floor.
+  No Unity step (the PNGs import as sprites automatically).
+- **Caterpillar spawns latch on (Nov 29):** a caterpillar grabs the nearest surface the moment it spawns, so a marker
+  placed against a wall or under a ceiling spawns it clinging there (not falling). The mock-up checkers accept
+  caterpillar markers next to any solid tile.
+- **Enemy jumps (Nov 29):** the launch now raises the arc until the whole body clears whatever is in the way
+  (`NavEdge.ObstacleY/X0/X1`, `EnemyBase.Launch`); Mantis jump 4.5 up / 6 across, Termite 3.2 up (prefabs + AI
+  profile table + `enemy_fit.py`). Termites can still be trapped by Mantis Reeds' 4-tall stalks if they drop between
+  them. No Unity step.
+- **Treasure Nook (Nov 29):** new 1×1 mock-up, **Treasure only** (like the Hot Spring for baths), so every floor's
+  treasure room uses it and combat rooms are no longer used up as treasure rooms. The item sits on a raised wood
+  platform; doors at floor level and one step up on both sides (more ways to attach). Harness: 0 unsolvable floors in
+  10,000, the Nook is the treasure room on 100% of floors. Secret rooms may still use it (they use treasure-type rooms),
+  but rarely (it's already on the floor). **To apply:** *Room Tools ▸ Build Mockup Rooms* (builds only the new one and
+  adds it to the Canopy floors).
+- **Directional parry + 2 items (Nov 29):** the parry only covers the way you face (see §4 Parry). New Uncommons
+  **Whirlwind Guard** (all-around parry) and **Bramble Fan** (parry projectiles). New stats `ParryAllAround`,
+  `ParryProjectiles` (appended). **To apply:** *Raccooninja ▸ Build Upgrade Items*.
+- **Termite Soldier + Spore Puff on floor 1 (Nov 29, for now):** floor files edited, *Build Enemies* table matches.
+- **Encounter sets + waves (Nov 29):** rooms spawn one hand-made set (A/B/C) wave by wave (next wave at one enemy
+  left); random fill only as a fallback (see §5 Encounter sets). All current markers are set A, so on floor 1 only
+  Rat Dojo has a usable set (everything else falls back to random until it gets a floor-1 set). Mock-up markers with
+  a 50–60% chance still roll it. No Unity step (code; `RoomMockups.cs` regenerated with set/wave support).
 - **Next:** playtest these, then the plan below (balance pass next; Boss 1 choice and "Canopy-only prototype?" still
   open).
 

@@ -26,6 +26,9 @@ namespace Raccooninja
         [Tooltip("Templates for outside (leafy outcrop) rooms. Empty = use V2 Templates.")]
         public List<RoomTemplate2> v2OutsideTemplates = new();
 
+        [Tooltip("V3: asymmetric rooms are also used flipped left↔right (free variety). Rooms can opt out (Allow Mirror).")]
+        public bool mirrorRooms = true;
+
         [Header("V3: corridors (sprites are set by Raccooninja ▸ Use Generation V3)")]
         public Sprite corridorWall;
         public Sprite corridorRope;

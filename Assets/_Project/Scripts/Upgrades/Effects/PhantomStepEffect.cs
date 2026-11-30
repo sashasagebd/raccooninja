@@ -7,6 +7,8 @@ namespace Raccooninja
     /// PHANTOM STEP (Shadow). Your dash passes THROUGH enemies (bodies are normally solid) and hits
     /// each one you pass. First copy: 100% slash. Each extra copy: +50%.
     /// Collision is ignored only between you and the enemies in your dash path, only during the dash.
+    /// Only their CONTACT damage is ignored (Nov 29): attacks (charges, lunges, swoops) still hit, so time it, or pair it
+    /// with Shadow Dash (invulnerable dash) for the safe version. Flagged for balance: may feel weak.
     /// </summary>
     [CreateAssetMenu(menuName = "Raccooninja/Effects/Phantom Step", fileName = "Effect_PhantomStep")]
     public class PhantomStepEffect : UpgradeEffect
@@ -79,12 +81,12 @@ namespace Raccooninja
             var st = ctx.State<RuntimeState>(this);
             if (oldStacks == 0 && newStacks > 0)
             {
-                // Ignore unparryable contact damage from enemies we're dashing through. Real attacks still hit.
+                // Ignore only CONTACT damage (touching the body) from enemies we're dashing through. Attacks still hit.
                 st.filter = info =>
                 {
-                    if (info.Parryable || Time.time > st.graceUntil || info.Source == null) return false;
-                    var h = info.Source.GetComponentInParent<Health>();
-                    return h != null && st.passing.Contains(h);
+                    if (Time.time > st.graceUntil || info.Source == null) return false;
+                    var e = info.Source.GetComponentInParent<EnemyBase>();
+                    return e != null && e.IsContactSource(info.Source) && e.TryGetComponent(out Health h) && st.passing.Contains(h);
                 };
                 ctx.Health.DamageFilters.Add(st.filter);
             }

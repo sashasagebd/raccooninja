@@ -16,15 +16,39 @@ ENEMIES = {
     'RoninRat':           ('r', 'Any', 2.5, 1.5, 4.0, False),
     'CaterpillarCrawler': ('c', 'Platform', 3, 1.0, 0, False),
     'CrowBomber':         ('k', 'Air', 0, 1.0, 0, True),
-    'TermiteSoldier':     ('e', 'Any', 2.5, 1.5, 2.5, False),
+    'TermiteSoldier':     ('e', 'Any', 2.5, 1.5, 3.2, False),
     'SporePuff':          ('p', 'Platform', 2, 1.0, 0, False),
     'BarkBeetle':         ('b', 'Floor', 8, 1.0, 2.5, False),
-    'LeafMantis':         ('m', 'Any', 2.5, 1.5, 3.5, False),
+    'LeafMantis':         ('m', 'Any', 2.5, 1.5, 4.5, False),
     'PillbugRoller':      ('u', 'Any', 4, 1.0, 0, False),
     'WaspNest':           ('n', 'Air', 0, 1.5, 0, True),
+    'SniperCrow':         ('x', 'Air', 0, 1.0, 0, True),    # perches on surfaces that see you (Nov 29)
+    'BatRoost':           ('v', 'Air', 0, 1.0, 0, True),    # hangs under a ceiling, bursts into bats
+    'TongueFrog':         ('f', 'Any', 2.5, 1.0, 3.0, False),  # hops; tongue reaches ~6.5 sideways
+    'FlyingSquirrel':     ('y', 'Floor', 2, 1.0, 6.0, False),  # climbs walls, so it gets anywhere
 }
 BY_LETTER = {v[0]: k for k, v in ENEMIES.items()}
 TRUNK_ONLY = {'PillbugRoller'}
+# Canopy floor unlocks (FloorConfig enemy lists): a set only appears on floors that have unlocked all of its enemies
+CANOPY_UNLOCK = {'RoninRat': 1, 'CaterpillarCrawler': 1, 'CrowBomber': 1, 'TermiteSoldier': 1, 'SporePuff': 1,
+                 'LeafMantis': 2, 'BarkBeetle': 2, 'SniperCrow': 2, 'BatRoost': 2, 'TongueFrog': 2,
+                 'WeaverSpider': 3, 'QuillBrute': 3, 'WaspNest': 3, 'FlyingSquirrel': 3}
+
+
+def sets_of(room):
+    """{set: [(letter, x, y, chance, wave)]} (old 4-field markers count as set A, wave 1)."""
+    out = {}
+    for sp in room.spawns:
+        letter, x, y, ch = sp[:4]
+        st, wave = (sp[4], sp[5]) if len(sp) >= 6 else ('A', 1)
+        out.setdefault(st, []).append((letter, x, y, ch, wave))
+    return dict(sorted(out.items()))
+
+
+def set_floor(markers):
+    """First Canopy floor a set can appear on (None: uses a Trunk-only enemy)."""
+    floors = [CANOPY_UNLOCK.get(BY_LETTER.get(l), None) for l, *_ in markers]
+    return None if None in floors else max(floors, default=1)
 
 
 def surfaces(room):
@@ -70,7 +94,7 @@ def analyse(room):
     S = surfaces(room)
     floor_y = min(s[0] for s in S)
     notes = []
-    for letter, x, y, ch in room.spawns:
+    for letter, x, y, ch, *_ in room.spawns:
         t = BY_LETTER.get(letter)
         if t and t not in room.types: notes.append(f'marker {letter} ({t}) is not in the room\'s enemy list')
     for t in room.types:
@@ -90,19 +114,46 @@ def analyse(room):
         low = [s for s in S if s[3] < height]
         if low and height >= 2.5:
             notes.append(f'{t}: low ceiling at y={low[0][0]} x={low[0][1]}-{low[0][2]} (headroom {low[0][3]})')
-    for letter, x, y, ch in room.spawns:
+    for letter, x, y, ch, *_ in room.spawns:
         if letter == 'n':
             _, err = nest_reachable(room, S, x, y)
             if err: notes.append(f'nest at ({x},{y}) {err}')
             continue
         t = BY_LETTER.get(letter)
         if not t or ENEMIES[t][5]: continue
+        if letter == 'c' and any(room.g[y + dy][x + dx] in SOLID for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+                                 if 0 <= x + dx < room.W and 0 <= y + dy < room.H) and \
+                not any(s[0] == y and s[1] <= x <= s[2] for s in S):
+            continue  # a caterpillar latched to a wall or ceiling (Nov 29)
         s = next((s for s in S if s[0] == y and s[1] <= x <= s[2]), None)
         if s is None: notes.append(f'marker {letter} at ({x},{y}) is not on a surface'); continue
         w = s[2] - s[1] + 1
         if w < ENEMIES[t][2]: notes.append(f'marker {letter} ({t}) on a surface only {w} wide (needs {ENEMIES[t][2]})')
         if s[3] < ENEMIES[t][3]: notes.append(f'marker {letter} ({t}) under a {s[3]}-tile ceiling (body {ENEMIES[t][3]})')
+    # no enemy standing on top of a rope (where you climb up onto a plank)
+    for letter, x, y, ch, *_ in room.spawns:
+        if any(room.g[yy][xx] in '|+' for xx in range(x - 1, x + 2) for yy in (y - 1, y)
+               if 0 <= xx < room.W and 0 <= yy < room.H):
+            notes.append(f'marker {letter} at ({x},{y}) stands on a rope (you climb up into it)')
+    # encounter sets: which floors each set can show up on; later waves shouldn't pop in at a doorway
+    doorcells = {c for d in room.doors for c in opening(room, *d)}
+    for st, ms in sets_of(room).items():
+        waves = sorted({w for *_, w in ms})
+        if waves != list(range(1, len(waves) + 1)): notes.append(f'set {st}: waves {waves} skip a number')
+        for l, x, y, ch, w in ms:
+            if w > 1 and any(abs(x - dx) + abs(y - dy) <= 3 for dx, dy in doorcells):
+                notes.append(f'set {st} wave {w}: marker {l} at ({x},{y}) is right by a door')
     return S, notes
+
+
+def set_summary(room):
+    parts = []
+    for st, ms in sets_of(room).items():
+        f = set_floor(ms)
+        waves = max(w for *_, w in ms)
+        parts.append(f'{st}: ' + ''.join(l for l, *_ in ms) + (f' ({waves} waves)' if waves > 1 else '') +
+                     (f' floor {f}+' if f else ' Trunk only'))
+    return '   sets ' + ('; '.join(parts) if parts else 'none (random fill)')
 
 
 if __name__ == '__main__':
@@ -112,9 +163,9 @@ if __name__ == '__main__':
         if want and not any(w.lower() in room.name.lower() for w in want): continue
         S, notes = analyse(room)
         bad += len(notes)
-        print(('OK  ' if not notes else 'FIX ') + f'{room.name} {room.types}')
+        print(('OK  ' if not notes else 'FIX ') + f'{room.name} {room.types}' + set_summary(room))
         for n in notes: print('     !', n)
         if '--map' in sys.argv:
-            print('     markers:', [(l, x, y, c) for l, x, y, c in room.spawns])
+            print('     markers:', [tuple(sp) for sp in room.spawns])
             for r in room.rows(): print('     ' + r)
     sys.exit(1 if bad else 0)

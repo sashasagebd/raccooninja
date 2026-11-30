@@ -25,7 +25,7 @@ damage. Effect damage never triggers on-hit items (except through Ripple Charm).
 | Reward fight ("Spoils", one per floor) | Choose 1 of **2** | The floor's odds |
 | Challenge room | Choose 1 of **3** | As if 2 floors deeper |
 | Secret room (half the time) | Choose 1 of **2** | As if 2 floors deeper |
-| Shop | 3 items for shinies (Common 15, Uncommon 30, Legendary 55); one you've since picked up can't be bought | The floor's odds |
+| Shop | The **firefly shopkeep** (Nov 29): press Up next to it, its 3 items open as cards with prices (Common 15, Uncommon 30, Legendary 55); one you've since picked up isn't offered | The floor's odds |
 | Boss (planned) | Choose 1 of 3, Legendary-leaning | — |
 
 **Active items (Nov 29):** an active item sits in your one **item slot** and is used with **E / B / gamepad left
@@ -37,14 +37,16 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ flagged · ❌ cut
 
-**Contents** (43 items)
-- Common (14): Sharp Claws, Bottle Shard, Long Claws, Quick Paws, Coffee Bean, Heavy Paws, Trash-Lid Armor, Ripe Persimmon,
-  Whetstone, Thick Fur, Fleet Feet, Acorn Cap, Keen Eyes, Inner Ki
-- Uncommon (23): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Springy Tail, Counter-Slash,
-  Exploit Weakness, Scavenger, Thorn Mantle, Wall Slam, Shadow Riposte, Static Whiskers, Ember Claws, Claw Wave,
-  Temple Bell, Sap Claws, Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps, Tail Whip,
-  **Smoke Bomb Pouch (active)**
-- Legendary (6): Thousand Claws, Moon Mirror, Bamboo Spear, Ripple Charm, Nine Tails, Cursed Mask
+**Contents** (59 items)
+- Common (17): Sharp Claws, Bottle Shard, Long Claws, Quick Paws, Coffee Bean, Heavy Paws, Trash-Lid Armor, Ripe Persimmon,
+  Whetstone, Thick Fur, Fleet Feet, Acorn Cap, Keen Eyes, Inner Ki, Momentum Sandals, Magpie's Eye, Scout's Map
+- Uncommon (33): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Springy Tail, Heel Drop, Whirlwind Guard,
+  Mirror Shell, Counter-Slash, Exploit Weakness, Scavenger, Thorn Mantle, Wall Slam, Shadow Riposte, Static Whiskers,
+  Ember Claws, Claw Wave, Temple Bell, Sap Claws, Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps,
+  Tail Whip, **Smoke Bomb Pouch (active)**, Glider Leaf, Wall Cling Claws, Bouncy Bones, Acorn Stash, Duelist's Ribbon,
+  Firefly Jar, Gambler's Dice
+- Legendary (9): Thousand Claws, Moon Mirror, Bamboo Spear, Ripple Charm, Nine Tails, Cursed Mask,
+  **Grappling Tail (active)**, Meteor Dive, Counter Stance
 - Planned, not built: Thunder Acorn (Legendary, Pogo), Trash Panda Pact (Legendary, economy); see the end
 - Cut (Nov 28): Lucky Bottle Cap, Ringtail Talisman, Momentum (relied on long pogo chains)
 
@@ -116,6 +118,92 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 - **How it works:** bounce speed scales by √(1 + bonus)
 - **Works with:** Cloud Step, Shockwave, Springy Tail
 
+## Whirlwind Guard *(new)*
+**Uncommon · Riposte · 🧪**
+- **Effect:** your parry covers **every side** again (since Nov 29 it only covers the way you face).
+- **How it works:** the full cyan ring shows instead of the front crescent.
+
+## Grappling Tail *(new)*
+**Legendary · Shadow · ACTIVE · 🧪**
+- **Effect:** item button: your tail latches onto the nearest **rope, plank or enemy** ahead (up to 8 tiles, in line
+  of sight) and **yanks you to it** (refreshes your air jump and dash). Light walking enemies (threat ≤ 3) get **yanked
+  to you** instead. Recharges in **1.2 s** (a timer, not fights).
+- **Works with:** Wall Cling Claws, Momentum Sandals, Shadow Dash
+
+## Glider Leaf *(new)*
+**Uncommon · Pogo · 🧪**
+- **Effect:** hold Jump while falling to **glide** (fall at most 2.2/s); side air currents push you **twice as far**.
+  A leaf shows over your head while gliding.
+- **Works with:** Cloud Step, Grappling Tail, Momentum Sandals, Meteor Dive
+
+## Wall Cling Claws *(new)*
+**Uncommon · Shadow · 🧪**
+- **Effect:** in the air, hold toward a wall (or Up under a ceiling) to **hang there**, up to **1.5 s per airtime**
+  (resets on landing); you can creep along ceilings, and **wall jump** off walls. Grabbing on gives your air jump back.
+  Down or letting go drops you.
+- **Works with:** Wall Runner's Wraps, Momentum Sandals, Grappling Tail
+
+## Momentum Sandals *(new)*
+**Common · Shadow · 🧪**
+- **Effect:** **+1 dash in the air** (2 before you land).
+
+## Meteor Dive *(new)*
+**Legendary · Pogo · 🧪**
+- **Effect:** **Down + Dash** in the air: plunge straight down (invulnerable) and land in a **shockwave**:
+  100% slash +10% per tile fallen (max 250%), radius 2 +0.2 per tile (max 5). Lands on floors, planks or enemies.
+- **Works with:** Shockwave, Glider Leaf, Cloud Step, Acorn Stash
+
+## Bouncy Bones *(new)*
+**Uncommon · Pogo · 🧪**
+- **Effect:** enemies you pogo off are **stunned for 0.5 s** (knocked down, no damage bonus).
+- **Works with:** Springy Tail, Heel Drop, Exploit Weakness
+
+## Acorn Stash *(new)*
+**Uncommon · Pogo · 🧪**
+- **Effect:** every pogo drops an **acorn bomb** that bursts on the first enemy or floor: 60% slash, radius 1.6.
+- **Works with:** Springy Tail, Shockwave, Whetstone
+
+## Firefly Jar *(new)*
+**Uncommon · 🧪**
+- **Effect:** a tiny **firefly follows you** and lights the way; loose shinies fly to you from **3 tiles**; the firefly
+  shopkeep is family: **20% off**.
+- **Works with:** Magpie's Eye, Raccoon's Rummage, Gambler's Dice
+
+## Magpie's Eye *(new)*
+**Common · 🧪**
+- **Effect:** **+1 shiny** per enemy you kill; **elites** you kill leave a one-item totem (the floor's odds).
+- **Works with:** Scavenger, Raccoon's Rummage
+
+## Gambler's Dice *(new)*
+**Uncommon · 🧪**
+- **Effect:** **once per floor**, reroll an item choice: a **Reroll** button (R / gamepad North) on the cards of shops,
+  totems and treasure swaps the whole offer for new items. Passive (not the active slot), so it never replaces your
+  active item.
+
+## Scout's Map *(new)*
+**Common · 🧪**
+- **Effect:** the minimap shows the **whole floor** (unvisited rooms and corridors dimmer), secret rooms included.
+
+## Mirror Shell *(new; replaced Bramble Fan, Nov 29)*
+**Uncommon · Riposte · 🧪**
+- **Effect:** the parry also catches **enemy projectiles** and **sends them back**: the shot turns around, homes in on
+  the nearest enemy (its shooter, usually) faster and without gravity, and hits for **200% slash** (bombs explode on
+  enemies instead). You get the parry's Ki, hit-stop and invulnerability; on-parry items fire too.
+- **How it works:** only from the side you face, unless you also have Whirlwind Guard.
+- **Works with:** Whirlwind Guard, Temple Bell, Shadow Riposte, Counter Stance
+
+## Counter Stance *(new)*
+**Legendary · Riposte · 🧪**
+- **Effect:** **hold Parry** to keep the parry open while you have Ki (30 Ki/s). Anything that hits you from the front
+  is parried; after a parry it re-opens at once while you hold the button. Let go: the normal whiff recovery.
+- **Works with:** Whirlwind Guard (all sides), Inner Ki, Duelist's Ribbon, Counter-Slash, Mirror Shell
+
+## Duelist's Ribbon *(new)*
+**Uncommon · Riposte · 🧪**
+- **Effect:** **+20% damage** (all your damage) for each parry in a row, up to +100%, until you get hit. A red ribbon on
+  your back grows with the streak.
+- **Works with:** Keen Eyes, Counter-Slash, Whirlwind Guard
+
 ## Keen Eyes
 **Common · Riposte · ✅**
 - **Effect:** +0.08 s parry window
@@ -149,10 +237,15 @@ can't stack.*
 - **Works with:** Exploit Weakness, Ripple Charm, Shadow Dash, Shadow Riposte, Whetstone
 
 ## Phantom Step
-**Uncommon · Shadow · 🧪**
+**Uncommon · Shadow · ⚠️ flagged for balance (Nov 29)**
 - **Effect:** dash through enemies, hitting each for 100% slash
 - **How it works:** collision with enemies in your path is off during the dash; each is hit once. You ignore their
-  **contact damage** until 0.15 s after, but their **attacks still hit**.
+  **contact damage** until 0.15 s after, but their **attacks still hit**, charges included (parryable or not), so the
+  dash has to be timed. With **Shadow Dash** (invulnerable dash) it's fully safe: that combo is meant to be strong.
+- **Flag:** may feel weak on its own now that enemies attack often (charges, lunges, swoops). Ideas if so: more
+  damage, a short invulnerability only while inside an enemy, or a Ki refund per enemy passed.
+- **Fix (Nov 29):** it used to ignore every *unparryable* hit from passed enemies (e.g. a Beetle's charge) but not
+  parryable ones; now it's contact damage only, as described.
 - **Works with:** Shadow Dash, Shadow Riposte, Whetstone
 
 ## Cloud Step
@@ -172,6 +265,14 @@ can't stack.*
 - **How it works:** you can normally pogo off an enemy once per airtime (decided Nov 28); orbs, spikes and other
   things don't count toward it.
 - **Works with:** Shockwave, Cloud Step, Acorn Cap
+
+## Heel Drop *(new)*
+**Uncommon · Pogo · 🧪**
+- **Effect:** the down-slash that **can't bounce you** (no enemy pogos left this airtime) deals **+50%** damage
+  Value is a first guess.
+- **How it works:** decided when the swing starts: in the air, enemy pogos left = 0. Enemies only (orbs and spikes
+  still bounce you as usual). The hit lands with a bigger hit-stop, shake and an orange ring.
+- **Works with:** Tail Whip, Shockwave, Heavy Paws, Sharp Claws
 
 ## Counter-Slash
 **Uncommon · Riposte · ✅**
@@ -347,9 +448,15 @@ and Moon Mirror).*
 - **Trash Panda Pact** (Legendary · economy): shops stock one extra Legendary, but every purchase costs 1 max mask
   instead of shinies (never below 1); shinies you pick up become Ki instead. Pairs with Cursed Mask for a very risky
   run, or with mask items to afford it.
-- **More active items** (now that the slot exists): caltrops, a grappling hook, a decoy.
+- **More active items** (now that the slot exists): caltrops, a decoy.
+- **Future ideas (brainstorm Nov 29, waiting):** **Berserker Paint** (Legendary: below 2 masks, attacks 50% faster and
+  kills heal ½ mask) · **Glass Claws** (Legendary: slash ×2.5, but any hit destroys it) · **Hermit's Shell**
+  (Legendary: no dash; a short roll that parries what you roll through) · **Tamer's Whistle** (Legendary, active: the
+  next enemy you stagger fights for you this room) · **Hornet Lure** (Uncommon: wasp nests and wasps are on your side).
+  Other dash items (longer chains etc.) can come later; Momentum Sandals is just +1 air dash for now.
 
 ## Open balance questions
+- **Phantom Step** (flagged Nov 29): attacks hit through it now; check it still feels worth taking without Shadow Dash.
 - Hits-to-kill pass (tune enemy HP to breakpoints, see Enemies.md): next after the Isaac-style switch is tested.
 - Effect items were tuned assuming copies could stack; some may need a stronger single value.
 - About 2–3 items per floor (treasure + spoils + sometimes challenge/secret + shop): is that enough with one copy each?
@@ -359,6 +466,15 @@ and Moon Mirror).*
 *(add notes here as you test: item, what felt off, idea)*
 
 ## Change log
+- **Nov 29 (later):** Phantom Step ignores only contact damage from enemies you pass (attacks, including charges, hit);
+  flagged for balance.
+- **Nov 29 (later):** 14 new items: movement (**Grappling Tail** (active, timed recharge), **Glider Leaf**, **Wall Cling
+  Claws**, **Momentum Sandals**), pogo (**Meteor Dive**, **Bouncy Bones**, **Acorn Stash**), parry (**Mirror Shell**
+  replaces Bramble Fan, **Counter Stance**, **Duelist's Ribbon**), economy/utility (**Firefly Jar**, **Magpie's Eye**,
+  **Gambler's Dice**, **Scout's Map**). 59 items. Placeholder icons for all.
+- **Nov 29 (later):** parry is directional (covers the way you face). New Uncommons **Whirlwind Guard** (all-around
+  parry) and **Bramble Fan** (parry projectiles). 46 items.
+- **Nov 29 (later):** new Uncommon **Heel Drop** (+50% damage on the down-slash that can't pogo you). 44 items.
 - **Nov 29:** 8 new items: Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps, Tail Whip, Smoke Bomb Pouch
   (first **active item**: new item button E/B/LB, one slot, recharges on fights won), Nine Tails, Cursed Mask. 43 items.
   Thunder Acorn and Trash Panda Pact kept as planned.

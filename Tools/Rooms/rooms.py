@@ -21,8 +21,9 @@ class Room:
     def put(s, x, y, c): s.g[y][x] = c
     def rope(s, x, y0, y1):
         for y in range(y0, y1 + 1): s.g[y][x] = '+' if s.g[y][x] == '_' else '|'
-    def spawn(s, letter, x, y, chance=1.0):
-        s.spawns.append((letter, x, y, chance)); s.g[y][x] = letter
+    def spawn(s, letter, x, y, chance=1.0, set='A', wave=1):
+        # encounter sets (Nov 29): each fight picks one set (A, B, C…) and spawns it wave by wave (1–3)
+        s.spawns.append((letter, x, y, chance, set, wave)); s.g[y][x] = letter
     def rows(s): return [''.join(s.g[y]) for y in range(s.H - 1, -1, -1)]
 
 R = []
@@ -92,7 +93,8 @@ COL = {'#': (70, 100, 60), '=': (120, 85, 50), '^': (60, 110, 55), 'B': (95, 70,
        '~': (230, 170, 40), '!': (255, 60, 60), 'O': (120, 200, 255), 'T': (170, 170, 190), 'A': (170, 230, 255),
        'P': (80, 220, 80), 'R': (255, 210, 60), 'door': (30, 30, 30)}
 ENEMY = {'q': (150, 100, 70), 'k': (40, 40, 60), 'c': (120, 200, 80), 'w': (120, 90, 160), 'r': (150, 140, 130),
-         'e': (230, 150, 60), 'p': (180, 110, 200), 'b': (110, 70, 40)}
+         'e': (230, 150, 60), 'p': (180, 110, 200), 'b': (110, 70, 40),
+         'x': (70, 75, 95), 'v': (90, 70, 110), 'f': (90, 160, 90), 'y': (160, 120, 90)}
 if __name__ == '__main__':
     S = 10
     for room in R:

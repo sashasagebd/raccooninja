@@ -49,6 +49,12 @@ namespace Raccooninja
         public float BudgetScale { get; set; } = 1f;
         /// <summary>One enemy here is always an elite (challenge rooms).</summary>
         public bool ForceElite { get; set; }
+        /// <summary>Testing: always use this encounter set (even if the floor hasn't unlocked its enemies). Empty = pick.</summary>
+        public string ForceSet { get; set; }
+        /// <summary>Testing: every encounter set counts, whatever the floor has unlocked (Play This Room).</summary>
+        public bool AllSetsUsable { get; set; }
+        /// <summary>The encounter set this fight uses (null: no markers or no usable set, so the random fill ran).</summary>
+        public string CurrentSet { get; private set; }
         /// <summary>Secret rooms stay off the minimap until found.</summary>
         public bool Hidden { get; set; }
 
@@ -81,6 +87,9 @@ namespace Raccooninja
         }
         private readonly List<Health> alive = new();
         private List<GameObject> pendingWave = new();
+        private Queue<List<EnemySpawnMarker>> setWaves;   // the encounter set's waves still to come
+        private List<GameObject> setPool;                 // what "any" markers pick from
+        private EnemySpawnMarker eliteMarker;             // the set's rolled elite (if any)
         private Vector2 lastPlayerPos;
 
         /// <summary>Seconds an enemy takes to appear (with a warning effect) before it can act.</summary>
@@ -177,10 +186,13 @@ namespace Raccooninja
         // ================================================================== encounters
 
         /// <summary>
-        /// Fills the room by THREAT BUDGET instead of a flat count: each enemy costs 1–3, the budget grows with room
-        /// size and pacing (<see cref="BudgetScale"/>), and the group mixes roles (melee / ranged / filler) instead of
-        /// stacking one kind. Big rooms (2×2+) hold back ~40% as a second wave that arrives when the first is nearly
-        /// dead. Every enemy appears with a short warning (<see cref="SpawnTelegraph"/>). Rarely, one is an elite.
+        /// <b>Encounter sets first</b> (decided Nov 29, Gungeon-style): the room's <see cref="EnemySpawnMarker"/>s are
+        /// grouped into sets (A, B, C…); the fight picks one set whose enemies this floor has unlocked and spawns exactly
+        /// that, wave by wave (the next wave when the current one is down to one enemy). Nothing random on top.
+        /// <para><b>Fallback</b> (no markers, or no set fits this floor): the old THREAT BUDGET fill: each enemy costs
+        /// 1–3, the budget grows with room size and pacing (<see cref="BudgetScale"/>), the group mixes roles, and big
+        /// rooms (2×2+) hold back ~40% as a second wave. Every enemy appears with a short warning
+        /// (<see cref="SpawnTelegraph"/>). Rarely, one is an elite.</para>
         /// </summary>
         private void SpawnEnemies(Vector2 playerPos)
         {
@@ -200,30 +212,22 @@ namespace Raccooninja
             }
             if (enemies.Count == 0) return;
 
+            // encounter sets: a hand-made fight for this room
+            CurrentSet = null;
+            if (TryPickSet(Allowed))
+            {
+                setPool = enemies;
+                SpawnNextSetWave(announce: false);
+                return;
+            }
+
             int min = Mathf.Max(0, config.enemiesPerRoom.x);
             int max = Mathf.Max(min, config.enemiesPerRoom.y);
             int extra = Mathf.Max(0, Cells.w * Cells.h - 1);            // bigger rooms: +1 enemy's worth per extra cell
             int wanted = rng.Next(min, max + 1) + extra;
             int budget = Mathf.Max(1, Mathf.RoundToInt(wanted * 2 * BudgetScale)); // ~2 per enemy on average
 
-            // hand-placed spawn markers first: they roll their chance and take their share of the budget
-            var fixedSpots = new List<Vector2>();
-            foreach (var marker in GetComponentsInChildren<EnemySpawnMarker>())
-            {
-                if (rng.NextDouble() >= marker.chance) continue;
-                // a marker for an enemy this floor hasn't unlocked yet spawns one the room can use instead
-                GameObject prefab = Allowed(marker.enemy) ? marker.enemy : PickFor(enemies, budget);
-                if (prefab == null) continue;
-                if (marker.countsTowardBudget) budget -= Cost(prefab);
-                Vector2 at = marker.transform.position;
-                var brain = prefab.GetComponent<EnemyBase>();
-                bool air = brain && brain.PreferredSpawn == SpawnSpot.Air;
-                if (!air) at.y += FeetToPivot(prefab) + 0.05f;
-                SpawnOne(prefab, at, marker.elite);
-                fixedSpots.Add(marker.transform.position);
-            }
-            if (budget <= 0) return;
-
+            // (markers belong to encounter sets now: they never mix into the random fill)
             List<GameObject> group = Compose(enemies, budget);
             if (group.Count == 0) return;
 
@@ -246,7 +250,7 @@ namespace Raccooninja
                 if (eliteIndex < 0) eliteIndex = 0;
             }
 
-            if (PlaceGroup(wave1, playerPos, eliteIndex, fixedSpots)) return;
+            if (PlaceGroup(wave1, playerPos, eliteIndex)) return;
 
             // Fallback (no nav data): the template's fixed spawn points.
             if (enemySpawns.Length == 0) return;
@@ -259,6 +263,65 @@ namespace Raccooninja
             for (int i = 0; i < Mathf.Min(wave1.Count, shuffled.Count); i++)
                 if (shuffled[i]) Track(Instantiate(wave1[i], shuffled[i].position, Quaternion.identity, transform));
             pendingWave.Clear();
+        }
+
+        /// <summary>Choose this fight's encounter set (and its elite). False if the room has no set this floor can use.</summary>
+        private bool TryPickSet(Func<GameObject, bool> allowed)
+        {
+            var markers = GetComponentsInChildren<EnemySpawnMarker>();
+            if (markers.Length == 0) return false;
+            var sets = markers.GroupBy(m => m.SetName).OrderBy(g => g.Key).ToList();
+            // a set only counts if the floor has unlocked every enemy in it (a set is one designed fight: no half sets)
+            var usable = sets.Where(g => AllSetsUsable || g.All(m => m.enemy == null || allowed(m.enemy))).ToList();
+            if (!string.IsNullOrWhiteSpace(ForceSet))
+            {
+                var forced = sets.FirstOrDefault(g => g.Key == ForceSet.Trim().ToUpperInvariant());
+                if (forced != null) usable = new List<IGrouping<string, EnemySpawnMarker>> { forced };
+            }
+            if (usable.Count == 0) return false;
+            var set = usable[rng.Next(usable.Count)];
+            CurrentSet = set.Key;
+            var waves = set.GroupBy(m => Mathf.Max(1, m.wave)).OrderBy(g => g.Key).Select(g => g.ToList()).ToList();
+            setWaves = new Queue<List<EnemySpawnMarker>>(waves);
+
+            // elites: same odds as before, rolled once per fight; a non-filler in the first wave gets it
+            int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
+            eliteMarker = null;
+            if (ForceElite || rng.NextDouble() < 0.05 + 0.02 * floorIndex)
+            {
+                eliteMarker = waves[0].FirstOrDefault(m => m.enemy && m.enemy.GetComponent<EnemyBase>() is EnemyBase b &&
+                                                           b.Role != EnemyRole.Filler);
+                if (eliteMarker == null) eliteMarker = waves[0][0];
+            }
+            return true;
+        }
+
+        /// <summary>Spawn the set's next wave that has anyone in it (markers roll their chance). False when none is left.</summary>
+        private bool SpawnNextSetWave(bool announce)
+        {
+            while (setWaves != null && setWaves.Count > 0)
+            {
+                int spawned = 0;
+                foreach (var m in setWaves.Dequeue())
+                {
+                    if (m == null || rng.NextDouble() >= m.chance) continue;
+                    GameObject prefab = m.enemy ? m.enemy : PickFor(setPool, 99); // "any": a type this room can use
+                    if (prefab == null) continue;
+                    Vector2 at = m.transform.position;
+                    var brain = prefab.GetComponent<EnemyBase>();
+                    if (!(brain && brain.PreferredSpawn == SpawnSpot.Air)) at.y += FeetToPivot(prefab) + 0.05f;
+                    SpawnOne(prefab, at, m.elite || m == eliteMarker, waitForSpace: true);
+                    spawned++;
+                }
+                if (spawned == 0) continue;
+                if (announce)
+                {
+                    Sfx.Play("wave_horn", 1f, 0f);
+                    DebugHUD.Message("Another wave!", 1.2f);
+                }
+                return true;
+            }
+            return false;
         }
 
         /// <summary>Pick enemies until the budget runs out, favoring roles and types the group doesn't have yet.</summary>
@@ -332,6 +395,9 @@ namespace Raccooninja
                 // don't start on thorns, sap or a bounce pad
                 foreach (var c in Physics2D.OverlapBoxAll(p + new Vector2(0f, 0.3f), new Vector2(1.6f, 0.8f), 0f))
                     if (c.GetComponent<Hazard>() || c.GetComponent<BouncePad>() || c.GetComponent<SapSurface>()) return true;
+                // nor on top of a rope (Nov 29: a Spore Puff sat right where a rope comes up through a plank)
+                foreach (var c in Physics2D.OverlapBoxAll(p + new Vector2(0f, 0.5f), new Vector2(2.6f, 1.4f), 0f))
+                    if (c.GetComponent<Climbable>()) return true;
                 return false;
             }
 
@@ -365,13 +431,17 @@ namespace Raccooninja
         }
 
         /// <summary>Create an enemy (hidden), track it, and reveal it after the spawn warning.</summary>
-        private void SpawnOne(GameObject prefab, Vector2 pos, bool elite)
+        /// <param name="waitForSpace">Hand-placed spots: wait until the player isn't standing on it before appearing.</param>
+        private void SpawnOne(GameObject prefab, Vector2 pos, bool elite, bool waitForSpace = false)
         {
             GameObject enemy = Instantiate(prefab, pos, Quaternion.identity, transform);
             enemy.SetActive(false);                                           // appears after the warning
             Track(enemy);
-            StartCoroutine(SpawnIn(enemy, pos, elite));
+            StartCoroutine(SpawnIn(enemy, pos, elite, waitForSpace));
         }
+
+        /// <summary>Hand-placed spawns wait while the player is this close (so nothing appears on top of you).</summary>
+        private const float SpawnClearance = 1.75f;
 
         /// <summary>A random enemy from the pool that fits the budget (cheapest if none fit).</summary>
         private GameObject PickFor(List<GameObject> pool, int budget)
@@ -382,8 +452,10 @@ namespace Raccooninja
         }
 
         /// <summary>Warning effect where an enemy is about to appear, then the enemy itself.</summary>
-        private System.Collections.IEnumerator SpawnIn(GameObject enemy, Vector2 pos, bool elite)
+        private System.Collections.IEnumerator SpawnIn(GameObject enemy, Vector2 pos, bool elite, bool waitForSpace)
         {
+            while (waitForSpace && Vector2.Distance(lastPlayerPos, pos + Vector2.up * 0.5f) < SpawnClearance)
+                yield return null;
             bool trunk = config != null && config.useTrunkZones && !config.IsOutsideZone(Zone);
             Color dust = trunk ? new Color(0.75f, 0.55f, 0.3f, 0.8f) : new Color(0.45f, 0.85f, 0.35f, 0.8f); // bark / leaves
             if (elite) dust = new Color(1f, 0.8f, 0.3f, 0.9f);
@@ -481,6 +553,16 @@ namespace Raccooninja
             if (State == RoomState.Locked) Track(enemy);
         }
 
+        /// <summary>
+        /// An enemy that turns into others (a Bat Roost bursting into bats) leaves the fight without dying. Add its
+        /// replacements first (<see cref="AddToFight"/>), so the room doesn't count as cleared in between.
+        /// </summary>
+        public void LeaveFight(GameObject enemy)
+        {
+            if (enemy && enemy.TryGetComponent(out Health h)) alive.Remove(h);
+            if (alive.Count == 0 && State == RoomState.Locked && (setWaves == null || setWaves.Count == 0)) Clear();
+        }
+
         private void Track(GameObject enemy)
         {
             var health = enemy.GetComponent<Health>();
@@ -492,7 +574,11 @@ namespace Raccooninja
         private void OnEnemyDied(Health h)
         {
             alive.Remove(h);
-            // Second wave when the first is nearly gone.
+            // Encounter sets: the next wave when the current one is down to one enemy (decided Nov 29).
+            if (setWaves != null && setWaves.Count > 0 && alive.Count <= 1 && State == RoomState.Locked &&
+                SpawnNextSetWave(announce: true))
+                return;
+            // Fallback fill: the second wave when the first is nearly gone.
             if (pendingWave.Count > 0 && alive.Count <= 1 && State == RoomState.Locked)
             {
                 var wave = pendingWave;

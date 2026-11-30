@@ -126,7 +126,7 @@ namespace Raccooninja
                 if (spentSprite) sprite.sprite = spentSprite;
                 FxSprite.Ring(transform.position + Vector3.up * 1.3f, 1.6f, ItemText.RarityColor(item.rarity), 0.3f);
                 DebugHUD.Message($"Got {item.displayName}");
-            }, onSkip: null, heading, choices == 1 ? "Leave it" : "Skip");
+            }, onSkip: null, heading, choices == 1 ? "Leave it" : "Skip", onRerolled: rolled => offer = rolled);
         }
     }
 }

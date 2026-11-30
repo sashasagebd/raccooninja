@@ -144,6 +144,7 @@ namespace Raccooninja
         private int attackFacing;
         private bool pogoUsedThisSwing;
         private int enemyPogosUsed;   // pogos off enemies since you last touched the ground
+        private bool finisherSwing;   // Heel Drop: this down-slash started with no enemy pogos left
         private float chargeStart = -1f;   // ≥ 0 while charging a spear thrust
         private float attackDamageMult = 1f, attackKnockbackMult = 1f;
         private bool spearSwing;
@@ -156,6 +157,18 @@ namespace Raccooninja
         private float parryActiveUntil;
         private float parryLockedUntil;
         private bool parryPending; // true while a window is open and hasn't caught anything yet
+        private int parryFacing = 1; // the parry only covers this side (decided Nov 29), unless Whirlwind Guard
+
+        /// <summary>The side the open parry covers (1 right, -1 left).</summary>
+        public int ParryFacing => parryFacing;
+        /// <summary>Whirlwind Guard: the parry covers every side (the old parry).</summary>
+        public bool ParriesAllAround => stats && stats.Get(StatType.ParryAllAround) > 0f;
+        /// <summary>Hits from straight above/below (within this much x) count as in front.</summary>
+        private const float ParryFrontSlack = 0.3f;
+
+        /// <summary>Would the open parry cover a hit coming from <paramref name="from"/>?</summary>
+        private bool ParryCovers(Vector2 from) =>
+            ParriesAllAround || (from.x - transform.position.x) * parryFacing > -ParryFrontSlack;
 
         private float focusTimer;
 
@@ -186,6 +199,7 @@ namespace Raccooninja
         {
             if (health.IsDead || Time.timeScale == 0f) return;
 
+            UpdateCounterStance();
             UpdateParryWindow();
             UpdateFocus();
             if (controller.IsGrounded) enemyPogosUsed = 0;
@@ -267,6 +281,9 @@ namespace Raccooninja
             hitThisSwing.Clear();
             pogoUsedThisSwing = false;
             recoilUsedThisSwing = false;
+            // Heel Drop: decided at the start of the swing, so a bounce earlier in the same swing doesn't make later hits count
+            finisherSwing = CurrentAttack == AttackDirection.Down && !controller.IsGrounded && EnemyPogosLeft == 0 &&
+                            stats && stats.Get(StatType.FinalPogoDamage) > 0f;
             AttackStarted?.Invoke(CurrentAttack);
             if (IsTailWhip)
             {
@@ -305,6 +322,7 @@ namespace Raccooninja
             bool pogoFree = false;   // orbs, spikes, bombs, enemy projectiles: always bounce
             bool pogoEnemy = false;  // enemies: limited per airtime (EnemyPogos)
             bool killed = false;
+            bool heelDropLanded = false;
 
             for (int i = 0; i < count; i++)
             {
@@ -327,6 +345,8 @@ namespace Raccooninja
                     continue;
 
                 float raw = SlashDamage * attackDamageMult * (OutgoingDamageModifier?.Invoke(target, CurrentAttack) ?? 1f);
+                bool heelDrop = finisherSwing && target.GetComponentInParent<EnemyBase>() != null;
+                if (heelDrop) raw *= stats.Multiplier(StatType.FinalPogoDamage);
                 // Round half up (12.5 → 13). Mathf.RoundToInt would round half to even (12.5 → 12).
                 int damage = Mathf.Max(1, Mathf.FloorToInt(raw + 0.5f));
                 bool applied = target.TakeDamage(new DamageInfo
@@ -342,6 +362,7 @@ namespace Raccooninja
                 if (!applied) continue;
 
                 landed = true;
+                heelDropLanded |= heelDrop;
                 killed |= target.IsDead;
                 AddKi(kiPerHit);
                 HitLanded?.Invoke(target);
@@ -349,8 +370,10 @@ namespace Raccooninja
 
             if (landed)
             {
-                HitStop.Do(killed ? hitStopOnKill : hitStopOnHit);
-                CameraShake.Add(killed ? 0.35f : 0.15f);
+                HitStop.Do(killed || heelDropLanded ? hitStopOnKill : hitStopOnHit);
+                CameraShake.Add(killed ? 0.35f : heelDropLanded ? 0.3f : 0.15f);
+                if (heelDropLanded)
+                    FxSprite.Ring(center, 1.6f, new Color(1f, 0.75f, 0.35f, 0.9f), 0.18f); // the finisher reads as a bigger hit
                 if (CurrentAttack == AttackDirection.Side && !spearSwing && !recoilUsedThisSwing) // a spear thrust doesn't push you back
                 {
                     recoilUsedThisSwing = true;
@@ -391,7 +414,36 @@ namespace Raccooninja
             parryLockedUntil = parryActiveUntil + parryWhiffRecovery;
             parryPending = true;
             controller.Rooted = true;
+            parryFacing = controller.Facing;
+            controller.FacingLocked = true; // the parry faces one way: no turning around inside the window
             ParryStarted?.Invoke();
+        }
+
+        [Header("Counter Stance (item)")]
+        [Tooltip("Ki per second spent holding the parry open.")]
+        [SerializeField] private float stanceKiPerSecond = 30f;
+
+        /// <summary>Counter Stance: holding Parry is an open parry (draining Ki).</summary>
+        public bool InCounterStance { get; private set; }
+
+        /// <summary>
+        /// Counter Stance: hold Parry and the window stays open while you have Ki; after a successful parry (which
+        /// recovers instantly) it opens again as long as you still hold it. Let go: the normal whiff recovery.
+        /// </summary>
+        private void UpdateCounterStance()
+        {
+            InCounterStance = false;
+            if (!stats || stats.Get(StatType.CounterStance) <= 0f || !input.ParryHeld || Ki <= 0f) return;
+            if (!IsParrying)
+            {
+                // re-open right after a success (no lockout then), not after a whiff
+                if (IsFocusing || IsAttacking || Time.time < parryLockedUntil) return;
+                StartParry();
+            }
+            InCounterStance = true;
+            Ki = Mathf.Max(0f, Ki - stanceKiPerSecond * Time.deltaTime);
+            parryActiveUntil = Mathf.Max(parryActiveUntil, Time.time + 0.05f);
+            parryLockedUntil = parryActiveUntil + parryWhiffRecovery;
         }
 
         private void UpdateParryWindow()
@@ -401,18 +453,36 @@ namespace Raccooninja
                 // Window closed without catching anything: whiff recovery is already baked into parryLockedUntil.
                 parryPending = false;
                 controller.Rooted = IsFocusing;
+                controller.FacingLocked = false;
             }
         }
 
         /// <summary>Health.DamageInterceptor. Returns true if the hit was parried.</summary>
         private bool TryParry(DamageInfo info)
         {
-            if (!IsParrying || !info.Parryable) return false;
+            if (!IsParrying || !info.Parryable || !ParryCovers(info.SourcePosition)) return false;
+            ParrySuccess(info);
+            return true;
+        }
 
+        /// <summary>
+        /// Bramble Fan: an enemy projectile touching you during an open parry (from the covered side) is parried.
+        /// The projectile pops; you get the usual parry reward. Called by <see cref="EnemyProjectile"/>.
+        /// </summary>
+        public bool TryParryProjectile(Vector2 from, GameObject projectile)
+        {
+            if (!IsParrying || !stats || stats.Get(StatType.ParryProjectiles) <= 0f || !ParryCovers(from)) return false;
+            ParrySuccess(new DamageInfo { SourcePosition = from, SourceTeam = Team.Enemy, Source = projectile });
+            return true;
+        }
+
+        private void ParrySuccess(DamageInfo info)
+        {
             parryPending = false;
             parryActiveUntil = 0f;
             parryLockedUntil = 0f;  // successful parry recovers instantly → chain parries
             controller.Rooted = false;
+            controller.FacingLocked = false;
 
             info.ParryTarget?.OnParried(gameObject);
             AddKi(kiPerParry);
@@ -420,7 +490,6 @@ namespace Raccooninja
             HitStop.Do(parryHitStop);
             CameraShake.Add(0.3f);
             ParrySucceeded?.Invoke(info);
-            return true;
         }
 
         // ---------------- Ki / Focus ----------------

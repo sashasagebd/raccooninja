@@ -48,7 +48,7 @@ namespace Raccooninja
         [SerializeField] private float successBurstDuration = 0.3f; // unscaled, plays through hit-stop
 
         private PlayerCombat combat;
-        private SpriteRenderer crescent, fill, hitFlash, parryRing, burstRing, burstDisc;
+        private SpriteRenderer crescent, fill, hitFlash, parryRing, burstRing, burstDisc, parryArc;
         private SpriteRenderer[] outline;
         private float hitFlashUntil;
         private float burstStart = float.NegativeInfinity;
@@ -76,6 +76,7 @@ namespace Raccooninja
             outline = new SpriteRenderer[4];
             for (int i = 0; i < 4; i++) outline[i] = Make($"Outline_{i}", root, squareSprite, sortingOrder + 1);
             parryRing = Make("ParryRing", root, ringSprite, sortingOrder + 1);
+            parryArc = Make("ParryArc", root, crescentSprite, sortingOrder + 2); // the side the parry covers
             burstRing = Make("ParryBurst", root, ringSprite, sortingOrder + 4);
             burstDisc = Make("ParryBurstDisc", root, discSprite, sortingOrder + 3);
         }
@@ -207,10 +208,22 @@ namespace Raccooninja
         {
             Vector2 center = transform.position;
 
+            // directional parry (Nov 29): a bright crescent on the side it covers; the ring dims unless it covers all around
+            parryArc.enabled = combat.IsParrying && !combat.ParriesAllAround;
             if (combat.IsParrying)
             {
                 float t = combat.ParryWindowRemaining01; // 1 → 0
-                SetRing(parryRing, center, Mathf.Lerp(parryRingEnd, parryRingStart, t), parryWindowColor);
+                SetRing(parryRing, center, Mathf.Lerp(parryRingEnd, parryRingStart, t),
+                        combat.ParriesAllAround ? parryWindowColor : WithAlpha(parryWindowColor, parryWindowColor.a * 0.35f));
+                if (parryArc.enabled)
+                {
+                    int f = combat.ParryFacing;
+                    Transform a = parryArc.transform;
+                    a.position = center + new Vector2(f * 0.75f, 0f);
+                    a.rotation = Quaternion.identity;
+                    a.localScale = new Vector3(0.9f * f, 2.2f, 1f);
+                    parryArc.color = WithAlpha(parryWindowColor, parryWindowColor.a * Mathf.Lerp(0.6f, 1f, t));
+                }
             }
             else if (combat.IsParryRecovering)
             {

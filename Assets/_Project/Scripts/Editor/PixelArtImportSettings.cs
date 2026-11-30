@@ -57,7 +57,8 @@ namespace Raccooninja.EditorTools
             bool levelArt = tiled || assetPath.Contains("/Decor/");
             var settings = new TextureImporterSettings();
             tex.ReadTextureSettings(settings);
-            settings.spriteAlignment = (int)(levelArt ? SpriteAlignment.Center : SpriteAlignment.BottomCenter);
+            bool icon = assetPath.Contains("/Items/"); // item icons (cards, pickups): centered
+            settings.spriteAlignment = (int)(levelArt || icon ? SpriteAlignment.Center : SpriteAlignment.BottomCenter);
             if (levelArt) settings.spriteMeshType = SpriteMeshType.FullRect;
             tex.SetTextureSettings(settings);
             if (tiled) tex.wrapMode = TextureWrapMode.Repeat;

@@ -24,7 +24,10 @@ namespace Raccooninja
         public int Charge { get; private set; }
         public ActiveItemEffect Effect => Current ? Current.effect as ActiveItemEffect : null;
         public int MaxCharge => Effect ? Effect.roomsToRecharge : 0;
-        public bool Ready => Effect && Charge >= MaxCharge;
+        public bool Ready => Effect && (Timed ? Time.time >= readyAt : Charge >= MaxCharge);
+        /// <summary>Recharges on a timer (seconds) instead of by fights.</summary>
+        private bool Timed => Effect && Effect.cooldownSeconds > 0f;
+        private float readyAt;
         public event Action<Upgrade> Used;
 
         private void Awake()
@@ -63,6 +66,7 @@ namespace Raccooninja
             if (newest == Current) return;
             Current = newest;
             Charge = MaxCharge; // a new active item arrives charged
+            readyAt = 0f;
             flashUntil = Time.time + 1f;
         }
 
@@ -81,7 +85,7 @@ namespace Raccooninja
 
         private void OnRoomCleared(Room room)
         {
-            if (!Effect || Charge >= MaxCharge) return;
+            if (!Effect || Timed || Charge >= MaxCharge) return;
             Charge++;
             if (Charge >= MaxCharge)
             {
@@ -109,12 +113,13 @@ namespace Raccooninja
                 {
                     nextDeny = Time.time + 0.6f;
                     Sfx.Play("deny");
-                    DebugHUD.Message($"{Current.displayName}: recharging ({Charge}/{MaxCharge} fights)");
+                    DebugHUD.Message(Timed ? $"{Current.displayName}: recharging" : $"{Current.displayName}: recharging ({Charge}/{MaxCharge} fights)");
                 }
                 return;
             }
             if (!Effect.Use(effects ? effects.Context : null)) return;
             Charge = 0;
+            if (Timed) readyAt = Time.time + Effect.cooldownSeconds;
             if (animator) animator.PlayAction("throw");
             Used?.Invoke(Current);
         }
@@ -126,7 +131,17 @@ namespace Raccooninja
             style ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold };
             style.fontSize = Mathf.RoundToInt(13 * s);
             var r = new Rect(12 * s, Screen.height - 34 * s, 360 * s, 24 * s);
-            string pips = new string('●', Mathf.Min(Charge, MaxCharge)) + new string('○', Mathf.Max(0, MaxCharge - Charge));
+            if (Current.icon && Current.icon.texture)
+            {
+                // the item's icon in front of the slot text
+                var ir = new Rect(r.x, r.y - 2f * s, 26f * s, 26f * s);
+                Texture2D tex = Current.icon.texture;
+                Rect tr = Current.icon.textureRect;
+                GUI.DrawTextureWithTexCoords(ir, tex, new Rect(tr.x / tex.width, tr.y / tex.height, tr.width / tex.width, tr.height / tex.height));
+                r.x += 30f * s;
+            }
+            string pips = Timed ? (Ready ? "" : $"{Mathf.Max(0f, readyAt - Time.time):0.0}s")
+                                : new string('●', Mathf.Min(Charge, MaxCharge)) + new string('○', Mathf.Max(0, MaxCharge - Charge));
             bool flash = Time.time < flashUntil && Mathf.Repeat(Time.time * 6f, 1f) < 0.5f;
             style.normal.textColor = Ready ? (flash ? Color.white : new Color(0.7f, 1f, 0.8f)) : new Color(0.75f, 0.75f, 0.8f);
             GUI.Label(r, $"[E] {Current.displayName}  {pips}{(Ready ? "  READY" : "")}", style);

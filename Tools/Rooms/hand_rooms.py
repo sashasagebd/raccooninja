@@ -81,6 +81,35 @@ class HandRoom:
     def rows(s): return [''.join(r) for r in reversed(s.g)]
 
 
+def overlapping_doors(path):
+    """Baked doors on one side whose openings overlap (a closed one's blocker would cover the open one: Nov 29)."""
+    y = open(path).read()
+    tpl = y[y.index('allowedTypes:'):]
+    cells = tuple(int(v) for v in re.search(r'sizeInCells: \{x: (\d+), y: (\d+)\}', tpl).groups())
+    cs = re.search(r'customSize: \{x: (\d+), y: (\d+)\}', tpl)
+    W, H = (int(cs.group(1)), int(cs.group(2))) if cs and cs.group(1) != '0' else (cells[0] * 24, cells[1] * 16)
+    doors_txt = tpl[tpl.index('doors:'):tpl.index('enemyTypes:') if 'enemyTypes:' in tpl else None]
+    spans = []
+    for m in re.finditer(r'- cell: \{x: (\d+), y: (\d+)\}\s+side: (\d+)\s+slot: (\d+)\s+reachable: (\d)\s+blocker: [^\n]+\s+'
+                         r'free: (\d)\s+opening:\s+serializedVersion: 2\s+x: ([-\d.]+)\s+y: ([-\d.]+)\s+width: ([-\d.]+)\s+height: ([-\d.]+)', doors_txt):
+        cx, cy, side, slot, _, free = (int(v) for v in m.groups()[:6])
+        ox, oy, ow, oh = (float(v) for v in m.groups()[6:])
+        if not free:
+            bottom = (cells[1] - 1 - cy) * 16; left = cx * 24
+            if side in (4, 8): oy, oh = bottom + 1 + slot * 5, 3.5
+            else: ox, ow = left + 3 + slot * 7, 4
+        lo, hi = (oy, oy + oh) if side in (4, 8) else (ox, ox + ow)
+        spans.append((side, lo, hi))
+    names = {1: 'top', 2: 'bottom', 4: 'left', 8: 'right'}
+    out = []
+    for i in range(len(spans)):
+        for j in range(i + 1, len(spans)):
+            a, b = spans[i], spans[j]
+            if a[0] == b[0] and a[1] < b[2] - 0.01 and b[1] < a[2] - 0.01:
+                out.append(f'two {names[a[0]]} doors overlap ({a[1]:g}-{a[2]:g} and {b[1]:g}-{b[2]:g}): turn one off and bake')
+    return out
+
+
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     paths = args or sorted(glob.glob(os.path.join(ROOT, 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab')))
@@ -88,7 +117,7 @@ if __name__ == '__main__':
         r = HandRoom(p)
         r.spawns = []  # markers can sit at flyer heights; the unreachable-surface check covers walkers
         r.doors = []   # hand rooms hold every door slot (the unused ones get blockers), so only check surfaces
-        iss = check(r, opening)
+        iss = check(r, opening) + overlapping_doors(p)
         print(('OK  ' if not iss else 'FIX ') + r.name, f'{r.W}x{r.H}', *(['\n     - ' + i for i in iss] if iss else []))
         if '--map' in sys.argv:
             import reach

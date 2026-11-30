@@ -78,7 +78,13 @@ namespace Raccooninja
         private Transform target;
         private SpriteRenderer visual;
         private float flashUntil;
-        private static int groundMask = -1, playerMask = -1;
+        private static int groundMask = -1, playerMask = -1, enemyMask = -1;
+        private bool reflected;       // Mirror Shell: parried back, now it hurts enemies
+        private int reflectDamage;
+        private static readonly Collider2D[] enemyHits = new Collider2D[8];
+
+        /// <summary>Mirror Shell sends parried shots back at this much of your slash damage.</summary>
+        public const float ReflectDamage = 2f;
 
         public static EnemyProjectile Spawn(Vector2 position, Vector2 direction, ProjectileSettings settings)
         {
@@ -141,6 +147,8 @@ namespace Raccooninja
             }
             velocity.y -= s.gravity * dt;
 
+            if (reflected && HitEnemy(rb.position)) return;
+
             Vector2 next = rb.position + velocity * dt;
             if (Physics2D.OverlapCircle(next, s.radius * 0.8f, groundMask))
             {
@@ -160,7 +168,13 @@ namespace Raccooninja
         {
             if (done) return;
             var h = other.GetComponentInParent<Health>();
-            if (h == null || !h.CanBeHurtBy(Team.Enemy)) return; // only the player
+            if (reflected || h == null || !h.CanBeHurtBy(Team.Enemy)) return; // only the player (until it's sent back)
+            // Mirror Shell: a parried shot flies back at whoever threw it (bombs and webs included)
+            if (h.TryGetComponent(out PlayerCombat pc) && pc.TryParryProjectile(rb.position, gameObject))
+            {
+                Reflect(Mathf.Max(1, Mathf.RoundToInt(pc.SlashDamage * ReflectDamage)));
+                return;
+            }
             if (s.explodeRadius > 0f) { Explode(); return; }
             if (s.webSeconds > 0f && !h.IsInvulnerable) PlayerWebbed.Apply(h.gameObject, s.webSeconds);
             if (s.damage > 0) Hurt(h);
@@ -177,13 +191,79 @@ namespace Raccooninja
         private void Explode()
         {
             if (EnemyBase.IsOnScreen(rb.position)) Sfx.Play("explode");
+            if (reflected)
+            {
+                // sent back: the blast hurts enemies instead
+                int n = Physics2D.OverlapCircleNonAlloc(rb.position, s.explodeRadius, enemyHits, enemyMask);
+                for (int i = 0; i < n; i++) HurtEnemy(enemyHits[i]);
+                FxSprite.Ring(rb.position, s.explodeRadius, new Color(0.6f, 0.95f, 1f, 0.9f), 0.25f);
+                Finish(new Color(0.7f, 0.95f, 1f, 0.7f), s.explodeRadius * 2f);
+                return;
+            }
             foreach (var c in Physics2D.OverlapCircleAll(rb.position, s.explodeRadius, playerMask))
             {
                 var h = c.GetComponentInParent<Health>();
-                if (h && h.CanBeHurtBy(Team.Enemy)) Hurt(h);
+                if (!h || !h.CanBeHurtBy(Team.Enemy)) continue;
+                if (h.TryGetComponent(out PlayerCombat pc) && pc.TryParryProjectile(rb.position, gameObject)) continue; // parried the blast
+                Hurt(h);
             }
             FxSprite.Ring(rb.position, s.explodeRadius, new Color(1f, 0.6f, 0.2f, 0.9f), 0.25f);
             Finish(new Color(1f, 0.7f, 0.3f, 0.7f), s.explodeRadius * 2f);
+        }
+
+        /// <summary>
+        /// Mirror Shell: turn around toward the nearest enemy (its shooter, usually) and home in on it, faster, with no
+        /// gravity. It now hurts enemies (<see cref="ReflectDamage"/> × your slash) and ignores you.
+        /// </summary>
+        private void Reflect(int damage)
+        {
+            if (enemyMask < 0) enemyMask = LayerMask.GetMask("Enemy");
+            reflected = true;
+            reflectDamage = damage;
+            age = 0f;
+            s.gravity = 0f;
+            s.webSeconds = 0f;
+            s.webPatch = false;
+            s.color = new Color(0.65f, 0.95f, 1f);
+            target = null;
+            float best = 16f;
+            foreach (var e in FindObjectsByType<EnemyBase>(FindObjectsSortMode.None))
+            {
+                if (e == null || e.IsDead) continue;
+                float d = Vector2.Distance(e.transform.position, rb.position);
+                if (d < best) { best = d; target = e.transform; }
+            }
+            float speed = Mathf.Max(velocity.magnitude, 10f) * 1.4f;
+            Vector2 dir = target ? ((Vector2)target.position - rb.position).normalized : -velocity.normalized;
+            velocity = dir * speed;
+            s.homing = target ? 360f : 0f;
+            Sfx.Play("parry", 0.6f, 0.05f, 1.4f);
+            FxSprite.Ring(rb.position, 0.9f, new Color(0.7f, 0.95f, 1f, 0.9f), 0.2f);
+        }
+
+        private bool HitEnemy(Vector2 at)
+        {
+            int n = Physics2D.OverlapCircleNonAlloc(at, s.radius + 0.2f, enemyHits, enemyMask);
+            for (int i = 0; i < n; i++)
+            {
+                if (enemyHits[i] == null || enemyHits[i].GetComponentInParent<EnemyBase>() == null) continue;
+                if (s.explodeRadius > 0f) { Explode(); return true; }
+                HurtEnemy(enemyHits[i]);
+                Finish(new Color(0.7f, 0.95f, 1f, 0.8f), 0.8f);
+                return true;
+            }
+            return false;
+        }
+
+        private void HurtEnemy(Collider2D c)
+        {
+            var h = c ? c.GetComponentInParent<Health>() : null;
+            if (h == null || !h.CanBeHurtBy(Team.Player) || c.GetComponentInParent<EnemyBase>() == null) return;
+            h.TakeDamage(new DamageInfo
+            {
+                Amount = reflectDamage, SourcePosition = rb.position, Knockback = 6f,
+                Parryable = false, SourceTeam = Team.Player, Source = gameObject,
+            });
         }
 
         /// <summary>Destroyed by the player (slashed or pogoed): no damage.</summary>

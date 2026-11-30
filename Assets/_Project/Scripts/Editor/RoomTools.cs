@@ -573,6 +573,19 @@ namespace Raccooninja.EditorTools
                                                             free = m.free, opening = m.free ? m.opening : default });
             }
 
+            // overlapping doors on one side: a closed one's blocker would cover the open one (Nov 29: a 1-tile exit hole)
+            var openDoors = hand.doorMarkers.Where(m => m && m.isDoor).ToList();
+            for (int i = 0; i < openDoors.Count; i++)
+            for (int j = i + 1; j < openDoors.Count; j++)
+            {
+                DoorMarker a = openDoors[i], b = openDoors[j];
+                if (a.side != b.side) continue;
+                Rect ra = DoorRect(a, size), rb = DoorRect(b, size);
+                if (ra.Overlaps(rb))
+                    notes.Add($"Doors {a.name} and {b.name} overlap ({a.side}): when one is used, the other's blocker covers part " +
+                              "of it. Turn one of them off.");
+            }
+
             // 5) fallback enemy spawn points (rooms normally spawn on their real surfaces)
             Transform points = root.transform.Find("Points");
             if (points == null)

@@ -12,6 +12,8 @@ namespace Raccooninja
     {
         [Tooltip("Fights you need to win to recharge it after a use.")]
         [Min(1)] public int roomsToRecharge = 2;
+        [Tooltip("> 0: recharges over this many seconds instead of by winning fights (movement tools like Grappling Tail).")]
+        public float cooldownSeconds;
 
         /// <summary>Use it now. Return false if it couldn't be used (the charge is kept).</summary>
         public abstract bool Use(EffectContext ctx);

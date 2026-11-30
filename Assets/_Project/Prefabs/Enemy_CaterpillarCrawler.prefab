@@ -501,7 +501,7 @@ Transform:
   - {fileID: 3209159936809754013}
   - {fileID: 3878869253008042932}
   - {fileID: 3695512709106140084}
-  - {fileID: 6379982100381809283}
+  - {fileID: 7162667838623416924}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!50 &6670706333515548264
@@ -616,7 +616,7 @@ MonoBehaviour:
   bodyContactDamage: 1
   bodyContactKnockback: 10
   shinyDrop: 1
-  body: {fileID: 543491940424930666}
+  body: {fileID: 4352175519576944053}
   staggerTint: {r: 0.5, g: 0.6, b: 1, a: 1}
   hitFlashColor: {r: 1, g: 1, b: 1, a: 1}
   tintStrength: 0.65
@@ -632,8 +632,16 @@ MonoBehaviour:
   memoryTime: 4
   ignoresAttackLimit: 0
   speed: 1.6
-  edgeCheckAhead: 0.8
---- !u!1001 &3882026140640200078
+  looseGravity: 3
+  regrabDelay: 0.35
+  turnSpeed: 900
+  dropHeight: 10
+  dropReach: 1.1
+  dropTelegraph: 0.45
+  dropGravity: 6
+  dropCooldown: 3
+  dropTell: {r: 1, g: 0.45, b: 0.3, a: 1}
+--- !u!1001 &1023282129242160465
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -706,13 +714,13 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: -8435245712485981826, guid: 134fb5e97fdf076ac8fb36a244f6390e, type: 3}
---- !u!212 &543491940424930666 stripped
+--- !u!212 &4352175519576944053 stripped
 SpriteRenderer:
   m_CorrespondingSourceObject: {fileID: 3626916397498700004, guid: 134fb5e97fdf076ac8fb36a244f6390e, type: 3}
-  m_PrefabInstance: {fileID: 3882026140640200078}
+  m_PrefabInstance: {fileID: 1023282129242160465}
   m_PrefabAsset: {fileID: 0}
---- !u!4 &6379982100381809283 stripped
+--- !u!4 &7162667838623416924 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7878350319992209165, guid: 134fb5e97fdf076ac8fb36a244f6390e, type: 3}
-  m_PrefabInstance: {fileID: 3882026140640200078}
+  m_PrefabInstance: {fileID: 1023282129242160465}
   m_PrefabAsset: {fileID: 0}

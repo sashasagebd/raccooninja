@@ -79,10 +79,19 @@ namespace Raccooninja
         /// <summary>Staggered: ×damage, no contact damage, Exploit Weakness applies. Subclasses add their own stagger states.</summary>
         public virtual bool IsStaggered => IsGenericStaggered;
         public bool IsDead { get; private set; }
+        /// <summary>Touching it hurts right now (false while staggered/immobilized). The player can only stand on (and
+        /// jump off) enemies that don't (Nov 29: jumping off a dangerous enemy's head dodged its contact damage).</summary>
+        public bool HurtsOnContact => contactDamageOn && !IsDead;
+
+        /// <summary>Damage from this source is just touching the enemy (its body or contact hitbox), not an attack.</summary>
+        public bool IsContactSource(GameObject source) =>
+            source == gameObject || (source && source.TryGetComponent(out EnemyHitbox hb) && contactHitboxes.Contains(hb));
 
         // ---- slow (Sap Claws): moves at a fraction of its speed for a while
         private float slowUntil, slowFactor = 1f;
         public bool IsSlowed => Time.time < slowUntil;
+        /// <summary>Speed multiplier from slows (1 when not slowed), for enemies that move themselves.</summary>
+        protected float SlowFactor => IsSlowed ? slowFactor : 1f;
         /// <summary>Slow this enemy: it moves at <paramref name="factor"/> of its speed for <paramref name="seconds"/>.
         /// A stronger or longer slow replaces a weaker one.</summary>
         public void Slow(float factor, float seconds)
@@ -168,6 +177,22 @@ namespace Raccooninja
                     box.offset = bodyCol.offset;
                 }
             }
+        }
+
+        /// <summary>Rounded corners (same outer size) for the body box.</summary>
+        private const float BodyCornerRadius = 0.06f;
+
+        /// <summary>
+        /// A sharp-cornered box snags on the seam between two colliders at the same height (a jump-through plank
+        /// butting onto a solid block, Nov 29: a Ronin Rat got stuck there). Rounded corners slide over it, like the
+        /// player's capsule. Done in Start, after subclasses sized their attack boxes from the body (same outer size).
+        /// </summary>
+        private void RoundBodyCorners()
+        {
+            if (!(bodyCollider is BoxCollider2D box) || box.edgeRadius > 0f) return;
+            float r = Mathf.Min(BodyCornerRadius, 0.25f * Mathf.Min(box.size.x, box.size.y));
+            box.size -= Vector2.one * (2f * r);
+            box.edgeRadius = r;
         }
 
         // ---------------------------------------------------------------- spawning
@@ -268,6 +293,7 @@ namespace Raccooninja
             var p = FindAnyObjectByType<PlayerController>();
             if (p) player = p.transform;
             room = GetComponentInParent<Room>();
+            RoundBodyCorners();
             navArea = GetComponentInParent<NavArea>();
             if (navArea == null) navArea = NavArea.Find(transform.position);
         }
@@ -454,8 +480,10 @@ namespace Raccooninja
         }
 
         /// <summary>Walk toward an x on the current surface. Optionally refuses to walk off ledges.</summary>
-        protected Vector2 WalkToward(Vector2 v, float x, float speed, bool stopAtLedge = true)
+        /// <param name="avoidRopes">Stop beside rope tops instead of on them (off for nav take-off points).</param>
+        protected Vector2 WalkToward(Vector2 v, float x, float speed, bool stopAtLedge = true, bool avoidRopes = true)
         {
+            if (avoidRopes) x = AvoidRopeTop(x);
             float dx = x - transform.position.x;
             int dir = Mathf.Abs(dx) > 0.2f ? (dx > 0 ? 1 : -1) : 0;
             if (dir != 0) Face(dir);
@@ -527,7 +555,7 @@ namespace Raccooninja
             if (edge.Kind == NavEdgeKind.Drop)
             {
                 // Walk past the edge and let gravity do the rest.
-                v = WalkToward(v, edge.TakeoffX + dirToLanding * 1.2f, speed, stopAtLedge: false);
+                v = WalkToward(v, edge.TakeoffX + dirToLanding * 1.2f, speed, stopAtLedge: false, avoidRopes: false);
                 if (!GroundAhead(0.3f, 0.6f)) { navMove = NavMove.Airborne; launchedAt = now; }
             }
             else
@@ -536,7 +564,7 @@ namespace Raccooninja
                 bool atTakeoff = Mathf.Abs(dx) < 0.35f;
                 if (!atTakeoff)
                 {
-                    v = WalkToward(v, edge.TakeoffX, speed);
+                    v = WalkToward(v, edge.TakeoffX, speed, avoidRopes: false);
                     // Stopped short by a ledge or wall while heading to the takeoff: jump from here.
                     atTakeoff = Mathf.Abs(v.x) < 0.01f && Mathf.Abs(dx) < 1.2f;
                 }
@@ -565,9 +593,26 @@ namespace Raccooninja
             float apex = Mathf.Max(from.y, to.y) + 1.5f; // high enough to clear the target platform's corner
             // ...and whatever stands in the way (the edge's Climb is measured from the takeoff surface, i.e. the feet)
             apex = Mathf.Max(apex, from.y + e.Climb + 0.8f);
-            float vy = Mathf.Sqrt(2f * gravity * (apex - from.y));
-            float t = vy / gravity + Mathf.Sqrt(2f * Mathf.Max(0.01f, apex - to.y) / gravity);
-            float vx = (to.x - from.x) / Mathf.Max(0.1f, t);
+            float vx = 0f, vy = 0f;
+            // Raise the arc until the whole body clears the obstacle's corners (the peak alone isn't enough: a wide body
+            // caught a stalk's corner on the way up, Nov 29).
+            float half = bodyCollider ? bodyCollider.bounds.extents.x : 0.5f;
+            for (int i = 0; i < 16; i++, apex += 0.3f)
+            {
+                vy = Mathf.Sqrt(2f * gravity * (apex - from.y));
+                float t = vy / gravity + Mathf.Sqrt(2f * Mathf.Max(0.01f, apex - to.y) / gravity);
+                vx = (to.x - from.x) / Mathf.Max(0.1f, t);
+                if (float.IsNegativeInfinity(e.ObstacleY) || Mathf.Abs(vx) < 0.01f) break;
+                bool clear = true;
+                foreach (float cx in new[] { e.ObstacleX0 - half, e.ObstacleX1 + half })
+                {
+                    float tc = (cx - from.x) / vx;
+                    if (tc <= 0f || tc >= t) continue; // that corner isn't between takeoff and landing
+                    float feet = from.y - feetOffset + vy * tc - 0.5f * gravity * tc * tc;
+                    if (feet < e.ObstacleY + 0.15f) { clear = false; break; }
+                }
+                if (clear) break;
+            }
             return new Vector2(vx, vy);
         }
 
@@ -613,9 +658,42 @@ namespace Raccooninja
             float dx = player.position.x - transform.position.x;
             if (Mathf.Abs(dx) < distance - 0.5f) v = WalkToward(v, transform.position.x - Mathf.Sign(dx) * 2f, speed * 0.6f);
             else if (Mathf.Abs(dx) > distance + 1.5f) v = WalkToward(v, player.position.x, speed * 0.6f);
-            else v.x = Mathf.MoveTowards(v.x, 0f, 40f * Dt);
+            else
+            {
+                float x = transform.position.x, clear = AvoidRopeTop(x);
+                v = clear != x ? WalkToward(v, clear, speed * 0.6f) : new Vector2(Mathf.MoveTowards(v.x, 0f, 40f * Dt), v.y);
+            }
             FacePlayer();
             return v;
+        }
+
+        private static readonly Collider2D[] ropeHits = new Collider2D[8];
+
+        /// <summary>
+        /// Don't stand where a rope comes up onto this surface (through a plank): that's where you climb out, and an
+        /// enemy parked over it (tracking your x while you're below) traps you on the rope (Nov 29). Returns
+        /// <paramref name="x"/>, or the nearest spot beside the rope on the side the enemy is already on.
+        /// </summary>
+        protected float AvoidRopeTop(float x)
+        {
+            if (!IsGrounded || bodyCollider == null) return x;
+            Vector2 feet = Feet;
+            float half = bodyCollider.bounds.extents.x;
+            int n = Physics2D.OverlapBoxNonAlloc(new Vector2(x, feet.y), new Vector2(2f * half + 2.4f, 1.2f), 0f, ropeHits);
+            for (int i = 0; i < n; i++)
+            {
+                var c = ropeHits[i];
+                if (c == null || !c.GetComponent<Climbable>()) continue;
+                Bounds r = c.bounds;
+                // a rope that comes up from below and reaches this surface (not one hanging down to it from above)
+                if (r.min.y > feet.y - 0.5f || r.max.y < feet.y - 0.6f) continue;
+                float keep = r.extents.x + half + 0.7f;
+                if (Mathf.Abs(x - r.center.x) >= keep) continue;
+                float here = transform.position.x - r.center.x;
+                float side = Mathf.Abs(here) > 0.05f ? Mathf.Sign(here) : (x != r.center.x ? Mathf.Sign(x - r.center.x) : facing);
+                return r.center.x + side * keep;
+            }
+            return x;
         }
 
         // ---------------------------------------------------------------- contact damage

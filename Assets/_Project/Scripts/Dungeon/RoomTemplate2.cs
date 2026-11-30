@@ -37,6 +37,9 @@ namespace Raccooninja
         [Tooltip("The room's one idea (\"bridge\", \"pogo pit\", \"sap pool\"…). A floor avoids repeating ideas.")]
         public string idea = "";
         public List<Door> doors = new();
+        [Tooltip("V3: the generator may also use this room flipped left↔right (only if it isn't symmetric already). " +
+                 "Turn off for rooms that must keep their handedness.")]
+        public bool allowMirror = true;
 
         [Header("Enemies")]
         [Tooltip("Optional: this room only spawns these enemy types (the amount still comes from the floor's scaling). " +
@@ -62,19 +65,22 @@ namespace Raccooninja
         public Rect OpeningOf(Door d) => d.free ? d.opening : DoorGeometry.Opening(ToDoorInfo(d), sizeInCells);
 
         /// <summary>V3 (free placement) view: every door becomes an exit with its opening in room-local tiles.</summary>
-        public TemplateV3 ToInfoV3()
+        /// <param name="mirrored">The left↔right flipped view (see <see cref="RoomMirror"/>).</param>
+        public TemplateV3 ToInfoV3(bool mirrored = false)
         {
             Vector2 size = SizeInUnits;
             var t = new TemplateV3 { W = Mathf.RoundToInt(size.x), H = Mathf.RoundToInt(size.y), Allowed = allowedTypes,
-                                     Weight = weight, Idea = idea ?? "", Source = this };
+                                     Weight = weight, Idea = idea ?? "", Source = this,
+                                     CanMirror = !mirrored && RoomMirror.CanMirror(this) };
             for (int i = 0; i < doors.Count; i++)
             {
                 var d = doors[i];
                 Rect o = OpeningOf(d);
+                if (mirrored) o = RoomMirror.MirrorRect(o, size.x);
                 bool side = d.side == Side.Left || d.side == Side.Right;
                 t.Exits.Add(new ExitV3
                 {
-                    Side = d.side,
+                    Side = mirrored ? RoomMirror.MirrorSide(d.side) : d.side,
                     A = Mathf.RoundToInt(side ? o.yMin : o.xMin),
                     Len = side ? Mathf.FloorToInt(o.height) : Mathf.RoundToInt(o.width),
                     Reachable = d.reachable,

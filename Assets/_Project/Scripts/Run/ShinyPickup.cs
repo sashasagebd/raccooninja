@@ -28,10 +28,25 @@ namespace Raccooninja
             return p;
         }
 
+        private static PlayerStats playerStats;
+
         private void Update()
         {
             float t = Time.time * 3f + phase;
             var pos = transform.position;
+            // Firefly Jar: shinies within reach fly to you
+            if (playerStats == null) playerStats = FindAnyObjectByType<PlayerStats>();
+            float magnet = playerStats ? playerStats.Get(StatType.ShinyMagnet) : 0f;
+            if (magnet > 0f)
+            {
+                Vector3 target = playerStats.transform.position + Vector3.up * 0.7f;
+                if (Vector2.Distance(pos, target) < magnet)
+                {
+                    transform.position = Vector3.MoveTowards(pos, target, 12f * Time.deltaTime);
+                    baseY = transform.position.y;
+                    return;
+                }
+            }
             pos.y = baseY + Mathf.Sin(t) * 0.12f;
             transform.position = pos;
             if (sr) sr.color = Color.Lerp(new Color(1f, 0.8f, 0.25f), new Color(1f, 0.97f, 0.7f), 0.5f + 0.5f * Mathf.Sin(t * 2f));
