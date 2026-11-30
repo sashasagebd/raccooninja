@@ -177,15 +177,22 @@ namespace Raccooninja
             DebugHUD.Message($"Floor {FloorIndex + 1}");
         }
 
-        /// <summary>Exactly one bath per level, on a random floor that isn't the level's first (seeded by the run).</summary>
+        /// <summary>
+        /// Exactly one bath per level, on a random floor that isn't the level's first (seeded by the run). A level is a run
+        /// of ordinary floors; boss floors end one (and never get a bath).
+        /// </summary>
         private void PickBathFloors()
         {
             bathFloors.Clear();
             var rng = new System.Random(unchecked(Seed * 31 + 7));
-            for (int first = 0; first + 1 < floors.Count; first += FloorsPerLevel)
+            int first = 0;
+            for (int i = 0; i <= floors.Count; i++)
             {
-                int last = Mathf.Min(first + FloorsPerLevel, floors.Count) - 1;
-                bathFloors.Add(rng.Next(first + 1, last + 1)); // floors 2..3 of the level
+                bool boss = i < floors.Count && floors[i] && floors[i].isBossFloor;
+                bool levelEnds = i == floors.Count || boss || i - first == FloorsPerLevel;
+                if (!levelEnds) continue;
+                if (i - first >= 2) bathFloors.Add(rng.Next(first + 1, i)); // floors 2..n of the level
+                first = boss ? i + 1 : i;
             }
         }
 

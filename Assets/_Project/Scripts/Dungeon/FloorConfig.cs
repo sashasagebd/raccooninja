@@ -52,6 +52,9 @@ namespace Raccooninja
         public int roomCount = 9;
         public bool includeShop;
         public bool isBossFloor;
+        [Tooltip("Boss floors: the arena room (the whole floor is just this room: you drop in, the boss drops in). " +
+                 "Empty = the old V1 Start → Boss → Exit layout.")]
+        public RoomTemplate2 bossArena;
 
         [Header("Layout shape")]
         [Tooltip("Chance per step for the main path to drop a row. Canopy ≈ 0.4 (wanders sideways), Trunk ≈ 0.6 (drops).")]

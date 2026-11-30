@@ -32,6 +32,8 @@ The game plays them by file name (`Sfx.Play("slash")`), so a better `slash.wav` 
 - `canopy_more_enemies.py` (Nov 29): Sniper Crow (idle, aim), Bat Roost (idle, wake), Bat (idle, swoop), Tongue Frog
   (idle, windup, lash, hop), Flying Squirrel (idle, run, climb, cling, windup, glide). Same flow: `cm_meta.json`,
   `cm_preview.png`. Aseprite is at `~/src/aseprite/build/bin/aseprite`.
+- `nest_mother.py` (Nov 30): Boss 1, the Nest Mother (64×56: idle, crouch, air, spray, screech, stuck, dash). Same flow:
+  `nm_meta.json`, `nm_preview.png`.
 - `make_enemy_tags.lua` builds one enemy file from its PNGs. Parameters are dir, name, out, w, h, frames, dur (comma
   list), pal (comma list of hex colors) and tags (`idle:1-2,windup:3-3`).
 

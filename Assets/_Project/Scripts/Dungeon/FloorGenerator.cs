@@ -64,7 +64,8 @@ namespace Raccooninja
             // Boss floors still use the V1 linear layout for now.
             bool v2 = config.generation == GenerationVersion.V2_VariedRooms && !config.isBossFloor;
             bool v3 = config.generation == GenerationVersion.V3_Corridors && !config.isBossFloor;
-            Room start = v3 ? BuildV3(rng) : v2 ? BuildV2(rng) : BuildV1(rng);
+            Room start = config.isBossFloor && config.bossArena ? BuildBossArena(rng, upgradePool)
+                       : v3 ? BuildV3(rng) : v2 ? BuildV2(rng) : BuildV1(rng);
 
             Physics2D.SyncTransforms(); // rooms were just placed; their colliders feed the nav graphs used below
             int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
@@ -211,6 +212,59 @@ namespace Raccooninja
                 if (roll <= 0) return t;
             }
             return valid[^1];
+        }
+
+        // ================================================================== boss arena
+
+        /// <summary>
+        /// Boss floor (Boss 1, Nov 30): the floor is just the arena. You drop in at its player spawn and the fight starts;
+        /// the boss spawns at the reward marker. Beat it: a Legendary totem rises there (choose 1 of 2) and a press-Up exit
+        /// opens on the floor beside it. Its cells are (0,0)–(w,h) so the cell lookup finds it.
+        /// </summary>
+        private Room BuildBossArena(Random rng, IReadOnlyList<Upgrade> upgradePool)
+        {
+            RoomTemplate2 prefab = config.bossArena;
+            cellSize = DoorGeometry.CellSize;
+            Vector2Int cells = prefab.IsGridRoom ? prefab.sizeInCells
+                : new Vector2Int(Mathf.CeilToInt(prefab.SizeInUnits.x / cellSize.x), Mathf.CeilToInt(prefab.SizeInUnits.y / cellSize.y));
+            GridWidth = cells.x;
+            GridHeight = cells.y;
+            var origin = new Vector2(0f, -prefab.SizeInUnits.y); // rows go down from y = 0
+            RoomTemplate2 instance = Instantiate(prefab, origin, Quaternion.identity, floorRoot);
+            instance.name = $"Boss ({prefab.name})";
+            if (HidesBackdrops) HideRoomBackdrop(instance.transform);
+
+            var doors = new List<(GameObject, bool)>();
+            foreach (var d in instance.doors) doors.Add((d.blocker, false)); // sealed: no way out but the exit it opens
+            var room = instance.gameObject.AddComponent<Room>();
+            room.Init(new RoomSetup
+            {
+                Type = RoomType.Boss,
+                Zone = RoomZone.Inside,
+                Cells = new CellRect(0, 0, cells.x, cells.y),
+                Bounds = new Rect(origin, instance.SizeInUnits),
+                Doors = doors,
+                EnemySpawns = instance.enemySpawnPoints,
+                RewardSpawn = instance.rewardSpawn,
+                PlayerSpawn = instance.playerSpawn,
+                OpenDoors = new List<DoorInfo>(),
+                OpenExits = new List<(Side, Rect)>(),
+            }, config, new Random(rng.Next()));
+            Register(room);
+
+            int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
+            int totemSeed = rng.Next();
+            room.GivesRewardOnClear = true;
+            room.Cleared += r =>
+            {
+                Vector2 at = RewardPoint(r);
+                ItemTotem.Spawn(at, r.transform, upgradePool, totemSeed, floorIndex, "The Nest Mother's hoard", rise: true,
+                                choices: 2, minRarity: Rarity.Legendary);
+                var hit = Physics2D.Raycast(at + Vector2.right * 6f, Vector2.down, 10f, LayerMask.GetMask("Ground"));
+                Vector2 feet = hit ? hit.point : at + new Vector2(6f, -1.2f);
+                FloorExit.SpawnDescent(r.transform, feet);
+            };
+            return room;
         }
 
         // ================================================================== V2

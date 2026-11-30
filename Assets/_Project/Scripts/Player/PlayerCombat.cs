@@ -457,9 +457,11 @@ namespace Raccooninja
         /// Bramble Fan: an enemy projectile touching you during an open parry (from the covered side) is parried.
         /// The projectile pops; you get the usual parry reward. Called by <see cref="EnemyProjectile"/>.
         /// </summary>
-        public bool TryParryProjectile(Vector2 from, GameObject projectile)
+        /// <param name="parryable">The projectile can always be parried (Nest Mother's yellow orbs), Bramble Fan or not.</param>
+        public bool TryParryProjectile(Vector2 from, GameObject projectile, bool parryable = false)
         {
-            if (!IsParrying || !stats || stats.Get(StatType.ParryProjectiles) <= 0f || !ParryCovers(from)) return false;
+            if (!IsParrying || !ParryCovers(from)) return false;
+            if (!parryable && (!stats || stats.Get(StatType.ParryProjectiles) <= 0f)) return false;
             ParrySuccess(new DamageInfo { SourcePosition = from, SourceTeam = Team.Enemy, Source = projectile });
             return true;
         }

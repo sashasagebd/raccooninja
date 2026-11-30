@@ -239,9 +239,19 @@ r.fill(8, 8, 13, 14, 'B'); r.fill(15, 15, 13, 14, 'B')    # bark stalactites fra
 r.fill(11, 12, 14, 14, 'B')
 r.put(2, 1, 'P'); r.put(11, 2, 'R')
 
+# ============================================================== Boss 1 arena (Nov 30)
+# The Nest Mother's arena: a plain 2x2 box, no platforms or hazards (decided: start plain, add structure later).
+# No doors: the boss floor is just this room. You drop in at P; she drops in at R (the middle), and her Legendary
+# totem rises there when she falls. Shelved, so it's never a normal room; Floor_Boss1's Boss Arena points at it.
+r = room('Mock_BossNest', (2, 2), 'Canopy',
+         'boss arena: the Nest Mother\'s nest floor, wide open so you can read her feathers, pounces and orbs',
+         [], [])
+r.allowed = ['Boss']
+r.put(4, 1, 'P'); r.put(24, 1, 'R')
+
 # Shelved rooms: kept and still checked, but built with *Shelved* on, so they're left off every floor.
 # (Nov 28: the 2×2 arenas and Spore Spring were shelved, then deleted.)
-SHELVED = set()
+SHELVED = {'Mock_BossNest'}  # the boss arena: only Floor_Boss1 uses it
 for _r in OLD + N:
     _r.shelved = _r.name in SHELVED
 

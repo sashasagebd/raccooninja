@@ -344,7 +344,7 @@ everyone swarming.
 
 | Boss | Level | Idea | Status |
 |---|---|---|---|
-| **Great Horned Owl** (or the egg-thief bird from the intro) | 1, Canopy | 3-hit parryable talon combo + unparryable dive | 📝 |
+| **The Nest Mother** (the egg-thief bird from the intro; decided Nov 30) | 1, Canopy | Feather Spray (jump/stay low through feather walls), Pounce (unparryable landing shockwave, beak stuck after), Tracking Bombs (3 yellow: parry one back at her and the rest break; red pogo orbs built but off), Dash Slash (short glint, parryable slash across the screen); phase 2 at half health. Details: Enemies.md | 🧪 built Nov 30 |
 | **Termite Queen** or **Woodpecker** | 2, Trunk | Woodpecker drills through arena walls; Queen spawns adds | 📝 |
 | **Badger** or **the Rot** | 3, Roots | Rival martial artist, or the corruption at the tree's heart | 📝 |
 
@@ -1600,7 +1600,7 @@ Conventions:
 - [x] Canopy tileset (rudimentary: leaf walls, branch floors, leaf platforms, brambles, thorns, decor)
 - [x] Layered parallax backgrounds + foreground silhouettes (Terraria/Silksong style, see §7): Canopy first pass Nov 28
 - [ ] Dappled lighting; Trunk/Roots background sets; foreground fade behind the player
-- [ ] Boss 1
+- [~] Boss 1: the Nest Mother, built Nov 30 (placeholder art, plain arena), needs playtesting
 - [ ] Main menu, pause, settings (rebind controls)
 - [ ] Playtest with 5 people and watch where they die and what they ignore
 
@@ -1683,6 +1683,7 @@ straight into the project. Hand-made files with the same names replace them.
    approved, with Lucky Bottle Cap and Ringtail Talisman flagged for rework or removal), a hits-to-kill balance pass
    (**waiting** for the go-ahead).
 3. **Phase 3, Boss 1:** a v2 boss arena, the boss (egg-thief bird or Great Horned Owl, still to pick), a Legendary reward.
+   **Built Nov 30: the Nest Mother** (see the status bullet below).
 4. **Phase 4, Canopy polish:** hand-painted Tilemap rooms (generation v2 step 4), parallax backgrounds, lit sprites, a
    playtest with about 5 people.
 5. **Phase 5:** movement abilities and gated arenas, Trunk art and boss, parked builds, meta progression.
@@ -1921,8 +1922,22 @@ straight into the project. Hand-made files with the same names replace them.
   walk edge both ways (`NavGraph` ramp edges, built by `NavArea` from Slope colliders). Not modelled: the jump planner
   ignores ramps (a jump that lands on one isn't counted as failed); spots are never picked on a ramp. No Unity step
   (ramps baked earlier get enemy collision at runtime).
-- **Next:** playtest these, then the plan below (balance pass next; Boss 1 choice and "Canopy-only prototype?" still
-  open).
+- **Boss 1: the Nest Mother (Nov 30):** a big bird (the intro's egg thief) on her own boss floor after floor 3
+  (`Floor_Boss1`: the floor is just the `Mock_BossNest` arena, a plain shelved 2×2; `FloorConfig.bossArena`,
+  `FloorGenerator.BuildBossArena`). Moves: Feather Spray (blinking low/high feather walls: jump or stay low; phase 2 adds
+  an aimed fan), Pounce (red tell, landing shadow, unparryable floor shockwave, beak stuck = opening), Tracking Orbs
+  (yellow: parry it back for 3× slash + stagger; red: pogo or jump off it). **Dec 1:** orbs are 3 yellow in both phases
+  (red off for now), and parrying one breaks the others. **Dec 1: Dash Slash** (a short, always-identical glint, then a
+  parryable slash across the screen; parried = 1.8 s stagger; she passes through your body). Phase 2 at half health. 400 HP, health bar and
+  name card (`EnemyNestMother`). Win: a Legendary-only totem (choose 1 of 2; `minRarity` on `ItemTotem`/`LootTable`)
+  and a press-Up exit (`FloorExit.SpawnDescent`) → victory. Projectiles gained `parryable`, `reflectScale`, `jumpOff`,
+  `delay` and `length`. Baths skip boss floors. Placeholder art `Tools/Art/Enemies/nest_mother.py`; sounds
+  `boss_screech`, `boss_slam`. Unity: *Room Tools ▸ Build Mockup Rooms*, then *Raccooninja ▸ Build Boss 1 (Nest
+  Mother)*. Not yet: the movement-ability reward (M4), arena structure, real art.
+- **Drag-and-drop spawn markers (Dec 1):** in an open hand room, dropping an `Enemy_*` prefab into the Scene view or
+  Hierarchy turns it into an `EnemySpawnMarker` for that enemy (feet snapped to the tile line; flyers keep the spot), in
+  the set shown by "Show in Scene" (A for all), wave 1 (`Editor/EnemyDropToMarker.cs`).
+- **Next:** playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**
 Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cleared" end screen, good enough for the

@@ -28,6 +28,16 @@ namespace Raccooninja
         public float webSeconds;
         [Tooltip("Landing on a floor leaves a sticky web patch (slashable).")]
         public bool webPatch;
+        [Tooltip("Anyone can parry it (not just with Bramble Fan): it flies back at its shooter (Nest Mother's yellow orbs).")]
+        public bool parryable;
+        [Tooltip("Parried shots hit back for this × your slash (0 = the usual Mirror Shell 2×).")]
+        public float reflectScale;
+        [Tooltip("Like a pogo orb: touch it in the air and press Jump to spring off it, which pops it (Nest Mother's red orbs).")]
+        public bool jumpOff;
+        [Tooltip("Seconds it hangs still (blinking) before it flies: a readable warning (Nest Mother's feather walls).")]
+        public float delay;
+        [Tooltip("> 0: drawn this many times longer than wide, pointing where it flies (feathers).")]
+        public float length;
         public Color color;
 
         public static ProjectileSettings AcornBomb => new()
@@ -62,11 +72,33 @@ namespace Raccooninja
             damage = 0, knockback = 0f, speed = 8.5f, gravity = 3f, lifetime = 2.2f, radius = 0.35f,
             health = 1, webSeconds = 1.6f, webPatch = true, color = new Color(0.92f, 0.92f, 1f, 0.9f),
         };
+
+        /// <summary>Nest Mother feather: fast and straight, can't be parried or slashed. Weave through the gaps.</summary>
+        public static ProjectileSettings Feather => new()
+        {
+            damage = 1, knockback = 8f, speed = 11f, gravity = 0f, lifetime = 6f, radius = 0.2f, length = 2.6f,
+            color = new Color(0.82f, 0.74f, 0.62f),
+        };
+
+        /// <summary>Nest Mother yellow orb: slow and homing. Parry it and it flies back at her (3× your slash, staggers her).</summary>
+        public static ProjectileSettings YellowOrb => new()
+        {
+            damage = 1, knockback = 8f, speed = 4.2f, gravity = 0f, lifetime = 6.5f, radius = 0.42f, homing = 75f,
+            parryable = true, reflectScale = 3f, color = new Color(1f, 0.88f, 0.3f),
+        };
+
+        /// <summary>Nest Mother red orb: slow and homing, can't be parried. Pogo off it, or jump off it in the air, to pop it.</summary>
+        public static ProjectileSettings RedOrb => new()
+        {
+            damage = 1, knockback = 8f, speed = 3.6f, gravity = 0f, lifetime = 6.5f, radius = 0.36f, homing = 65f,
+            pogoable = true, jumpOff = true, color = new Color(1f, 0.25f, 0.2f),
+        };
     }
 
     /// <summary>
-    /// Enemy projectile (acorn bombs, spores). Kinematic, moved manually so it can detect the ground
-    /// (the EnemyAttack layer doesn't physically collide with Ground). Always unparryable for now.
+    /// Enemy projectile (acorn bombs, spores, feathers, orbs). Kinematic, moved manually so it can detect the ground
+    /// (the EnemyAttack layer doesn't physically collide with Ground). Unparryable unless its settings say
+    /// <see cref="ProjectileSettings.parryable"/> (or you have Bramble Fan).
     /// </summary>
     public class EnemyProjectile : MonoBehaviour
     {
@@ -82,11 +114,17 @@ namespace Raccooninja
         private bool reflected;       // Mirror Shell: parried back, now it hurts enemies
         private int reflectDamage;
         private static readonly Collider2D[] enemyHits = new Collider2D[8];
+        private GameObject shooter;
+        private float visualBase;
+
+        /// <summary>It was parried back and now flies at enemies (bosses check this to stagger).</summary>
+        public bool Reflected => reflected;
 
         /// <summary>Mirror Shell sends parried shots back at this much of your slash damage.</summary>
         public const float ReflectDamage = 2f;
 
-        public static EnemyProjectile Spawn(Vector2 position, Vector2 direction, ProjectileSettings settings)
+        /// <param name="from">Who fired it: a parried shot flies back at them (else at the nearest enemy).</param>
+        public static EnemyProjectile Spawn(Vector2 position, Vector2 direction, ProjectileSettings settings, GameObject from = null)
         {
             if (groundMask < 0) groundMask = LayerMask.GetMask("Ground");
             if (playerMask < 0) playerMask = LayerMask.GetMask("Player");
@@ -106,6 +144,7 @@ namespace Raccooninja
             var vis = new GameObject("Visual");
             vis.transform.SetParent(go.transform, false);
             vis.transform.localScale = Vector3.one * settings.radius * 2.4f;
+            if (settings.length > 0f) vis.transform.localScale = new Vector3(settings.radius * 2.4f * settings.length, settings.radius * 2.4f, 1f);
             var sr = vis.AddComponent<SpriteRenderer>();
             sr.sprite = ProceduralSprites.SoftCircle;
             sr.color = settings.color;
@@ -115,6 +154,8 @@ namespace Raccooninja
             p.s = settings;
             p.rb = rb;
             p.visual = sr;
+            p.shooter = from;
+            p.visualBase = settings.radius * 2.4f;
             p.velocity = direction.sqrMagnitude > 0f ? direction.normalized * settings.speed : Vector2.zero;
             var player = FindAnyObjectByType<PlayerController>();
             if (player) p.target = player.transform;
@@ -128,6 +169,24 @@ namespace Raccooninja
             }
             if (settings.pogoable)
                 go.AddComponent<Pogoable>().Pogoed += p.Pop;
+            if (settings.jumpOff)
+            {
+                var orb = go.AddComponent<PogoOrb>();
+                orb.Reach = 0.75f; // generous: jump just before it touches you
+                orb.Used += p.Pop;
+            }
+            if (settings.parryable)
+            {
+                // a white rim: the game's "parry this" color
+                var rim = new GameObject("Rim");
+                rim.transform.SetParent(go.transform, false);
+                rim.transform.localScale = Vector3.one * settings.radius * 2.9f;
+                var rsr = rim.AddComponent<SpriteRenderer>();
+                rsr.sprite = ProceduralSprites.Ring;
+                rsr.color = new Color(1f, 1f, 0.9f, 0.9f);
+                rsr.sortingOrder = 13;
+            }
+            p.PointVisual();
             return p;
         }
 
@@ -137,6 +196,7 @@ namespace Raccooninja
             float dt = Time.fixedDeltaTime;
             age += dt;
             if (age >= s.lifetime) { Expire(); return; }
+            if (age < s.delay) return; // hanging still before it flies (the warning)
 
             if (s.homing > 0f && target)
             {
@@ -161,7 +221,17 @@ namespace Raccooninja
 
         private void Update()
         {
-            if (visual) visual.color = Time.time < flashUntil ? Color.white : s.color;
+            if (!visual) return;
+            bool waiting = age < s.delay && Mathf.Repeat(Time.time * 12f, 1f) > 0.5f;
+            visual.color = Time.time < flashUntil || waiting ? Color.white : s.color;
+            PointVisual();
+        }
+
+        /// <summary>Long projectiles (feathers) point where they fly.</summary>
+        private void PointVisual()
+        {
+            if (s.length <= 0f || !visual || velocity.sqrMagnitude < 0.0001f) return;
+            visual.transform.right = velocity.normalized;
         }
 
         private void OnTriggerEnter2D(Collider2D other)
@@ -170,9 +240,10 @@ namespace Raccooninja
             var h = other.GetComponentInParent<Health>();
             if (reflected || h == null || !h.CanBeHurtBy(Team.Enemy)) return; // only the player (until it's sent back)
             // Mirror Shell: a parried shot flies back at whoever threw it (bombs and webs included)
-            if (h.TryGetComponent(out PlayerCombat pc) && pc.TryParryProjectile(rb.position, gameObject))
+            if (h.TryGetComponent(out PlayerCombat pc) && pc.TryParryProjectile(rb.position, gameObject, s.parryable))
             {
-                Reflect(Mathf.Max(1, Mathf.RoundToInt(pc.SlashDamage * ReflectDamage)));
+                float scale = s.reflectScale > 0f ? s.reflectScale : ReflectDamage;
+                Reflect(Mathf.Max(1, Mathf.RoundToInt(pc.SlashDamage * scale)));
                 return;
             }
             if (s.explodeRadius > 0f) { Explode(); return; }
@@ -225,9 +296,15 @@ namespace Raccooninja
             s.webSeconds = 0f;
             s.webPatch = false;
             s.color = new Color(0.65f, 0.95f, 1f);
+            s.delay = 0f;
+            s.jumpOff = false;
+            if (TryGetComponent(out PogoOrb orb)) Destroy(orb);
+            if (TryGetComponent(out Pogoable pogo)) Destroy(pogo);
             target = null;
             float best = 16f;
-            foreach (var e in FindObjectsByType<EnemyBase>(FindObjectsSortMode.None))
+            // back at whoever threw it, if it's still alive
+            if (shooter && shooter.TryGetComponent(out EnemyBase from) && !from.IsDead) { target = from.transform; best = 0f; }
+            if (target == null) foreach (var e in FindObjectsByType<EnemyBase>(FindObjectsSortMode.None))
             {
                 if (e == null || e.IsDead) continue;
                 float d = Vector2.Distance(e.transform.position, rb.position);
@@ -266,8 +343,8 @@ namespace Raccooninja
             });
         }
 
-        /// <summary>Destroyed by the player (slashed or pogoed): no damage.</summary>
-        private void Pop()
+        /// <summary>Destroyed by the player (slashed or pogoed), or broken by its shooter: no damage.</summary>
+        public void Pop()
         {
             if (done) return;
             Sfx.Play("projectile_pop");

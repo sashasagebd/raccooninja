@@ -103,6 +103,9 @@ S['spore'] = (lowpass(voice('noise', 0.25, 600, 300, 0.7, attack=0.05, decay=1.0
 S['projectile_pop'] = (mix(highpass(voice('noise', 0.06, 6000, 3000, 0.6), 2000), voice('square', 0.06, 900, 1500, 0.2, duty=0.25)), 0.45)
 S['bonk'] = (mix(voice('square', 0.2, 140, 60, 0.5, decay=1.5), lowpass(voice('noise', 0.15, 900, 200, 0.8), 1200)), 0.8)
 S['charge'] = (lowpass(voice('noise', 0.5, 300, 500, 0.8, attack=0.05, decay=0.7), 700), 0.55)
+S['boss_screech'] = (mix(highpass(voice('saw', 0.7, 1500, 700, 0.4, attack=0.03, decay=0.9, vib=0.05, vibf=24), 500),
+                        highpass(voice('noise', 0.6, 7000, 3000, 0.35, attack=0.05, decay=1.1), 2500)), 0.8)
+S['boss_slam'] = (mix(lowpass(voice('noise', 0.6, 700, 60, 1.0, decay=1.0), 900), voice('square', 0.5, 70, 35, 0.5, decay=1.1)), 0.95)
 S['enemy_death'] = (mix(voice('square', 0.25, 600, 90, 0.35, duty=0.5, decay=1.3), lowpass(voice('noise', 0.25, 2500, 300, 0.7, decay=1.6), 2500)), 0.7)
 # ---------------- item effects
 S['zap'] = (mix(highpass(voice('noise', 0.14, 12000, 6000, 0.7, decay=1.5), 2500), voice('saw', 0.12, 1800, 900, 0.25, vib=0.15, vibf=60)), 0.6)

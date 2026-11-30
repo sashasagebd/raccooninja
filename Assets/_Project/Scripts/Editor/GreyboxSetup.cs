@@ -866,7 +866,8 @@ namespace Raccooninja.EditorTools
             // ---- Enemies: every Enemy_* prefab gets its own pen.
             var enemyPrefabs = AssetDatabase.FindAssets("t:GameObject Enemy_", new[] { PrefabDir })
                 .Select(g => AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(g)))
-                .Where(go => go != null && go.name.StartsWith("Enemy_") && go.GetComponent<Health>() != null)
+                .Where(go => go != null && go.name.StartsWith("Enemy_") && go.GetComponent<Health>() != null &&
+                             go.GetComponent<EnemyNestMother>() == null) // bosses need their arena: test on the boss floor
                 .OrderBy(go => go.name).ToList();
             if (enemyPrefabs.Count == 0) enemyPrefabs.Add(enemyPrefab);
 
@@ -2468,6 +2469,85 @@ namespace Raccooninja.EditorTools
             finally { PrefabUtility.UnloadPrefabContents(root); }
             ApplyAIProfiles();
             Debug.Log("Termite Soldier is a ranged shooter: level bolts every 1.5 s, drops but never jumps.");
+        }
+
+        // ================================================================== Boss 1
+
+        /// <summary>
+        /// Boss 1 (Nov 30): builds Enemy_NestMother and Floor_Boss1 (a boss floor that is just the Mock_BossNest arena) and
+        /// puts the floor in the Tower scene's run right after Floor_3. Build the arena first (Room Tools ▸ Build Mockup Rooms).
+        /// </summary>
+        [MenuItem("Raccooninja/Build Boss 1 (Nest Mother)")]
+        public static void BuildBoss1()
+        {
+            var arena = AssetDatabase.LoadAssetAtPath<GameObject>(RoomTools.MockupDir + "/Mock_BossNest.prefab");
+            if (arena == null || arena.GetComponent<RoomTemplate2>() == null)
+            {
+                EditorUtility.DisplayDialog("Build Boss 1", "No Mock_BossNest arena yet. Run Raccooninja ▸ Room Tools ▸ " +
+                                            "Build Mockup Rooms first, then this again.", "OK");
+                return;
+            }
+            if (!File.Exists(ScenePath)) { Debug.LogError("No Tower scene. Run Build Canopy Content first."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EnsureLayers();
+            EnsureFolders();
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // first: it unloads unreferenced assets
+            arena = AssetDatabase.LoadAssetAtPath<GameObject>(RoomTools.MockupDir + "/Mock_BossNest.prefab");
+            Sprite sq = CreateSquareSprite();
+
+            // ---- the boss
+            var size = new Vector2(2.8f, 2.6f);
+            GameObject root = NewEnemy("NestMother", size, new Color(0.55f, 0.42f, 0.3f), 3f, 400, sq,
+                out EnemyNestMother brain, out Transform _);
+            Box("Breast", root.transform, new Vector2(0.1f, -1.0f), new Vector2(1.2f, 1.4f), sq, new Color(0.85f, 0.78f, 0.62f), enemyLayer, false, 6);
+            Box("Beak", root.transform, new Vector2(1.3f, 0.4f), new Vector2(0.6f, 0.3f), sq, new Color(1f, 0.75f, 0.25f), enemyLayer, false, 6);
+            Box("Eye", root.transform, new Vector2(0.9f, 0.7f), new Vector2(0.2f, 0.2f), sq, Color.white, enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 1f);
+            Set(brain, "bodyMass", p => p.floatValue = 60f);
+            Set(brain, "shinyDrop", p => p.intValue = 25);
+            Set(brain, "bodyContactKnockback", p => p.floatValue = 12f);
+            GameObject boss = SavePrefab(root, PrefabDir + "/Enemy_NestMother.prefab");
+
+            // ---- the floor
+            var f = CreateOrLoad<FloorConfig>(FloorDir + "/Floor_Boss1.asset");
+            var f3 = AssetDatabase.LoadAssetAtPath<FloorConfig>(FloorDir + "/Floor_3.asset");
+            f.generation = GenerationVersion.V3_Corridors;
+            f.isBossFloor = true;
+            f.bossArena = arena.GetComponent<RoomTemplate2>();
+            f.bossPrefab = boss;
+            f.enemyPrefabs = new List<GameObject>();
+            f.outsideEnemyPrefabs = new List<GameObject>();
+            f.includeShop = false;
+            f.useTrunkZones = false;
+            if (f3)
+            {
+                f.background = f3.background;
+                f.backgroundTint = f3.backgroundTint;
+                f.overrideGlobalLight = f3.overrideGlobalLight;
+                f.globalLightColor = f3.globalLightColor;
+                f.globalLightIntensity = f3.globalLightIntensity;
+            }
+            EditorUtility.SetDirty(f);
+
+            // ---- into the run, right after Floor_3
+            var run = Object.FindAnyObjectByType<RunManager>();
+            if (run == null) { Debug.LogError("No RunManager in the Tower scene."); return; }
+            Set(run, "floors", p =>
+            {
+                for (int i = 0; i < p.arraySize; i++) if (p.GetArrayElementAtIndex(i).objectReferenceValue == f) return;
+                int at = p.arraySize;
+                for (int i = 0; i < p.arraySize; i++) if (p.GetArrayElementAtIndex(i).objectReferenceValue == f3) at = i + 1;
+                p.arraySize++;
+                for (int i = p.arraySize - 1; i > at; i--)
+                    p.GetArrayElementAtIndex(i).objectReferenceValue = p.GetArrayElementAtIndex(i - 1).objectReferenceValue;
+                p.GetArrayElementAtIndex(at).objectReferenceValue = f;
+            });
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            ApplyEnemyArt();
+            Debug.Log("Boss 1 built: Enemy_NestMother, Floor_Boss1 (after Floor_3 in the run). To test it straight away, set " +
+                      "RunManager's Start Floor to the boss floor's index (3).");
         }
     }
 }

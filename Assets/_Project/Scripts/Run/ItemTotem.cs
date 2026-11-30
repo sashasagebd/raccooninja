@@ -18,6 +18,7 @@ namespace Raccooninja
         private int floorIndex;
         private string heading;
         private int choices = 3, rarityBonus;
+        private Rarity minRarity = Rarity.Common;
         private bool used, armed = true;
         private SpriteRenderer sprite, glow;
         private Sprite spentSprite;
@@ -27,8 +28,10 @@ namespace Raccooninja
         /// <summary>Place a totem standing on the ground below <paramref name="near"/>.</summary>
         /// <param name="choices">How many items it offers (1 = a single item: take it or leave it).</param>
         /// <param name="rarityBonus">Rolls rarity as if this many floors deeper.</param>
+        /// <param name="minRarity">Offers nothing below this (boss totems: Legendary).</param>
         public static ItemTotem Spawn(Vector2 near, Transform parent, IReadOnlyList<Upgrade> pool, int seed, int floorIndex,
-                                      string heading = "Choose an item", bool rise = false, int choices = 3, int rarityBonus = 0)
+                                      string heading = "Choose an item", bool rise = false, int choices = 3, int rarityBonus = 0,
+                                      Rarity minRarity = Rarity.Common)
         {
             // stand on the floor under the given point
             Physics2D.SyncTransforms(); // the room may have been placed this frame
@@ -45,6 +48,7 @@ namespace Raccooninja
             t.heading = heading;
             t.choices = Mathf.Max(1, choices);
             t.rarityBonus = rarityBonus;
+            t.minRarity = minRarity;
 
             var glowGo = new GameObject("Glow");
             glowGo.transform.SetParent(go.transform, false);
@@ -111,12 +115,12 @@ namespace Raccooninja
             if (hp && hp.IsDead) return;
 
             armed = false;
-            offer ??= LootTable.RollOffer(pool, stats, floorIndex, choices, rng, rarityBonus: rarityBonus);
+            offer ??= LootTable.RollOffer(pool, stats, floorIndex, choices, rng, rarityBonus: rarityBonus, minRarity: minRarity);
             // one of each per run: anything you've taken since this offer was rolled is replaced
             offer.RemoveAll(u => u == null || stats.Count(u) > 0);
             if (offer.Count < choices)
                 offer.AddRange(LootTable.RollOffer(pool, stats, floorIndex, choices - offer.Count, rng, wildcard: false,
-                                                   rarityBonus: rarityBonus, exclude: offer));
+                                                   rarityBonus: rarityBonus, exclude: offer, minRarity: minRarity));
             if (offer.Count == 0) return;
             Sfx.Play("totem_open", 1f, 0f);
             CardPicker.Open(offer, stats, item =>

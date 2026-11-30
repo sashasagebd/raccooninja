@@ -30,9 +30,10 @@ namespace Raccooninja
 
         /// <param name="rarityBonus">Rolls rarity as if this many floors deeper (special rooms give better items).</param>
         /// <param name="exclude">Items not to offer (e.g. already in this offer).</param>
+        /// <param name="minRarity">Never roll below this (bosses: Legendary). Falls back to lower tiers only if it's empty.</param>
         public static List<Upgrade> RollOffer(IReadOnlyList<Upgrade> pool, PlayerStats owner, int floorIndex, int count,
                                               System.Random rng, bool wildcard = true, int rarityBonus = 0,
-                                              ICollection<Upgrade> exclude = null)
+                                              ICollection<Upgrade> exclude = null, Rarity minRarity = Rarity.Common)
         {
             var offer = new List<Upgrade>();
             if (pool == null) return offer;
@@ -50,6 +51,7 @@ namespace Raccooninja
                 if (candidates.Count == 0) break;
 
                 Rarity rarity = RollRarity(rng, floorIndex + rarityBonus);
+                if (rarity < minRarity) rarity = minRarity;
                 List<Upgrade> tier = null;
                 // Rolled tier empty? Try lower tiers, then higher.
                 foreach (Rarity r in new[] { rarity, rarity - 1, rarity - 2, rarity + 1, rarity + 2 })

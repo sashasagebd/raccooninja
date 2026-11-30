@@ -40,7 +40,7 @@ pit isn't stuck there. Thorns and sap still only affect you.
 
 **Contents:** Caterpillar Crawler · Crow Bomber · Spore Puff · Ronin Rat · Weaver Spider · Bark Beetle ·
 Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp) · Sniper Crow · Bat Roost (+ Bat) ·
-Tongue Frog · Flying Squirrel
+Tongue Frog · Flying Squirrel · **Boss: The Nest Mother**
 
 ---
 
@@ -303,6 +303,39 @@ Tongue Frog · Flying Squirrel
 - **Counterplay:** parry the swoop (1.2 s stun, ×2 damage); a hit knocks it off its wall.
 - **Teaches:** parrying an attack from above.
 
+## Boss 1: The Nest Mother
+**Canopy boss floor (after floor 3) · Boss · 🧪 (new Nov 30)** · `EnemyNestMother`, built by *Build Boss 1 (Nest Mother)*
+
+| HP | KB resist | Shinies | Arena | Reward |
+|---|---|---|---|---|
+| 400 (40 base slashes) | 1 (immovable) | 25 | `Mock_BossNest`, a plain 2×2 (no platforms yet) | Legendary totem (choose 1 of 2) + press-Up exit |
+
+The egg-thief bird from the intro. She drops into the arena (name card, 1.6 s, invulnerable), then rotates three moves,
+never the same one twice, walking to about 6.5 from you between them (0.6–0.9 s).
+- **Feather Spray (orange blink 0.55 s):** hops back to about 11 from you, then **3 feather walls** 1.05 s apart, flying
+  across the room at 11/s. Each wall hangs still and blinks for 0.45 s first. Walls alternate **low** (floor to just over
+  your head: jump it) and **high** (from just above your head to 7.5 up: stay on the ground). Unparryable, can't be
+  slashed. Then she **pants 1.1 s** (blue tint: an opening).
+- **Pounce (red blink 0.7 s):** leaps at where you were (apex 6), with a growing shadow where she'll land. Landing
+  **shockwave hits the floor out to 4.5 either side** (1 mask, knockback 13, unparryable): be in the air or far away.
+  Then her **beak sticks in the floor 1.25 s**: no contact damage, the big opening.
+- **Tracking Bombs (yellow blink 0.5 s, screech):** **3 yellow** slow homing orbs, 0.4 s apart, in both phases (Dec 1).
+  **Parry one** (white rim) and it flies back at her for **3× your slash** and **staggers her 1.4 s** (×1.5 damage), and
+  **the other orbs break** (any not fired yet are cancelled). Orbs last 6.5 s. In phase 1 she waits (up to 4 s) for her
+  orbs to clear before the next move. *Red orbs* (can't be parried; pogo off or jump off them) are built but off for
+  now: the prefab's *Red Orbs* (phase 1, phase 2) and *Orb Count* set the mix.
+- **Dash Slash (Dec 1, white glint + yellow-white blink 0.38 s, parryable):** a glint at her eye (always the same look
+  and sound), then she slashes across the screen at 30/s, through you and 8 past (1 mask, knockback 15). Short tell on
+  purpose: it catches you the first time, then you learn the glint. She passes through your body while dashing (no
+  shove, no contact damage), so only the slash hits. **Parry it: she reels 1.8 s** (×1.5 damage). Missed: she skids
+  0.6 s (opening). Picked more when you're far (> 6).
+- **Phase 2 (below 200 HP):** rages (1.3 s, invulnerable, red screech). Everything is 25% faster (tells, gaps, openings);
+  **4 feather walls** with an **aimed 5-feather fan** as the third (step or dash into a gap); **two pounces** in a row
+  (0.4 s tell for the second); **dashes back** after a dash (0.3 s glint); she doesn't wait for her orbs.
+- **Contact:** 1 mask, knockback 12 (off while stuck, in the intro and raging).
+- **Stagger:** her reflected orbs and a parried dash always stagger her. Item staggers are capped at 2 s with a 3 s cooldown.
+- **Testing:** set RunManager's *Start Floor* to 3 (the boss floor) to jump straight to her.
+
 ## Enemy ideas (not built)
 - **Acorn Hoarder** (squirrel, peek-a-boo ranged): lives in a tree-hollow prop in a wall; pops out, lobs 2 acorns in
   arcs, ducks back in (invulnerable while hidden). Hit it in the short pop-out window.
@@ -323,6 +356,10 @@ Tongue Frog · Flying Squirrel
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Dec 1:** Nest Mother **Dash Slash** (parryable, short glint, long stagger when parried; phase 2 dashes back).
+- **Dec 1:** Nest Mother orbs: 3 yellow in both phases (red off for now); parrying one breaks the rest.
+- **Nov 30:** **Boss 1, the Nest Mother** (new section above): Feather Spray, Pounce, Tracking Orbs (yellow = parry back,
+  red = pogo/jump off), phase 2 at half health. Her own boss floor after floor 3, Legendary reward.
 - **Nov 30:** **Enemy AI v3** (GameDesign §4): jumps planned against the room's colliders (0 bonks in the audit, was
   445/1135; the Rat no longer jumps into a stump forever), see-first awareness, sneak attack ×2, spot presets (Rat
   duelist, Termite gunner, Spider high ground, Mantis perch, Brute/Beetle/Pillbug charger), spacing, personality,

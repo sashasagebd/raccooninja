@@ -160,6 +160,7 @@ namespace Raccooninja
         private bool FullyInside(Vector2 p)
         {
             Rect r = Bounds;
+            if (Type == RoomType.Boss) return r.Contains(p); // you start in the arena (the floor is just it)
             return p.x > r.xMin + InnerMargin && p.x < r.xMax - InnerMargin &&
                    p.y > r.yMin + InnerMargin && p.y < r.yMax - InnerMargin;
         }

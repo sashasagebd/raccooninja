@@ -186,7 +186,10 @@ namespace Raccooninja.EditorTools
             EditorGUILayout.HelpBox("Encounter sets: give each marker a Set (A, B, C…) and a Wave (1–3). Each fight picks one set " +
                                     "whose enemies the floor has unlocked and spawns exactly that; the next wave comes when the " +
                                     "current one is down to one enemy. No usable set: the floor's random fill. Put the marker's " +
-                                    "center where the enemy's feet go (on a floor or platform).", MessageType.None);
+                                    "center where the enemy's feet go (on a floor or platform).\n" +
+                                    "Quicker: drag an Enemy_ prefab from Assets/_Project/Prefabs into the Scene view. It becomes " +
+                                    "a marker for that enemy (feet snapped to the tile line), in the set picked in \"Show in " +
+                                    "Scene\" (A when showing all), wave 1.", MessageType.None);
             EditorGUI.indentLevel--;
         }
 

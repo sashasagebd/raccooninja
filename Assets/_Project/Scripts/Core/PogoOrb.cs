@@ -18,6 +18,11 @@ namespace Raccooninja
         [SerializeField] private float reach = 0.35f;
 
         private static readonly List<PogoOrb> active = new();
+
+        /// <summary>Someone jumped off it (the Nest Mother's red orbs pop).</summary>
+        public event System.Action Used;
+        /// <summary>How close (beyond touching) still counts.</summary>
+        public float Reach { get => reach; set => reach = value; }
         private Collider2D col;
         private float squashUntil;
         private Vector3 baseScale;
@@ -45,6 +50,7 @@ namespace Raccooninja
                 if (!b.Intersects(playerBody)) continue;
                 velocity = orb.bounceVelocity;
                 orb.Feedback();
+                orb.Used?.Invoke();
                 return true;
             }
             return false;

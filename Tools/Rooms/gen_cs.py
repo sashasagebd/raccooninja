@@ -5,6 +5,7 @@ specs=[]
 for r in R:
     rows=',\n'.join('                    "%s"'%row for row in r['rows'])
     doors=', '.join('(Side.%s, %d, %d, %d)'%tuple(d) for d in r['doors'])
+    doorlist=('new[] { ' + doors + ' }') if doors else 'System.Array.Empty<(Side, int, int, int)>()'
     types=', '.join('"%s"'%t for t in r['types'])
     sp=sorted(r['spawns'], key=lambda t:(-t[2], t[1]))
     spawns=', '.join("('%s', %sf, \"%s\", %d)"%(t[0],t[3],t[4] if len(t)>4 else 'A',t[5] if len(t)>5 else 1) for t in sp)
@@ -15,7 +16,7 @@ for r in R:
                 Name = "{r['name']}", Cells = new Vector2Int({r['cells'][0]}, {r['cells'][1]}), Biome = RoomBiome.{r['biome']},
                 Idea = "{r['idea']}",
                 EnemyTypes = {('new[] { ' + types + ' }') if types else 'System.Array.Empty<string>()'},
-                Doors = new[] {{ {doors} }},{shelf}{mask}
+                Doors = {doorlist},{shelf}{mask}
                 Chances = {('new[] { ' + spawns + ' }') if spawns else 'System.Array.Empty<(char, float, string, int)>()'},
                 Rows = new[]
                 {{
