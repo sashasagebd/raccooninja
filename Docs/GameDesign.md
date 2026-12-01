@@ -53,6 +53,9 @@ on floors 2–3 and in optional rooms. **Trunk and Roots are frozen** until this
   console names those slots. A room can be a fight on a floor when **one of its encounter sets is usable there** (no
   floor field). No slot kinds: later fights just get a bigger budget (0.75× → 1.25×). The floor's **Spoils** totem rises
   in the **last fight before the exit**.
+- **Solid ramps (Dec 2026):** paint tiles **Leaf Ramp** and **Bark Ramp** (up = rises right, down = rises left), same
+  look as the leaf wall / bark pillar. They bake like the stair ramps (you and enemies walk them, the nav graph links
+  their ends) but as a closed wedge: no jumping up through them, no dropping through. Fill under them with wall tiles.
 - **In / Out doors (Dec 2026):** a hand room's door marker has a **Role**: **In** (the path enters here), **Out** (the
   path leaves here; in an exit room it's the floor hole, so it goes on the bottom) or Any. A room with an In door is
   always entered through it (side rooms too); with an Out door the path always leaves through it, and branches never

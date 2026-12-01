@@ -21,6 +21,9 @@ namespace Raccooninja
         SpikeTrap, // solid floor block; step on it and spikes shoot up a second later
         StairUp,   // jump-through ramp rising to the right along the cell's diagonal (OneWaySlope); Down drops through
         StairDown, // the same, rising to the left
+        RampUp,    // solid ramp (Dec 2026): a full wedge under the cell's diagonal, rising to the right; walk it like a stair,
+                   // but you can't jump up through it or drop through it (leafy and bark art, same kind)
+        RampDown,  // the same, rising to the left
         // (append new kinds at the end: tile assets store these as numbers)
     }
 

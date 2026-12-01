@@ -8,6 +8,8 @@ namespace Raccooninja
     /// from below, and Down drops you through, like a plank. Enemies walk them too (Nov 30): they follow the slope
     /// (EnemyBase.FollowSlope), charges and rolls carry up and down them, and the nav graph links the surfaces at a
     /// ramp's two ends (NavGraph ramp edges).
+    /// Solid ramps (Ramp tiles, Dec 2026) use it too: a closed wedge outline with no effector, so they're walked the same
+    /// way but can't be jumped up through or dropped through.
     /// </summary>
     [RequireComponent(typeof(EdgeCollider2D))]
     public class OneWaySlope : MonoBehaviour

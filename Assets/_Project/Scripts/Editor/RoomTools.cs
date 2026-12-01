@@ -72,6 +72,10 @@ namespace Raccooninja.EditorTools
             ("WindRight", "Room_Wind", TileKind.WindRight, 0f),
             ("StairUp", "Room_StairUp", TileKind.StairUp, 0f),     // jump-through ramp, rises to the right
             ("StairDown", "Room_StairDown", TileKind.StairDown, 0f), // rises to the left
+            ("LeafRampUp", "Room_LeafRampUp", TileKind.RampUp, 0f),       // solid ramps (Dec 2026), rise to the right
+            ("LeafRampDown", "Room_LeafRampDown", TileKind.RampDown, 0f), // ... and to the left
+            ("BarkRampUp", "Room_BarkRampUp", TileKind.RampUp, 0f),
+            ("BarkRampDown", "Room_BarkRampDown", TileKind.RampDown, 0f),
         };
 
         [MenuItem("Raccooninja/Room Tools/Create Tiles && Palette")]
@@ -554,6 +558,7 @@ namespace Raccooninja.EditorTools
                 }
             // stair ramps: each diagonal run of stair tiles becomes one jump-through slope along the cells' diagonals
             BakeStairs(kinds[TileKind.StairUp], kinds[TileKind.StairDown], w, h, baked, ref n);
+            BakeStairs(kinds[TileKind.RampUp], kinds[TileKind.RampDown], w, h, baked, ref n, solid: true);
             // jump-through planks: solid only from above (PlatformEffector2D); Down drops you through
             foreach (var r in Merge(kinds[TileKind.OneWay], w, h, rowsOnly: true))
             {
@@ -688,8 +693,10 @@ namespace Raccooninja.EditorTools
         /// bottom-left corner to its last cell's top-right corner; a StairDown run continues down-right (x+1, y−1) from
         /// the first cell's top-left corner to the last cell's bottom-right corner. "Slope" layer (the player
         /// and enemies collide with it), one-way effector like the planks.
+        /// <paramref name="solid"/> (Ramp tiles, Dec 2026): a closed wedge outline instead (diagonal, upright side, bottom),
+        /// no effector, so you can't jump up through it or drop through it; walking it works the same (OneWaySlope).
         /// </summary>
-        private static void BakeStairs(bool[,] up, bool[,] down, int w, int h, Transform parent, ref int n)
+        private static void BakeStairs(bool[,] up, bool[,] down, int w, int h, Transform parent, ref int n, bool solid = false)
         {
             int layer = LayerMask.NameToLayer("Slope");
             if (layer < 0) { Debug.LogWarning("No \"Slope\" layer: stair tiles need it (Project Settings ▸ Tags and Layers)."); return; }
@@ -709,16 +716,25 @@ namespace Raccooninja.EditorTools
                     while (x1 + 1 < w && y1 + dir >= 0 && y1 + dir < h && cells[x1 + 1, y1 + dir]) { x1++; y1 += dir; used[x1, y1] = true; }
                     Vector2 a = dir > 0 ? new Vector2(x, y) : new Vector2(x, y + 1);
                     Vector2 b = dir > 0 ? new Vector2(x1 + 1, y1 + 1) : new Vector2(x1 + 1, y1);
-                    var go = new GameObject($"Stair_{n++}") { layer = layer };
+                    var go = new GameObject($"{(solid ? "Ramp" : "Stair")}_{n++}") { layer = layer };
                     go.transform.SetParent(parent, false);
                     var edge = go.AddComponent<EdgeCollider2D>();
-                    edge.points = new[] { a, b };
-                    edge.usedByEffector = true;
-                    var eff = go.AddComponent<PlatformEffector2D>();
-                    eff.useOneWay = true;
-                    eff.surfaceArc = 160f;
-                    eff.useColliderMask = true;
-                    eff.colliderMask = LayerMask.GetMask("Player", "Enemy");
+                    if (solid)
+                    {
+                        // the wedge's outline: diagonal, the upright side under its high end, the bottom, closed
+                        Vector2 corner = dir > 0 ? new Vector2(b.x, a.y) : new Vector2(a.x, b.y);
+                        edge.points = new[] { a, b, corner, a };
+                    }
+                    else
+                    {
+                        edge.points = new[] { a, b };
+                        edge.usedByEffector = true;
+                        var eff = go.AddComponent<PlatformEffector2D>();
+                        eff.useOneWay = true;
+                        eff.surfaceArc = 160f;
+                        eff.useColliderMask = true;
+                        eff.colliderMask = LayerMask.GetMask("Player", "Enemy");
+                    }
                     var slope = go.AddComponent<OneWaySlope>();
                     slope.from = a;
                     slope.to = b;

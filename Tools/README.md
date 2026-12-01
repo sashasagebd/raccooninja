@@ -60,6 +60,10 @@ Code plays enemy tags by name (`EnemyBase.PlayAnim`), so a missing tag just keep
 `python3 Tools/Art/Props/totem.py Assets/_Project/Art/Resources/Props` writes the item totem, `ItemTotem.png` and
 `ItemTotem_Spent.png` (dark eyes). It's loaded at runtime from Resources, so no prefab is needed.
 
+**Ramp tiles: `Art/Props/ramp_tiles.py` (Dec 2026).** `python3 Tools/Art/Props/ramp_tiles.py Assets/_Project/Art/Canopy/Tiles`
+writes the solid ramp tiles (`Room_LeafRampUp/Down`, `Room_BarkRampUp/Down`), cut from `Canopy_LeafWall` /
+`Canopy_BarkPillar` along the diagonal with a 2-pixel rim, so they tile with the walls. Needs Pillow.
+
 ## Backgrounds: `Art/Backgrounds/canopy_background.py`
 Generates the Canopy's six parallax layers (seamless tiles) straight into `Assets/_Project/Art/Canopy/Backgrounds/`,
 plus `bg_preview.png` (delete it from Assets, or pass an output folder: `python3 canopy_background.py <out> <preview_dir>`).

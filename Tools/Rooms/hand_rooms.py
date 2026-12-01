@@ -12,7 +12,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 TILES = os.path.join(ROOT, 'Assets/_Project/Art/Canopy/RoomTiles')
 LETTER = {'Wall': '#', 'Floor': '=', 'Ceiling': '^', 'Bark': 'B', 'Wood': 'W', 'LogEnd': 'L', 'SpikeTrap': 'T',
           'Platform': '-', 'Mushroom': 'M', 'Plank': '_', 'Rope': '|', 'PogoOrb': 'O', 'Thorns': 'X', 'Sap': '~',
-          'WindUp': 'A', 'StairUp': '/', 'StairDown': '\\'}
+          'WindUp': 'A', 'StairUp': '/', 'StairDown': '\\',
+          # solid ramps (Dec 2026): a wedge you walk up; the checker treats each ramp cell as a one-tile step
+          'LeafRampUp': '#', 'LeafRampDown': '#', 'BarkRampUp': '#', 'BarkRampDown': '#'}
 LAYERS = ('Solid', 'Hazards', 'Ropes')
 
 
