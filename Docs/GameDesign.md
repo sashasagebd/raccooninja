@@ -76,7 +76,7 @@ descend trees head-first, so a raccoon ninja working its way *down* a tree fits 
 | 3 | **The Roots** | Underground, tangled roots, buried human junk, bioluminescence; blue and violet | Tight tunnels, root swings (grapple!), dark rooms lit by your lantern | **Badger**, a rival martial artist, or **the Rot** at the tree's heart |
 
 - **Hub:** the raccoon's den in a high branch nest at the very top. Every run starts by
-  dropping off the edge.
+  dropping off the edge. See **The hub: the Crown Nest** below (decided Dec 2).
 - **Opening idea (first run / intro):** the raccoon sneaks up to a giant bird's nest to
   steal its eggs. The bird catches it in the act, snatches it, and carries it high above
   the tree. The raccoon wriggles free (or gets dropped) and **falls into the canopy**, and the
@@ -95,6 +95,76 @@ descend trees head-first, so a raccoon ninja working its way *down* a tree fits 
 - **It helps the gated arenas (§5):** bark walls suit wall cling, branches suit grapple
   points, and canopy gaps suit double jump and air dash.
 - **The code doesn't need renaming:** "Tower" stays as the internal name for the generator and scene.
+
+### The hub: the Crown Nest (decided Dec 2; steps 1–5 built)
+- **First launch:** the **bird-snatch cold open** plays (see Opening idea above), then you're in the hub. Every
+  later launch starts in the hub. After a death or a win you return there.
+- **Layout (one wide screen, about 1.5 screens, light camera pan):** a big bowl of twigs on the highest branch.
+  The den sits in the middle and the **drop-off edge** at one end: walk off it to start a run (fall into floor 1).
+  It has **6–8 fixed slots** for NPCs and stations. A locked slot shows a placeholder prop (an empty perch, a
+  tarp-covered crate, an unlit lantern), so you can see there's more to unlock. Unlocks fill their slot (a little of
+  the "camp that grows" idea, without before/after art for every structure). Built as a hand-painted room prefab.
+- **Look:** warm golden-hour light (safer and warmer than the Canopy), fireflies, drifting leaves. A string of
+  **paper lanterns** lights up one per unlock or boss kill. A **hoard pile** of junk grows with your total Trash
+  Tokens. **Trophy shelf:** boss trophies (the Nest Mother's broken egg first). The parallax under the drop-off edge
+  shows the tree going down into the dark.
+- **NPCs** (idle loops of 2–4 frames plus speech bubbles, no walk cycles; interact like the shopkeep: walk up, press
+  Up; dialogue lines picked by condition: first meeting, after a death, after a boss):
+  - **Old Badger Sensei** (unlocked by your first death): a training dummy and combat tips, and he teaches **build
+    fundamentals**: item tags, synergies, how to steer a build (ties into the loot table weighting, §6). Later he
+    runs **ascension** levels.
+  - **Tinker Squirrel** (rescued on the Trunk): runs the **workbench** (the meta unlock tree, paid in Trash Tokens).
+  - **Firefly Shopkeep** (already exists in runs): a hub role to be decided (for example, adds items to the pool).
+  - **Crow Fence:** starting kits (start a run with one Common). **Mole Archivist** (reach the Roots): bestiary and
+    item log. **Owl chick** (beat the Nest Mother): a pet that follows you in the hub.
+  - Rescues can happen in event rooms or corridor encounters (§5), which also gives the runs event rooms.
+  - **On hold:** the Moth Fortune-teller (run modifiers, daily seeds).
+- **Stations:** the **workbench** (Tinker Squirrel), the **mask rack** (cosmetics; **its cosmetics wait** until the
+  raccoon's look is reworked), an **item shrine** (a wall of item icons, greyed out until found), a **hoard chest**
+  (stats: runs, kills, best floor), and a **hammock** (settings).
+- **Currency:** **shinies stay per run** (spent in shops, lost at the end of the run). **Trash Tokens** (from
+  bosses) are the meta currency for now (§6).
+- **Build order:** (1) the hub room and the drop-off edge ✅, (2) death or a win returns you to the hub ✅, (3) the cold
+  open once (a saved "seen intro" flag) ✅, (4) the Badger Sensei and Tinker Squirrel slots with placeholder art ✅, (5) the
+  workbench and Trash Tokens ✅ (the workbench only smiths a starting Common for now).
+- **As built (steps 1–2):** *Raccooninja ▸ Build Hub (Crown Nest)* makes `Prefabs/Hub/Hub_CrownNest` (a 48×22 shelved
+  HandRoom: repaint it and Bake like any room; the builder only overwrites it if you say so) and sets it on the
+  RunManager (`hubPrefab`). The `Hub` is built high above the tree (y = 400) when the scene loads; the camera stays in its
+  bounds; warm light. The drop-off hole is at the right end, against the wall: falling into it (`HubDrop`) tears the hub
+  down and starts the run (the run timer starts there). 11 `HubSlot`s (feet positions, by id: BadgerSensei,
+  TrainingDummy, HoardChest, MaskRack, Workbench, TinkerSquirrel, CrowFence, MoleArchivist, ItemShrine, Hammock,
+  TrophyShelf) show a tarp-covered crate until something is unlocked there. **Menus:** the death and win screens offer
+  *Back to the nest* (or *Try again*, which skips the nest, and *Same seed again*); pause in a run offers *Back to the
+  nest (ends the run)* and *Restart run*. Dying in the nest reloads it. Testing: RunManager ▸ *Skip Hub*. No hub
+  prefab set = the old flow (straight into a run).
+- **As built (step 3, the cold open):** `SaveFile` (JSON at `persistentDataPath/save.json`: seenIntro, trashTokens,
+  unlocks, met NPCs, runs/deaths/wins, how the last run ended). `ScreenFade` (black overlay; every scene load fades in,
+  so does the drop to floor 1). `ColdOpen` plays when the save hasn't seen it: on a greybox branch 200 units above the
+  hub, the raccoon tiptoes to the Nest Mother's nest (looks back once), grabs an egg, a shadow and a screech, she
+  swoops and carries it off (fade); then over the Crown Nest it wriggles, swipes, she shrieks and lets go, and the real
+  player falls into the nest. Puppets are copies of the raccoon's art and the Nest Mother prefab's `Art` (set on the
+  RunManager by Build Hub: `coldOpenBird`), so no AI or physics runs; HUD hidden, pause blocked. Skippable (Space /
+  Enter / Esc / pad A or Start) once seen, and always in the editor. Dev: RunManager ▸ *Always Play Cold Open*; the
+  hub's pause menu has *Replay the cold open (dev)* and *Delete save file (dev)*; *Raccooninja ▸ Dev ▸ Delete Save
+  File / Show Save File*.
+- **As built (step 4, NPCs):** `HubNpcDef` assets (`Data/Resources/HubNpcs/Npc_<id>`, made by Build Hub only if
+  missing, so edit their lines freely): name, placeholder look (shapes; drop in 2–4 `idleFrames` later), and talks
+  (`FirstMeeting` once, then on the first talk after a run `AfterDeath` / `AfterBoss` / `AfterWin`, else `Tip`s in
+  order). `HubNpc`: a stepped 2-frame breath, "!" until met, walk up + Up to talk, Up for each speech bubble, walking
+  away ends it. The `Hub` fills each unlocked slot on load (`HubSlot.Fill` hides the crate). **Old Badger** (Badger
+  Sensei) + his **training dummy** (infinite health, wobbles, damage numbers, dmg/s over 3 s; pogo and Ki work on it)
+  move in after your **first death**. His tips: the all-round parry, Ki and Focus, pogo, the three schools (build
+  tags), the totems' tag weighting and the wildcard last card, rarity by depth, one of each item. **Tinker** (Tinker
+  Squirrel): until freed, one combat room per Trunk floor (not the totem room; its own rng, so floors roll the same)
+  has a **cage**; clear the room, Up to open it, saved at once. Dev: hub pause ▸ *Unlock the hub NPCs (dev)*.
+- **As built (step 5, tokens):** a boss bursts into **3 Trash Tokens** (`TrashTokenPickup`: they pop out, then fly to
+  you). Saved the moment you get them (the same as banking at run end, but a crash can't lose them). The hub HUD shows
+  the total; the run HUD and the run-end summary show this run's.
+- **As built (step 5, the workbench, decided Dec 2: keep it to one thing for now):** at Tinker's slot `Workbench`
+  (there once Tinker is freed). Up opens 3 random Commons (rolled once per visit) priced **3 Trash Tokens**; the one you
+  smith waits in the save (`smithedItem`, one at a time) and is applied when the next run starts (also *Try again*),
+  then it's gone. Later ideas (not decided): items locked out of the pool until bought, starting perks. Dev: hub
+  pause ▸ *+10 Trash Tokens (dev)*.
 
 ---
 
@@ -193,10 +263,15 @@ are built around it. The base version is deliberately solid but modest; upgrades
 - Press parry and you're in a **parry window** (**0.20 s**, about 12 frames at 60 fps; raised from
   0.18 s). An attack that would hit you in that window is negated. Keen Eyes adds +0.06 s for
   the first copy.
-- **Directional (decided Nov 29):** the parry only covers the side you're **facing** (hits from straight above or
-  below count as in front). Facing is locked while the window is open; a bright crescent shows the covered side.
-  **Whirlwind Guard** brings back the all-around parry; **Bramble Fan** lets it catch enemy projectiles (they pop).
-  Projectiles still aren't parryable without it.
+- **Whole body again (decided Dec 2; it was directional from Nov 29):** the parry covers every side (full ring), and
+  you can turn during the window. Whirlwind Guard was cut.
+- **Blocks projectiles (base kit, Dec 2):** a projectile that touches you during the window **pops**, with the full
+  parry reward (Ki, hit-stop, invulnerability, on-parry items). **Mirror Shell** sends it back instead. Exceptions:
+  shots marked **unblockable** (the Nest Mother's feathers and red orbs: dodge or pogo them); the Nest Mother's yellow
+  orbs always fly back.
+- **Slashing projectiles apart is an item now (Dec 2):** the base slash passes through shots; **Arrow Cutter**
+  (Common) lets it cut "slashable" shots (bolts, spores, quills, webs, sap globs). Pogoing bombs and red orbs is
+  still base kit.
 - **On success:** big hit-stop, a spark, +Ki, and the attacker is **staggered** (stunned
   about 1.2 s and takes **2× damage**). **Immobilized enemies (staggered, or a training dummy)
   deal no contact damage**, so you can walk up and punish them. Your parry recovers instantly, so you can chain
@@ -300,8 +375,14 @@ everyone swarming.
   locked fight the still-unaware ones wake **one every 1.5 s, nearest first** (no door camping). Once alerted it **knows
   where you are for the rest of the fight** (never lost) but still needs line of sight to shoot or strike. A hidden
   Mantis doesn't shout and isn't revealed by alerts (its ambush stays).
-- **Sneak attack (testing):** the first slash on an enemy that hasn't noticed you deals **×2** (gold ring + "Sneak
-  attack!"). Keep it small so it never feels mandatory (roguelike pacing); cut it if it does.
+- **Whole room alerts (Nov 30):** once **one** enemy notices you, **every enemy in the room** is alerted 0.1–0.3 s
+  later (the "!" ripples across the room). The shout / noise / wake-up rules above now only matter for that first one.
+- **Sneak attack: off (Nov 30).** The ×2 first slash on an unaware enemy is disabled (`EnemyBase.SneakAttacks`), not
+  deleted.
+- **Idea for later: stealth rooms.** A special room type where stealth and setup matter: alerts stay local (no
+  room-wide alert), sneak attacks are back on, and the room rewards clearing it unseen (bonus loot, or the reward
+  shrinks once you're spotted). Pairs with the alarm bellflower trap idea (§5 trap ideas) and quiet items (Smoke
+  Trail, Phantom Step). Not decided.
 - **Positions, not chasing:** each walker rates every reachable standing spot (distance band, height vs you, line of
   sight, travel cost, spacing from other enemies and where they're heading, your side with fewer enemies, no
   standing in hazards, no camping rope tops / the ledge right over you / the lip you'd climb onto) and goes to the best
@@ -350,7 +431,7 @@ everyone swarming.
 | Boss | Level | Idea | Status |
 |---|---|---|---|
 | **The Nest Mother** (the egg-thief bird from the intro; decided Nov 30) | 1, Canopy | Feather Spray (jump/stay low through feather walls), Pounce (unparryable landing shockwave, beak stuck after), Tracking Bombs (3 yellow: parry one back at her and the rest break; red pogo orbs built but off), Dash Slash (short glint, parryable slash across the screen); phase 2 at half health. Details: Enemies.md | 🧪 built Nov 30 |
-| **Termite Queen** or **Woodpecker** | 2, Trunk | Woodpecker drills through arena walls; Queen spawns adds | 📝 |
+| **The Termite Queen** (decided Nov 30) | 2, Trunk | Rooted in the middle of a plain 2×2 arena. Call the Colony (columns from tunnels in both walls crawl to her), Brood Burst (workers hatch around her and march out to the walls), Acid Spit (slowing puddles), Royal Pulse (red: shockwave all around her, then she rests); pogo her for ×2; phase 2 at half health. Details: Enemies.md | 🧪 built Nov 30 |
 | **Badger** or **the Rot** | 3, Roots | Rival martial artist, or the corruption at the tree's heart | 📝 |
 
 **Shared enemy rules (decided)**
@@ -472,6 +553,18 @@ rooms are kept only as test filler.
   enemies. Drops onto a ledge that sticks out only a little past the one above are kept now. In-game nav graphs now
   mark planks as one-way, as the jump audit always assumed. Audit: `Tools/Tests/NavJumps` with `-- -down` (0 stranded
   surfaces in 43 rooms; jump audit still 0 bad).
+- **Base kit rework (Dec 2):** the parry covers the whole body again and **blocks projectiles** (pops them; Mirror
+  Shell sends them back; the Nest Mother's feathers and red orbs are `unblockable`). Slashing shots apart moved to a
+  new Common, **Arrow Cutter** (replaces the cut Whirlwind Guard). Unity: *Raccooninja ▸ Build Upgrade Items*.
+- **Hub design (Dec 2; steps 1–2 built):** the Crown Nest lobby is decided (§3 "The hub"): the cold open on the first
+  launch, then a one-screen nest with NPC and station slots, Badger Sensei (combat and build fundamentals), Tinker
+  Squirrel (workbench), a mask rack (cosmetics wait for the raccoon rework). Shinies stay per run; Trash Tokens are
+  the meta currency. The Moth Fortune-teller is on hold. **Built:** the greybox nest (*Raccooninja ▸ Build Hub (Crown
+  Nest)*), walk off its edge to start a run, death/win → *Back to the nest*. **Steps 3–4 + tokens built (same day):**
+  the cold open (first launch, saved), the Old Badger + dummy (after the first death), Tinker (freed from a cage on
+  the Trunk), Trash Tokens from bosses, and Tinker's workbench (3 tokens: smith a Common to start the next run with).
+  Playtest fixes: the cold open's raccoon was invisible (copied after the player was hidden); world-space labels
+  (speech bubbles, prompts) turned white on mouse hover (IMGUI hover colour).
 - **Next:** hand-painted Tilemap room workflow + validator (step 4).
 
 ### Generation v3: rooms joined by corridors, Gungeon-style (decided and built Nov 28)
@@ -640,7 +733,7 @@ chambers. Outcrop halls are a long branch out into the open.
 
 ### Mock-up rooms (built Nov 28)
 Five rooms in the style of the user's hand rooms, as starting points to play, edit or copy. They live in
-`Prefabs/RoomsV2/Mockups` and are ordinary hand rooms (open, repaint, re-bake). Built by *Raccooninja ▸ Room Tools ▸ Build
+`Prefabs/Rooms/<area>/Mockups` (Nov 30; was RoomsV2/Mockups) and are ordinary hand rooms (open, repaint, re-bake). Built by *Raccooninja ▸ Room Tools ▸ Build
 Mockup Rooms* from text layouts in `Editor/RoomMockups.cs`; it never overwrites an existing mock-up (delete one to rebuild
 it). Bake All, the floor lists and Play This Room treat the Mockups folder like the Hand folder.
 
@@ -897,7 +990,7 @@ the Canopy art direction.
 
 **Trap and hazard ideas (Nov 30, not built: waiting for the go-ahead):**
 1. **Crumbling branch:** sags and drops 0.6 s after you land on it, regrows after ~4 s (a tile with a timer).
-2. **Alarm bellflower:** touch or hit it and every enemy in the room is alerted at once (plays off the sneak attack:
+2. **Alarm bellflower:** touch or hit it and every enemy in the room is alerted at once (would suit stealth rooms:
    route around it). Nearly free with AI v3's alerts.
 3. **Acorn cannon:** a knot in the wall firing acorns on a timer; slashable, a parried acorn flies back and hurts
    enemies (reuses enemy projectiles).
@@ -1049,7 +1142,23 @@ Movement abilities can also show up as rare treasure picks. Because boss rewards
 guaranteed, Level 3's critical path *may* assume "at least 2 movement abilities", but
 never a specific one.
 
-**How it's built (planned)**
+**Gated doors (decided and built Nov 30):** the first version gates **doors**, not pockets.
+- A hand-painted room's door can be ticked **with items** (reachable only with a movement item or a clever pogo).
+  Data: `needs` (`MoveNeed`, the checkbox sets all of them; DoubleJump, WallClimb = Wall Runner's Wraps or Wall Cling
+  Claws, AirDash, Glide, or **Skill** = a clever pogo off enemies / thorns / orbs that the checker can't prove; any one
+  of the set). A gated door is not `reachable`, so the path and the required rooms never use it.
+- **Only the secret room** goes behind a gated door, and it's **always** allowed, whether or not you own the ability
+  (come back once you find it on the floor). Skill gates count as open for everyone.
+- The secret prefers a free gated door (on a path room or a filler fight; it's placed last), else it falls back to
+  the cracked wall. Behind a gate the doorway is open (the gate is the secret), and the room stays off the minimap
+  until you enter it.
+- Every Trunk secret uses the new **Secret Nook** (1×1, secret-only mock-up `Mock_TrunkSecretNook`).
+- Checks: a gated door must *not* be reachable with the base moves ("gate too easy"), and you must be able to drop
+  back down from it. Surfaces only reachable from it are fine. Mock-ups can't have gated doors yet.
+- Still later: owning the ability changing which rooms get picked, `GatedArea` pockets (below), more than one gated
+  secret per floor (one secret per floor at ~45% for now; raise a floor's `secretChance` to see more).
+
+**How it's built (planned before Nov 30; pockets still later)**
 - `RoomTemplate` gets `minLevel` and `requiredAbilities` fields. The generator filters
   templates by the current level and the abilities the player owns, alongside the existing
   room type and exit checks.
@@ -1445,7 +1554,8 @@ Replaces Risk of Rain-style stacking (the user wants to try The Binding of Isaac
 
 ### Other progression
 - **Currency:** shinies drop from enemies and are spent in shops.
-- **Meta (1.0):** "Trash Tokens" from bosses unlock new upgrades in the pool, starting
+- **Shinies are per run** (decided Dec 2): spent in shops, lost when the run ends.
+- **Meta (1.0):** "Trash Tokens" from bosses (the meta currency for now, decided Dec 2; spent at the hub workbench) unlock new upgrades in the pool, starting
   perks, and new weapon styles (for example, kusarigama with longer range and slower speed).
 
 ---
@@ -1650,7 +1760,7 @@ Conventions:
 ## 10. Open questions for you
 - Single weapon, or a few weapon styles as meta unlocks?
 - Run length: is 9 floors right, or would 6 shorter floors fit better?
-- Hub with NPCs, or straight menu → run for 1.0?
+- ~~Hub with NPCs, or straight menu → run for 1.0?~~ Hub with NPCs (decided Dec 2, §3 "The hub").
 - Platform target: PC only, or Steam Deck/controller-first? (The Steam Deck matters for UI scale.)
 - Which movement abilities make the cut, and which one should Boss 1 guarantee? (Wall cling is the default pick.)
 
@@ -1671,7 +1781,7 @@ from source at `~/src/aseprite/build/bin/aseprite` (personal use).
 | Build Upgrade Items | All item assets + Tower upgrade pool | Item assets |
 | Build Dev Sandbox Scene | DevSandbox scene: a pen per `Enemy_*` prefab (flyers get roofed pens), nav platforms | DevSandbox scene |
 | Build Canopy Art | Canopy v1 room templates with the pixel tiles | Those room prefabs |
-| Build Generation V2 Content | V2 placeholder rooms (Canopy/Trunk/outcrop, 5 sizes), switches all floors to V2, runs the validator | RoomsV2 prefabs, floor settings |
+| Build Generation V2 Content | Switches all floors to V2 with the hand-made + mock-up rooms (the generated Trunk/outcrop greybox rooms were retired Nov 30), runs the validator | Floor settings |
 | Use Generation V1 | Switches floors back to V1 | Floor settings |
 | Validate V2 Rooms | Checks every V2 room against the room design guide | Nothing (reports) |
 | Setup Pixel Art Pipeline | PlayerAnimator + raccoon art on the Player, Pixel Perfect Camera (480×270, Stretch Fill) in both scenes | Uses safe prefab editing |
@@ -1679,7 +1789,7 @@ from source at `~/src/aseprite/build/bin/aseprite` (personal use).
 | Apply Enemy AI Profiles | Movement abilities per enemy | Safe prefab editing |
 | Rebuild Termite as Shooter | Converts the Termite to `EnemyShooter`, sets 1.5 s level shots | Safe prefab editing |
 | Use Generation V3 (corridors) / Use Generation V2 (grid) | Switch every non-boss floor between the corridor generator and the grid one (V3 also sets corridor art) | Floor settings |
-| Room Tools ▸ New V2 Room… | A hand-made room prefab in `Prefabs/RoomsV2/Hand`: size, biome, idea; frame painted, door spots marked; opens it with the Tile Palette | Nothing (refuses existing names) |
+| Room Tools ▸ New V2 Room… | A hand-made room prefab in `Prefabs/Rooms/<area>/Finished`: size, biome, idea; frame painted, door spots marked; opens it with the Tile Palette | Nothing (refuses existing names) |
 | Room Tools ▸ Bake & Validate | Tiles → box colliders, chosen doors → openings + blockers, fallback spawn points; runs the validator; adds the room to its biome's floors | That room's `Baked` child and door list |
 | Room Tools ▸ Play This Room | Bakes, then runs just that room in `Scenes/RoomTest.unity` (R = new fight, dying restarts) | RoomTest scene settings |
 | Room Tools ▸ Create Tiles & Palette | The paint tiles (`Art/Canopy/RoomTiles`) and the "Raccooninja Rooms" palette | Those tiles |
@@ -1984,6 +2094,28 @@ straight into the project. Hand-made files with the same names replace them.
 - **Lock Spikes (Dec 2):** no longer all pop up when a fight starts (they kept popping up under you). Spikes within 2.5
   of an open door (or exit) rise when the room seals and drop when it clears, and wait until you've stepped off them;
   every other Lock Spike is there from the start (`Room.SplitLockSpikes`, `LockedOnly.AlwaysShown`).
+- **Unity steps still to run (Nov 30, in order):** Room Tools ▸ Reorganize Room Folders → Raccooninja ▸ Build Enemies →
+  Room Tools ▸ Build Mockup Rooms → Build Boss 2 (Termite Queen) → Build Roots Floors. Then playtest: flyers, shots
+  through solids, whole-room alerts, the Queen, Harvestman, Roots enemies/rooms. Untested in Unity so far.
+- **The Roots (Nov 30, step 1):** 3 Roots enemies (Rat King, Cave Cricket, Giant Earthworm; Enemies.md), a **Roots**
+  room biome (blue-violet tint for now), `FloorConfig.isRoots`, *Build Roots Floors* (Floor_7–9_Roots after the Termite
+  Queen), and **12 Roots mock-up rooms** (6 with floor exits, Root Cache treasure, Secret Burrow; built around the new
+  enemies). No Roots boss yet (the run ends after Roots 3). Not picked yet: Star-nosed Mole, Glowworm Angler.
+- **Shots through solids (Nov 30, trying it):** enemy projectiles and the frog's tongue pass through everything but
+  the room's outer walls, and alerted ranged enemies fire through cover (Enemies.md ▸ Shared rules). Stops ranged cheese.
+- **Flyer AI (Nov 30):** flying enemies pass through planks, path around solids (FlyGrid + A*), pick attack spots
+  with a clear line, and get unstuck (Enemies.md ▸ Flyers; test: `Tools/Tests/FlyNav`). Whole-room alerts; sneak attack off.
+- **Boss 2: the Termite Queen (Nov 30):** built (§4 boss table, Enemies.md), plus her Termite Worker minion, the
+  `Mock_QueenChamber` arena (plain 2×2) and Floor_Boss2 after Floor_6_Trunk (*Build Boss 2 (Termite Queen)*). Box art
+  for now. Armoured guards from the brainstorm left out for v1.
+- **Trunk rooms + folders (Nov 30):** 10 more Trunk mock-ups (Rot Hollow, Knot Drop, Resin Shaft and Pillbug Bowl
+  have floor exits; Treasure Hollow is the Trunk treasure room; outcrops Moss Shelf, Woodpecker Holes, Bracket Steps,
+  Squirrel Drey) replace the generated `Trunk_*`/`Outcrop_*` greybox rooms (retired). Rooms now live in
+  `Prefabs/Rooms/<Canopy|Trunk|Roots>/Finished` (yours) and `/Mockups` (*Room Tools ▸ Reorganize Room Folders*).
+  **Next:** the Roots in steps (tiles + floors, rooms for a full run, 3 placeholder enemies).
+- **Gated doors (Nov 30):** a hand room's door can need an ability or a clever pogo (§5 "Ability-gated arenas" ▸
+  Gated doors). Only the secret room goes behind one (open doorway, no cracked wall), via the new 1×1 **Secret Nook**.
+  Validator, `hand_rooms.py` and the layout tests know about them.
 - **Next:** playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**

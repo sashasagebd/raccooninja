@@ -29,6 +29,9 @@ namespace Raccooninja
             public bool free;
             [Tooltip("Free doors: the opening in room-local units.")]
             public Rect opening;
+            [Tooltip("Gated door (reachable off): needs one of these. Only secret rooms are led through it.")]
+            public MoveNeed needs;
+            public bool Gated => !reachable && needs != MoveNeed.None;
         }
 
         public RoomTypeMask allowedTypes = RoomTypeMask.All;
@@ -84,6 +87,7 @@ namespace Raccooninja
                     A = Mathf.RoundToInt(side ? o.yMin : o.xMin),
                     Len = side ? Mathf.FloorToInt(o.height) : Mathf.RoundToInt(o.width),
                     Reachable = d.reachable,
+                    Needs = d.reachable ? MoveNeed.None : d.needs,
                     Door = i,
                 });
             }
@@ -156,7 +160,8 @@ namespace Raccooninja
             // configured doors
             foreach (var d in doors)
             {
-                Gizmos.color = d.reachable ? new Color(0.3f, 1f, 0.4f, 0.9f) : new Color(1f, 0.6f, 0.2f, 0.9f);
+                Gizmos.color = d.Gated ? new Color(0.75f, 0.35f, 1f, 0.9f)
+                             : d.reachable ? new Color(0.3f, 1f, 0.4f, 0.9f) : new Color(1f, 0.6f, 0.2f, 0.9f);
                 Rect r = OpeningOf(d);
                 Gizmos.DrawCube(origin + r.center, r.size);
             }

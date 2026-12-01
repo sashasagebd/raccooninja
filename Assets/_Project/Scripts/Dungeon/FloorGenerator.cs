@@ -112,13 +112,25 @@ namespace Raccooninja
 
             // One random combat room per floor raises an item totem when cleared (on top of the treasure room).
             var combatRooms = allRooms.Where(r => r.Type == RoomType.Combat).ToList();
+            Room rewardRoom = null;
             if (combatRooms.Count > 0)
             {
-                Room rewardRoom = combatRooms[rng.Next(combatRooms.Count)];
+                rewardRoom = combatRooms[rng.Next(combatRooms.Count)];
                 rewardRoom.GivesRewardOnClear = true;
                 int totemSeed = rng.Next();
                 rewardRoom.Cleared += r =>
                     ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, totemSeed, floorIndex, "Spoils", rise: true, choices: 2);
+            }
+
+            // The Tinker Squirrel's cage (hub NPC rescue): on Trunk floors until it's freed. Its own rng, so the rest of
+            // the floor rolls the same with or without it. Not in the totem's room (they'd overlap).
+            if (config.useTrunkZones && !config.isBossFloor && combatRooms.Count > 0 && !SaveFile.IsUnlocked(TinkerCage.UnlockId))
+            {
+                var cageRooms = combatRooms.Where(r => r != rewardRoom).ToList();
+                if (cageRooms.Count == 0) cageRooms = combatRooms;
+                var cageRng = new Random(unchecked(seed * 13 + 0x51A7));
+                Room cageRoom = cageRooms[cageRng.Next(cageRooms.Count)];
+                TinkerCage.Spawn(RewardPoint(cageRoom), cageRoom);
             }
 
             CurrentRoom = null;
@@ -258,7 +270,9 @@ namespace Raccooninja
             room.Cleared += r =>
             {
                 Vector2 at = RewardPoint(r);
-                ItemTotem.Spawn(at, r.transform, upgradePool, totemSeed, floorIndex, "The Nest Mother's hoard", rise: true,
+                string hoard = config.bossPrefab && config.bossPrefab.GetComponent<EnemyTermiteQueen>() ? "The Termite Queen's hoard"
+                                                                                                         : "The Nest Mother's hoard";
+                ItemTotem.Spawn(at, r.transform, upgradePool, totemSeed, floorIndex, hoard, rise: true,
                                 choices: 2, minRarity: Rarity.Legendary);
                 var hit = Physics2D.Raycast(at + Vector2.right * 6f, Vector2.down, 10f, LayerMask.GetMask("Ground"));
                 Vector2 feet = hit ? hit.point : at + new Vector2(6f, -1.2f);
@@ -436,7 +450,7 @@ namespace Raccooninja
                     bool isHole = exit != null && exit == gen.FloorExit;
                     // the secret room's doorway stays walled up until the wall is broken
                     bool secretLink = used && !isHole && LinkTo(gen, exit) is CorridorV3 link &&
-                                      (link.A.Type == RoomType.Secret || link.B.Type == RoomType.Secret);
+                                      (link.A.Type == RoomType.Secret || link.B.Type == RoomType.Secret) && !link.Gated;
                     if (isHole)
                     {
                         exitDoor = RoomTemplate2.ToDoorInfo(d);
@@ -480,6 +494,14 @@ namespace Raccooninja
                 Room corridorRoom = BuildCorridor(cor, a.Zone, rng);
                 bool secret = cor.B.Type == RoomType.Secret || cor.A.Type == RoomType.Secret;
                 if (!secret) continue;
+                if (cor.Gated)
+                {
+                    // behind a gated door (an ability or a clever pogo): the gate is the secret, so the doorway is open.
+                    // Still off the minimap until you get in (Room.TickPlayerInside clears Hidden).
+                    roomOf[cor.B.Type == RoomType.Secret ? cor.B : cor.A].Hidden = true;
+                    corridorRoom.Hidden = true;
+                    continue;
+                }
                 RoomV3 outerGen = cor.B.Type == RoomType.Secret ? cor.A : cor.B;
                 RoomV3 secretGen = cor.B.Type == RoomType.Secret ? cor.B : cor.A;
                 ExitV3 outerExit = outerGen == cor.A ? cor.ExitA : cor.ExitB;

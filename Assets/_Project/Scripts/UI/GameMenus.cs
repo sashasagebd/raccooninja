@@ -68,13 +68,24 @@ namespace Raccooninja
             if (s == Screen.Pause)
             {
                 items.Add(new Item { Label = () => "Resume", Confirm = Close });
-                items.Add(new Item { Label = () => "Restart run", Confirm = () => Restart(false) });
+                bool inRun = !(run && run.InHub);
+                if (inRun && run && run.HasHub) items.Add(new Item { Label = () => "Back to the nest (ends the run)", Confirm = ReturnToHub });
+                if (inRun) items.Add(new Item { Label = () => "Restart run", Confirm = () => Restart(false) });
                 items.Add(new Item
                 {
                     Label = () => $"Sound   <  {Mathf.RoundToInt(Sfx.Volume * 10f)}  >",
                     Confirm = () => AdjustVolume(1),
                     Adjust = AdjustVolume,
                 });
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (!inRun)
+                {
+                    items.Add(new Item { Label = () => "Replay the cold open (dev)", Confirm = ReplayColdOpen });
+                    items.Add(new Item { Label = () => "Unlock the hub NPCs (dev)", Confirm = UnlockNpcs });
+                    items.Add(new Item { Label = () => $"+10 Trash Tokens (dev, have {SaveFile.Data.trashTokens})", Confirm = () => { SaveFile.Data.trashTokens += 10; SaveFile.Write(); } });
+                    items.Add(new Item { Label = () => "Delete save file (dev)", Confirm = DeleteSave });
+                }
+#endif
                 items.Add(new Item { Label = () => "Quit game", Confirm = Quit });
             }
             else
@@ -82,7 +93,8 @@ namespace Raccooninja
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 if (run && !victory) items.Add(new Item { Label = () => "Revive here (dev)", Confirm = ReviveHere });
 #endif
-                items.Add(new Item { Label = () => "Try again", Confirm = () => Restart(false) });
+                if (run && run.HasHub) items.Add(new Item { Label = () => "Back to the nest", Confirm = ReturnToHub });
+                items.Add(new Item { Label = () => run && run.HasHub ? "Try again (skip the nest)" : "Try again", Confirm = () => Restart(false) });
                 if (run) items.Add(new Item { Label = () => "Same seed again", Confirm = () => Restart(true) });
                 items.Add(new Item { Label = () => "Quit game", Confirm = Quit });
             }
@@ -108,6 +120,32 @@ namespace Raccooninja
             reader.enabled = on;
         }
 
+        private void ReplayColdOpen()
+        {
+            Close();
+            if (RunManager.Instance) RunManager.Instance.PlayColdOpen();
+        }
+
+        /// <summary>Dev: the Badger Sensei (+ dummy) and the Tinker Squirrel move in, then the nest reloads.</summary>
+        private void UnlockNpcs()
+        {
+            SaveFile.Unlock(RunManager.BadgerSenseiId, write: false);
+            SaveFile.Unlock(Hub.TrainingDummyId, write: false);
+            SaveFile.Unlock(TinkerCage.UnlockId, write: false);
+            SaveFile.Write();
+            screen = Screen.None;
+            if (RunManager.Instance) RunManager.Instance.ReturnToHub();
+        }
+
+        /// <summary>Dev: forget everything (seen intro, tokens, unlocks) and reload: the cold open plays again.</summary>
+        private void DeleteSave()
+        {
+            SaveFile.Delete();
+            screen = Screen.None;
+            if (RunManager.Instance) RunManager.Instance.ReturnToHub();
+            else RunManager.ReloadScene();
+        }
+
         /// <summary>Dev: back into the run at full health where you died (see RunManager.ReviveHere).</summary>
         private void ReviveHere()
         {
@@ -123,6 +161,13 @@ namespace Raccooninja
             screen = Screen.None;
             if (RunManager.Instance) RunManager.Instance.Restart(sameSeed);
             else RunManager.ReloadScene(); // dev sandbox
+        }
+
+        private void ReturnToHub()
+        {
+            screen = Screen.None;
+            if (RunManager.Instance) RunManager.Instance.ReturnToHub();
+            else RunManager.ReloadScene();
         }
 
         private static void Quit()
@@ -151,7 +196,7 @@ namespace Raccooninja
 
             if (screen == Screen.None)
             {
-                bool canPause = !CardPicker.IsOpen && FindAnyObjectByType<PlayerController>() != null &&
+                bool canPause = !CardPicker.IsOpen && !ColdOpen.Playing && FindAnyObjectByType<PlayerController>() != null &&
                                 !(RunManager.Instance && RunManager.Instance.RunOver);
                 if (pausePressed && canPause)
                 {
@@ -243,7 +288,8 @@ namespace Raccooninja
             int t = Mathf.FloorToInt(run.RunTime);
             string where = victory ? $"Cleared all {run.FloorCount} floors" : $"Floor {run.FloorIndex + 1} of {run.FloorCount} · {run.LevelName}";
             GUI.Label(new Rect(x, y, w, 26f * s), where, body); y += 28f * s;
-            GUI.Label(new Rect(x, y, w, 26f * s), $"Time {t / 60}:{t % 60:00}   ·   Kills {run.Kills}   ·   Shinies {run.ShiniesEarned}", body);
+            GUI.Label(new Rect(x, y, w, 26f * s), $"Time {t / 60}:{t % 60:00}   ·   Kills {run.Kills}   ·   Shinies {run.ShiniesEarned}" +
+                      (run.TokensThisRun > 0 ? $"   ·   Trash Tokens +{run.TokensThisRun}" : ""), body);
             y += 36f * s;
 
             var owned = run.PlayerStats ? run.PlayerStats.Owned : null;

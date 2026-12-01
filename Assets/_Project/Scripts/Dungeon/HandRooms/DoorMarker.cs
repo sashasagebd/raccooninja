@@ -19,6 +19,11 @@ namespace Raccooninja
         [Tooltip("Free placement (rooms of any size): use 'opening' instead of cell + slot.")]
         public bool free;
         public Rect opening;
+        [Tooltip("A gated door: reached only with one of these (or a clever pogo = Skill). Only secret rooms are led " +
+                 "through it. Setting this turns 'reachable' off.")]
+        public MoveNeed needs;
+
+        private void OnValidate() { if (needs != MoveNeed.None) reachable = false; }
 
         public Rect Opening(Vector2Int roomSize) => free ? opening :
             DoorGeometry.Opening(new DoorInfo { Cell = cell, Side = side, Slot = slot, Reachable = reachable }, roomSize);
@@ -30,7 +35,7 @@ namespace Raccooninja
             Rect o = Opening(room.sizeInCells);
             Vector3 c = room.transform.TransformPoint(o.center);
             Vector3 size = new(Mathf.Max(o.width, 0.6f), Mathf.Max(o.height, 0.6f), 0.1f);
-            Gizmos.color = isDoor ? (reachable ? new Color(0.2f, 1f, 0.3f, 0.55f) : new Color(1f, 0.85f, 0.2f, 0.55f))
+            Gizmos.color = isDoor && needs != MoveNeed.None ? new Color(0.75f, 0.35f, 1f, 0.55f) : isDoor ? (reachable ?new Color(0.2f, 1f, 0.3f, 0.55f) : new Color(1f, 0.85f, 0.2f, 0.55f))
                                   : new Color(0.6f, 0.6f, 0.6f, 0.18f);
             Gizmos.DrawCube(c, size);
             Gizmos.color = isDoor ? Color.green : new Color(0.7f, 0.7f, 0.7f, 0.5f);

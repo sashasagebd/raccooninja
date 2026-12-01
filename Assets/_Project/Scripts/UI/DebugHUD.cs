@@ -57,6 +57,7 @@ namespace Raccooninja
 
         private void OnGUI()
         {
+            if (ColdOpen.Playing) return; // a clean screen for the cutscene
             style ??= new GUIStyle(GUI.skin.label) { fontSize = 18, richText = true };
             var run = RunManager.Instance;
 
@@ -88,8 +89,14 @@ namespace Raccooninja
                     GUILayout.Label($"<size=14><color=#ffe6a0>{line}</color></size>", style);
             if (DevSettings.InfiniteHealth)
                 GUILayout.Label("<size=13><color=#7fffb0>INFINITE HEALTH (F1 / `)</color></size>", style);
-            if (run)
-                GUILayout.Label($"Floor {run.FloorIndex + 1}/{run.FloorCount}   Shinies {run.Shinies}   Seed {run.Seed}", style);
+            if (run && run.InHub)
+            {
+                GUILayout.Label("The Crown Nest   <size=14><color=#aaaaaa>(walk off the edge to start)</color></size>", style);
+                GUILayout.Label($"<color=#8fe0c8>Trash Tokens {SaveFile.Data.trashTokens}</color>", style);
+            }
+            else if (run)
+                GUILayout.Label($"Floor {run.FloorIndex + 1}/{run.FloorCount}   Shinies {run.Shinies}   Seed {run.Seed}" +
+                                (run.TokensThisRun > 0 ? $"   <color=#8fe0c8>Tokens +{run.TokensThisRun}</color>" : ""), style);
             if (stats && stats.Owned.Count > 0)
             {
                 var names = new StringBuilder();

@@ -227,9 +227,9 @@ namespace Raccooninja
             Vector3 sp = Camera.main.WorldToScreenPoint(home + Vector3.up * 2.9f);
             var r = new Rect(sp.x - 150f * s, Screen.height - sp.y - 14f * s, 300f * s, 28f * s);
             string text = Wares.Count > 0 ? "[Up]  Shop" : "Sold out";
-            promptStyle.normal.textColor = new Color(0, 0, 0, 0.7f);
+            promptStyle.normal.textColor = promptStyle.hover.textColor = new Color(0, 0, 0, 0.7f);
             GUI.Label(new Rect(r.x + 1.5f * s, r.y + 1.5f * s, r.width, r.height), text, promptStyle);
-            promptStyle.normal.textColor = new Color(1f, 0.93f, 0.6f);
+            promptStyle.normal.textColor = promptStyle.hover.textColor = new Color(1f, 0.93f, 0.6f);
             GUI.Label(r, text, promptStyle);
         }
     }

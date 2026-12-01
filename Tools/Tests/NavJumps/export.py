@@ -12,7 +12,8 @@ for f in ('rooms.json', 'rooms2.json'):
     for r in json.load(open(os.path.join(ROOMS, f))):
         if r.get('shelved'): continue
         out.append((r['name'], r['rows']))
-for p in sorted(glob.glob(os.path.join(HERE, '..', '..', '..', 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab'))):
+for p in sorted(glob.glob(os.path.join(HERE, '..', '..', '..', 'Assets/_Project/Prefabs/Rooms/*/Finished/*.prefab')) +
+               glob.glob(os.path.join(HERE, '..', '..', '..', 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab'))):
     h = HandRoom(p)
     out.append((h.name, h.rows()))
 for name, rows in out:

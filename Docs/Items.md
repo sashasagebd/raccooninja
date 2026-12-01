@@ -40,7 +40,7 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 **Contents** (65 items)
 - Common (24): Sharp Claws, Bottle Shard, Long Claws, Quick Paws, Coffee Bean, Heavy Paws, Trash-Lid Armor,
   Ripe Persimmon, Whetstone, Thick Fur, Fleet Feet, Keen Eyes, Inner Ki, Momentum Sandals, Magpie's Eye, Scout's Map,
-  Springy Tail, Heel Drop, Glider Leaf, Whirlwind Guard, Scavenger, Wall Cling Claws, Gambler's Dice, Firefly Jar
+  Springy Tail, Heel Drop, Glider Leaf, Arrow Cutter, Scavenger, Wall Cling Claws, Gambler's Dice, Firefly Jar
 - Uncommon (29): Shadow Dash, Smoke Trail, Phantom Step, Cloud Step, Shockwave, Mirror Shell, Counter-Slash,
   Exploit Weakness, Thorn Mantle, Wall Slam, Static Whiskers, Ember Claws, Claw Wave, Temple Bell, Sap Claws,
   Raccoon's Rummage, Lantern Moth, Ki Burst, Wall Runner's Wraps, Tail Whip, **Smoke Bomb Pouch (active)**,
@@ -114,10 +114,14 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 - **Effect:** +20% move speed (Nov 30: was +15%)
 - **Cap:** soft max +50% total move speed
 
-## Whirlwind Guard *(new)*
-**Common · Riposte · 🧪**
-- **Effect:** your parry covers **every side** again (since Nov 29 it only covers the way you face).
-- **How it works:** the full cyan ring shows instead of the front crescent.
+## Arrow Cutter *(new Dec 2; replaced Whirlwind Guard)*
+**Common · 🧪**
+- **Effect:** your slash **cuts enemy projectiles apart** (bolts, spores, quills, webs, sap globs: the ones marked
+  slashable). Without it the slash passes through shots (the parry blocks them instead).
+- **Works with:** Long Claws, Bamboo Spear (more reach to catch shots)
+
+## ~~Whirlwind Guard~~ *(cut Dec 2)*
+The base parry covers every side again, so it did nothing.
 
 ## Grappling Tail *(new)*
 **Legendary · Shadow · ACTIVE · 🧪**
@@ -185,14 +189,14 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 - **Effect:** the parry also catches **enemy projectiles** and **sends them back**: the shot turns around, homes in on
   the nearest enemy (its shooter, usually) faster and without gravity, and hits for **200% slash** (bombs explode on
   enemies instead). You get the parry's Ki, hit-stop and invulnerability; on-parry items fire too.
-- **How it works:** only from the side you face, unless you also have Whirlwind Guard.
-- **Works with:** Whirlwind Guard, Temple Bell, Counter Stance
+- **How it works:** the base parry already blocks projectiles (they pop); Mirror Shell sends them back instead.
+- **Works with:** Temple Bell, Counter Stance, Rubber Band
 
 ## Counter Stance *(new)*
 **Legendary · Riposte · 🧪**
-- **Effect:** **hold Parry** to keep the parry open while you have Ki (30 Ki/s). Anything that hits you from the front
+- **Effect:** **hold Parry** to keep the parry open while you have Ki (30 Ki/s). Anything that hits you
   is parried; after a parry it re-opens at once while you hold the button. Let go: the normal whiff recovery.
-- **Works with:** Whirlwind Guard (all sides), Inner Ki, Duelist's Ribbon, Counter-Slash, Mirror Shell
+- **Works with:** Inner Ki, Duelist's Ribbon, Counter-Slash, Mirror Shell
 - **Needs Ki:** it only holds while you have Ki, and a run starts at 0 Ki, so with an empty bar holding Parry is a
   normal parry (Nov 30: checked after "it didn't work" in a test; build Ki first, or Dev Sandbox *Infinite Ki*).
 
@@ -200,7 +204,7 @@ Floor odds: Common 75% → 35%, Legendary 1% → 8.5% (floors 1 → 6), Uncommon
 **Uncommon · Riposte · 🧪**
 - **Effect:** **+20% damage** (all your damage) for each parry in a row, up to +100%, until you get hit. A red ribbon on
   your back grows with the streak.
-- **Works with:** Keen Eyes, Counter-Slash, Whirlwind Guard
+- **Works with:** Keen Eyes, Counter-Slash
 
 ## Keen Eyes
 **Common · Riposte · ✅**
@@ -529,6 +533,9 @@ and Moon Mirror).*
 *(add notes here as you test: item, what felt off, idea)*
 
 ## Change log
+- **Dec 2 (later):** base kit rework: the parry covers **every side** again and **blocks projectiles** (Mirror Shell
+  now means "sends them back"). Slashing shots apart is the new Common **Arrow Cutter**. **Whirlwind Guard cut**.
+  Still 65 items (24 / 29 / 12).
 - **Dec 2:** 8 new items that make you feel stronger as you go: **Firecracker Pelt**, **Domino Tile**, **Rubber Band**,
   **Trophy Fangs**, **Stampede Horns** (Uncommon); **Spirit Jar**, **Taiko Drum**, **Amber Coffin** (Legendary). 65
   items (24 / 29 / 12). New HUD counters under the Ki bar (Trophy Fangs, Spirit Jar, Taiko Drum).

@@ -64,6 +64,10 @@ namespace Raccooninja
         [Tooltip("Mark main-path rooms you fall into and out of as Shaft rooms (Trunk signature).")]
         public bool markShafts;
 
+        [Header("The Roots (Level 3)")]
+        [Tooltip("A Roots floor: uses the Roots rooms (biome Roots) and the Roots enemy pools.")]
+        public bool isRoots;
+
         [Header("Trunk zones (Level 2)")]
         [Tooltip("Split the grid into inside-the-trunk columns and outside (leafy outcrop) columns.")]
         public bool useTrunkZones;

@@ -42,7 +42,7 @@ namespace Raccooninja
         protected override Vector2 Think(Vector2 v, float now)
         {
             v.x = Mathf.MoveTowards(v.x, 0f, 60f * Dt); // rooted
-            bool sees = player && DistanceToPlayer < detectRange && CanSeePlayer();
+            bool sees = player && DistanceToPlayer < detectRange && CanShootPlayer();
 
             switch (state)
             {

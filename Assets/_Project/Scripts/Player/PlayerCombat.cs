@@ -155,18 +155,10 @@ namespace Raccooninja
         private float parryActiveUntil;
         private float parryLockedUntil;
         private bool parryPending; // true while a window is open and hasn't caught anything yet
-        private int parryFacing = 1; // the parry only covers this side (decided Nov 29), unless Whirlwind Guard
+        // Dec 2: the parry covers the whole body again (it was one-sided from Nov 29, with Whirlwind Guard for all sides).
 
-        /// <summary>The side the open parry covers (1 right, -1 left).</summary>
-        public int ParryFacing => parryFacing;
-        /// <summary>Whirlwind Guard: the parry covers every side (the old parry).</summary>
-        public bool ParriesAllAround => stats && stats.Get(StatType.ParryAllAround) > 0f;
-        /// <summary>Hits from straight above/below (within this much x) count as in front.</summary>
-        private const float ParryFrontSlack = 0.3f;
-
-        /// <summary>Would the open parry cover a hit coming from <paramref name="from"/>?</summary>
-        private bool ParryCovers(Vector2 from) =>
-            ParriesAllAround || (from.x - transform.position.x) * parryFacing > -ParryFrontSlack;
+        /// <summary>Mirror Shell: blocked projectiles are sent back instead of just popping.</summary>
+        public bool ReflectsProjectiles => stats && stats.Get(StatType.ParryProjectiles) > 0f;
 
         private float focusTimer;
 
@@ -405,8 +397,6 @@ namespace Raccooninja
             parryLockedUntil = parryActiveUntil + parryWhiffRecovery;
             parryPending = true;
             controller.Rooted = true;
-            parryFacing = controller.Facing;
-            controller.FacingLocked = true; // the parry faces one way: no turning around inside the window
             ParryStarted?.Invoke();
         }
 
@@ -444,27 +434,28 @@ namespace Raccooninja
                 // Window closed without catching anything: whiff recovery is already baked into parryLockedUntil.
                 parryPending = false;
                 controller.Rooted = IsFocusing;
-                controller.FacingLocked = false;
             }
         }
 
         /// <summary>Health.DamageInterceptor. Returns true if the hit was parried.</summary>
         private bool TryParry(DamageInfo info)
         {
-            if (!IsParrying || !info.Parryable || !ParryCovers(info.SourcePosition)) return false;
+            if (!IsParrying || !info.Parryable) return false;
             ParrySuccess(info);
             return true;
         }
 
         /// <summary>
-        /// Bramble Fan: an enemy projectile touching you during an open parry (from the covered side) is parried.
-        /// The projectile pops; you get the usual parry reward. Called by <see cref="EnemyProjectile"/>.
+        /// Base kit (Dec 2): an enemy projectile touching you during an open parry is blocked (any side), with the usual
+        /// parry reward. Called by <see cref="EnemyProjectile"/>, which pops it, or sends it back when
+        /// <paramref name="reflect"/> (Mirror Shell, or a shot that's always parried back like the Nest Mother's yellow orbs).
         /// </summary>
-        /// <param name="parryable">The projectile can always be parried (Nest Mother's yellow orbs), Bramble Fan or not.</param>
-        public bool TryParryProjectile(Vector2 from, GameObject projectile, bool parryable = false)
+        /// <param name="alwaysReflects">The shot flies back when parried, Mirror Shell or not.</param>
+        public bool TryParryProjectile(Vector2 from, GameObject projectile, bool alwaysReflects, out bool reflect)
         {
-            if (!IsParrying || !ParryCovers(from)) return false;
-            if (!parryable && (!stats || stats.Get(StatType.ParryProjectiles) <= 0f)) return false;
+            reflect = false;
+            if (!IsParrying) return false;
+            reflect = alwaysReflects || ReflectsProjectiles;
             ParrySuccess(new DamageInfo { SourcePosition = from, SourceTeam = Team.Enemy, Source = projectile });
             return true;
         }
@@ -475,7 +466,6 @@ namespace Raccooninja
             parryActiveUntil = 0f;
             parryLockedUntil = 0f;  // successful parry recovers instantly → chain parries
             controller.Rooted = false;
-            controller.FacingLocked = false;
 
             info.ParryTarget?.OnParried(gameObject);
             AddKi(kiPerParry);

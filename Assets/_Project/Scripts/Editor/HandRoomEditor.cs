@@ -266,11 +266,21 @@ namespace Raccooninja.EditorTools
                     Rect o = m.Opening(room.sizeInCells);
                     string where = side is Side.Left or Side.Right ? $"{o.y:0} tiles up" : $"{o.x:0} tiles from the left";
                     EditorGUILayout.BeginHorizontal();
-                    bool door = EditorGUILayout.ToggleLeft(where, m.isDoor, GUILayout.Width(190));
+                    bool door = EditorGUILayout.ToggleLeft(where, m.isDoor, GUILayout.Width(130));
                     using (new EditorGUI.DisabledScope(!m.isDoor))
                     {
-                        bool reach = EditorGUILayout.ToggleLeft(new GUIContent("reachable", "Can the player get to this door from inside the room?"), m.reachable, GUILayout.Width(90));
-                        if (reach != m.reachable) { Undo.RecordObject(m, "Door reachable"); m.reachable = reach; Changed(hand, m); }
+                        bool reach = EditorGUILayout.ToggleLeft(new GUIContent("reachable", "Can the player get to this door from inside the room?"), m.reachable, GUILayout.Width(80));
+                        if (reach != m.reachable) { Undo.RecordObject(m, "Door reachable"); m.reachable = reach; if (reach) m.needs = MoveNeed.None; Changed(hand, m); }
+                        bool items = EditorGUILayout.ToggleLeft(new GUIContent("with items", "Reachable only with a movement item " +
+                            "or a clever pogo. Only secret rooms are led through it (never the exit path or a required room)."),
+                            m.needs != MoveNeed.None, GUILayout.Width(80));
+                        if (items != (m.needs != MoveNeed.None))
+                        {
+                            Undo.RecordObject(m, "Door reachable with items");
+                            m.needs = items ? MoveNeeds.AnyItem : MoveNeed.None;
+                            if (items) m.reachable = false;
+                            Changed(hand, m);
+                        }
                     }
                     EditorGUILayout.EndHorizontal();
                     if (door != m.isDoor) { Undo.RecordObjects(new Object[] { m, hand }, "Toggle door"); m.isDoor = door; Changed(hand, m); }

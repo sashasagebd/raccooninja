@@ -4,7 +4,9 @@ R=json.load(open('rooms.json'))+json.load(open('rooms2.json'))
 specs=[]
 for r in R:
     rows=',\n'.join('                    "%s"'%row.replace('\\', '\\\\') for row in r['rows'])  # '\\' (stair down) needs escaping
-    doors=', '.join('(Side.%s, %d, %d, %d)'%tuple(d) for d in r['doors'])
+    if any(len(d) > 4 and d[4] for d in r['doors']):  # the mock-up builder can't mark gated doors yet: paint those rooms by hand
+        raise SystemExit(f"{r['name']}: gated doors (a 5th door item) aren't supported in mock-ups yet")
+    doors=', '.join('(Side.%s, %d, %d, %d)'%tuple(d[:4]) for d in r['doors'])
     doorlist=('new[] { ' + doors + ' }') if doors else 'System.Array.Empty<(Side, int, int, int)>()'
     types=', '.join('"%s"'%t for t in r['types'])
     sp=sorted(r['spawns'], key=lambda t:(-t[2], t[1]))

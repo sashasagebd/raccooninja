@@ -34,6 +34,8 @@ namespace Raccooninja
         private float closingAt = -1f; // picked: brief "chosen" beat before closing
         private int chosen = -1;
         private Func<Upgrade, int> priceOf;   // shop: shinies per item (null = free choice)
+        private Func<int> walletOf;           // what you pay with (null = this run's shinies)
+        private string currency = "shinies";
         private Action<List<Upgrade>> onRerolled; // the opener keeps the rerolled offer (shop stock, totem)
 
         // Gambler's Dice: rerolls used this floor (keyed by run seed + floor)
@@ -64,7 +66,7 @@ namespace Raccooninja
         /// <param name="priceOf">Shop: each item's price in shinies; a card you can't afford can't be picked.</param>
         public static void Open(List<Upgrade> items, PlayerStats owner, Action<Upgrade> onPick, Action onSkip,
                                 string heading = "Choose an item", string skipLabel = "Skip", Func<Upgrade, int> priceOf = null,
-                                Action<List<Upgrade>> onRerolled = null)
+                                Action<List<Upgrade>> onRerolled = null, Func<int> wallet = null, string currency = "shinies")
         {
             if (items == null || items.Count == 0) { onSkip?.Invoke(); return; }
             if (instance == null)
@@ -86,6 +88,8 @@ namespace Raccooninja
             p.closingAt = -1f;
             p.chosen = -1;
             p.priceOf = priceOf;
+            p.walletOf = wallet;
+            p.currency = currency;
             p.onRerolled = onRerolled;
             p.deniedIndex = -1;
             p.open = true;
@@ -121,7 +125,7 @@ namespace Raccooninja
             Sfx.Play("card_pick", 1f, 0f);
         }
 
-        private static int Wallet => RunManager.Instance ? RunManager.Instance.Shinies : 0;
+        private int Wallet => walletOf != null ? walletOf() : RunManager.Instance ? RunManager.Instance.Shinies : 0;
         private bool CanAfford(Upgrade u) => priceOf == null || Wallet >= priceOf(u);
 
         /// <summary>Gambler's Dice: swap the whole offer for new items (the floor's odds, nothing already shown).</summary>
@@ -244,7 +248,7 @@ namespace Raccooninja
             if (priceOf != null)
             {
                 skipStyle.normal.textColor = new Color(1f, 0.86f, 0.4f);
-                GUI.Label(new Rect(0, 78f * s, Screen.width, 24f * s), $"You have {Wallet} shinies", skipStyle);
+                GUI.Label(new Rect(0, 78f * s, Screen.width, 24f * s), $"You have {Wallet} {currency}", skipStyle);
             }
 
             int n = offer.Count;

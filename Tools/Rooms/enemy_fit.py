@@ -29,6 +29,10 @@ ENEMIES = {
     'HeartwoodBorer':     ('h', 'Any', 3, 1.0, 0, False),   # tunnels to you (Dec 2), so any surface works
     'AmberSlug':          ('g', 'Floor', 4, 1.0, 0, False), # slow crawler, spits sap
     'ShellbackSnail':     ('s', 'Any', 4, 1.0, 0, False),   # patrols its own ledge
+    'RatKing':            ('j', 'Floor', 4, 1.5, 2.5, False), # big slow brute; splits into 3 fast rats (Roots, Nov 30)
+    'CaveCricket':        ('i', 'Any', 3, 1.0, 6.0, False),   # leaps across the room at you
+    'Earthworm':          ('z', 'Floor', 6, 1.0, 0, False),   # under the floor; needs a long floor strip
+    'Harvestman':         ('t', 'Air', 0, 0.5, 0, True),      # crawls through solids on the back wall
 }
 BY_LETTER = {v[0]: k for k, v in ENEMIES.items()}
 TRUNK_ONLY = {'PillbugRoller', 'HeartwoodBorer', 'AmberSlug', 'ShellbackSnail'}
@@ -37,6 +41,12 @@ CANOPY_UNLOCK = {'RoninRat': 1, 'CaterpillarCrawler': 1, 'CrowBomber': 1, 'Termi
                  'LeafMantis': 2, 'BarkBeetle': 2, 'SniperCrow': 2, 'BatRoost': 2, 'TongueFrog': 2,
                  'WeaverSpider': 3, 'QuillBrute': 3, 'WaspNest': 3, 'FlyingSquirrel': 3}
 
+
+# Roots floor unlocks (Nov 30; GreyboxSetup.AssignEnemyPools): Floor_7 = Roots 1 … Floor_9 = Roots 3
+ROOTS_UNLOCK = {'CaveCricket': 1, 'Earthworm': 1, 'RoninRat': 1, 'CaterpillarCrawler': 1, 'BatRoost': 1, 'Harvestman': 1,
+                'RatKing': 2, 'WeaverSpider': 2, 'TermiteSoldier': 2, 'PillbugRoller': 2,
+                'QuillBrute': 3, 'ShellbackSnail': 3, 'TongueFrog': 3}
+ROOTS_ONLY = {'RatKing', 'CaveCricket', 'Earthworm'}
 
 # Trunk floor unlocks (Dec 2; GreyboxSetup.AssignEnemyPools): the outcrop regulars count from Trunk 1 (a floor's
 # unlocked list is its inside + outside pools)
@@ -110,6 +120,7 @@ def analyse(room):
     for t in room.types:
         letter, pref, width, height, jump, flies = ENEMIES[t]
         if t in TRUNK_ONLY and room.biome == 'Canopy': notes.append(f'{t} is Trunk-only')
+        if t in ROOTS_ONLY and room.biome != 'Roots': notes.append(f'{t} is Roots-only')
         if flies:
             if t == 'WaspNest' and not any(l == 'n' for l, *_ in room.spawns):
                 notes.append('Wasp Nest without a marker: it only spawns where a ceiling is ≤3 above a flyer spot')
@@ -159,11 +170,12 @@ def analyse(room):
 def set_summary(room):
     parts = []
     for st, ms in sets_of(room).items():
-        trunk = room.biome != 'Canopy'
-        f = set_floor(ms, TRUNK_UNLOCK if trunk else CANOPY_UNLOCK)
+        unlock = ROOTS_UNLOCK if room.biome == 'Roots' else TRUNK_UNLOCK if room.biome != 'Canopy' else CANOPY_UNLOCK
+        lvl = 'Roots' if room.biome == 'Roots' else 'Trunk' if room.biome != 'Canopy' else 'floor'
+        f = set_floor(ms, unlock)
         waves = max(w for *_, w in ms)
         parts.append(f'{st}: ' + ''.join(l for l, *_ in ms) + (f' ({waves} waves)' if waves > 1 else '') +
-                     (f' {"Trunk " if trunk else "floor "}{f}+' if f else (' not on the Trunk' if trunk else ' Trunk only')))
+                     (f' {lvl} {f}+' if f else f' not on the {lvl}'))
     return '   sets ' + ('; '.join(parts) if parts else 'none (random fill)')
 
 

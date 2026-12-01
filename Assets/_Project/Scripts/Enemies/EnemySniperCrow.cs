@@ -64,6 +64,12 @@ namespace Raccooninja
             line.enabled = false;
         }
 
+        protected override void Start()
+        {
+            base.Start();
+            PassThroughPlanks();
+        }
+
         private void OnDestroy()
         {
             if (aimer == this) aimer = null;
@@ -80,9 +86,10 @@ namespace Raccooninja
             {
                 case State.Seek:
                     if (!sees) { goal = pos; break; }
+                    if (FlyStuck) hasPerch = false; // can't get there: pick another perch
                     if (!hasPerch) { hasPerch = FindPerch(out perch); shots = 0; }
                     goal = hasPerch ? perch : HoverPoint();
-                    if (Vector2.Distance(pos, goal) < (hasPerch ? 0.35f : 1.2f) && (aimer == null || aimer == this) && CanSeePlayer() &&
+                    if (Vector2.Distance(pos, goal) < (hasPerch ? 0.35f : 1.2f) && (aimer == null || aimer == this) && CanShootPlayer() &&
                         AttackTokens.TryRanged(this))
                     {
                         aimer = this;
@@ -102,7 +109,7 @@ namespace Raccooninja
                     aimDir = Vector3.RotateTowards(aimDir, want, aimTurnSpeed * Mathf.Deg2Rad * Dt, 0f);
                     FaceDir(aimDir.x);
                     // cover: lose sight for a moment and it gives up on this perch
-                    if (!CanSeePlayer()) { if (lostSightAt < 0f) lostSightAt = now; }
+                    if (!CanShootPlayer()) { if (lostSightAt < 0f) lostSightAt = now; }
                     else lostSightAt = -1f;
                     if (lostSightAt > 0f && now - lostSightAt > 0.5f) { Relocate(); break; }
                     if (now >= stateUntil)
@@ -133,16 +140,14 @@ namespace Raccooninja
                     goal = pos;
                     if (now >= stateUntil)
                     {
-                        if (shots >= shotsPerPerch || !CanSeePlayer()) hasPerch = false; // move on
+                        if (shots >= shotsPerPerch || !CanShootPlayer()) hasPerch = false; // move on
                         state = State.Seek;
                     }
                     break;
             }
 
             DrawLine(now);
-            Vector2 to = goal - pos;
-            Vector2 desired = to.sqrMagnitude > 0.0025f ? to.normalized * Mathf.Min(flySpeed, to.magnitude * 3f) : Vector2.zero;
-            v = Vector2.MoveTowards(v, desired, acceleration * Dt);
+            v = FlyTo(v, goal, flySpeed, acceleration);
             if (state == State.Seek && Mathf.Abs(v.x) > 0.2f) Face(v.x > 0 ? 1 : -1);
             return v;
         }
@@ -159,6 +164,9 @@ namespace Raccooninja
             if (g == null || !player) return false;
             Vector2 p = (Vector2)player.position + Vector2.up * 0.5f;
             float best = float.MaxValue;
+            FlyGrid fly = FlyNav;
+            Vector2 me = transform.position;
+            int[] field = fly != null ? fly.CostField(me.x, me.y) : null;
             foreach (var s in g.Surfaces)
             {
                 for (int k = 0; k < 3; k++)
@@ -167,8 +175,16 @@ namespace Raccooninja
                     var c = new Vector2(x, s.y + 0.45f);
                     float d = Vector2.Distance(c, p);
                     if (c.y < p.y + perchMinHeight || d < perchDistance.x || d > perchDistance.y) continue;
-                    if (Physics2D.Linecast(c, p, groundMask)) continue;          // must see you from there
+                    if (!ShotClear(c, p)) continue;                               // must be able to hit you from there
                     if (Physics2D.OverlapCircle(c + Vector2.up * 0.3f, 0.35f, groundMask)) continue; // room to sit
+                    if (fly != null)
+                    {
+                        // it has to be able to fly there (the nearest spot its body fits, right by the perch)
+                        Vector2 f = FreeSpotNear(c);
+                        if (Vector2.Distance(f, c) > 0.75f || fly.CostAt(field, f.x, f.y) < 0) continue;
+                        if (!ShotClear(f, p)) continue; // and still hit you from where it can sit
+                        c = f;
+                    }
                     float score = Mathf.Abs(d - 8f) + Random.value * 2f;         // ~8 away, a bit random
                     if (score < best) { best = score; spot = c; }
                 }
@@ -184,7 +200,7 @@ namespace Raccooninja
             Vector2 want = p + new Vector2(side * 6f, 4.5f);
             RaycastHit2D ceiling = Physics2D.Raycast(p, Vector2.up, 6f, groundMask);
             if (ceiling) want.y = Mathf.Min(want.y, ceiling.point.y - 1.2f);
-            return want;
+            return FreeSpotNear(want);
         }
 
         private void Relocate()
@@ -203,14 +219,29 @@ namespace Raccooninja
             rb.linearVelocity = -aimDir * 2.5f; // recoil
         }
 
+        /// <summary>How far the aim line reaches: to the room's outer wall (shots pass through solids), else the ground.</summary>
+        private float AimLength(Vector2 from)
+        {
+            if (EnemyProjectile.PassThroughSolids && EnemyProjectile.ArenaAt(from, out Rect r))
+            {
+                float t = 24f;
+                if (aimDir.x > 0.001f) t = Mathf.Min(t, (r.xMax - from.x) / aimDir.x);
+                if (aimDir.x < -0.001f) t = Mathf.Min(t, (r.xMin - from.x) / aimDir.x);
+                if (aimDir.y > 0.001f) t = Mathf.Min(t, (r.yMax - from.y) / aimDir.y);
+                if (aimDir.y < -0.001f) t = Mathf.Min(t, (r.yMin - from.y) / aimDir.y);
+                return Mathf.Max(0f, t);
+            }
+            var hit = Physics2D.Raycast(from, aimDir, 24f, groundMask);
+            return hit ? hit.distance : 24f;
+        }
+
         private void DrawLine(float now)
         {
             bool show = state == State.Aim || state == State.Lock;
             line.enabled = show;
             if (!show) return;
             Vector2 from = Beak;
-            var hit = Physics2D.Raycast(from, aimDir, 24f, groundMask);
-            float len = hit ? hit.distance : 24f;
+            float len = AimLength(from);
             bool locked = state == State.Lock;
             bool blink = locked && Mathf.Repeat(now * 14f, 1f) > 0.4f;
             line.color = locked ? (blink ? lockColor : aimColor) : aimColor;

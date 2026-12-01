@@ -186,7 +186,7 @@ namespace Raccooninja
                 v.x = 0f;
                 return v;
             }
-            if (grounded && now >= nextShotAt && CanSeePlayer())
+            if (grounded && now >= nextShotAt && CanShootPlayer())
             {
                 if (!AttackTokens.TryRanged(this)) { nextShotAt = now + 0.25f; return MoveToSpot(v, prefs, moveSpeed); }
                 Enter(State.ShotWindup, shotWindup);

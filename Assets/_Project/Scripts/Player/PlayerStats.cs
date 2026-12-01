@@ -28,8 +28,8 @@ namespace Raccooninja
         TailWhip,           // > 0: the air down-slash is a spinning tail whip that hits all around (Tail Whip)
         CursedMask,         // > 0: max masks capped at 2, slash damage ×2 (Cursed Mask)
         FinalPogoDamage,    // bonus damage on the down-slash that can't bounce you (no enemy pogos left) (Heel Drop)
-        ParryAllAround,     // > 0: the parry catches hits from every side, not just the way you face (Whirlwind Guard)
-        ParryProjectiles,   // > 0: the parry also catches enemy projectiles and sends them back (Mirror Shell)
+        ParryAllAround,     // unused since Dec 2 (the parry covers every side in the base kit; Whirlwind Guard cut)
+        ParryProjectiles,   // > 0: projectiles the parry blocks are sent back (Mirror Shell)
         ExtraAirDashes,     // additive: more dashes before you land; the base is 1 (Momentum Sandals)
         Glide,              // > 0: hold Jump while falling to glide; air currents carry you twice as far (Glider Leaf)
         WallCling,          // > 0: hang on walls/ceilings up to 1.5 s per airtime, wall jump off them (Wall Cling Claws)
@@ -39,6 +39,7 @@ namespace Raccooninja
         ShinyMagnet,        // radius in tiles: loose shinies fly to you (Firefly Jar)
         RevealMap,          // > 0: the minimap shows the whole floor (Scout's Map)
         FloorRerolls,       // rerolls of an item choice per floor (Gambler's Dice)
+        SlashProjectiles,   // > 0: the slash cuts enemy projectiles apart (Arrow Cutter; Dec 2: no longer base kit)
     }
 
     /// <summary>

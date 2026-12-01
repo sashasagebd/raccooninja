@@ -87,7 +87,7 @@ namespace Raccooninja
                     FacePlayer();
                     Vector2 to = (Vector2)player.position + Vector2.up * 0.5f - Mouth;
                     bool inReach = Mathf.Abs(to.x) <= tongueRange && Mathf.Abs(to.y) <= tongueHeight;
-                    if (IsGrounded && inReach && now >= nextLashAt && CanSeePlayer() && AttackTokens.TryRanged(this))
+                    if (IsGrounded && inReach && now >= nextLashAt && CanShootPlayer() && AttackTokens.TryRanged(this))
                     {
                         state = State.Windup;
                         stateUntil = now + windupTime * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f);
@@ -124,8 +124,19 @@ namespace Raccooninja
                 {
                     v.x = 0f;
                     float step = lashSpeed * Dt;
-                    var wall = Physics2D.Raycast(Tip, tongueDir, step, groundMask);
-                    tongueLen += wall ? wall.distance : step;
+                    // Nov 30: the tongue passes through solids like shots do; only the room's outer walls stop it
+                    bool wall;
+                    if (EnemyProjectile.PassThroughSolids && EnemyProjectile.ArenaAt(transform.position, out Rect arena))
+                    {
+                        wall = !arena.Contains(Tip + tongueDir * step);
+                        if (!wall) tongueLen += step;
+                    }
+                    else
+                    {
+                        var hit = Physics2D.Raycast(Tip, tongueDir, step, groundMask);
+                        wall = hit;
+                        tongueLen += hit ? hit.distance : step;
+                    }
                     if (TryGrab()) { state = State.Pull; break; }
                     if (wall || tongueLen >= tongueRange) state = State.Retract;
                     break;

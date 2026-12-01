@@ -11,6 +11,14 @@ Threat cost, spawn spot and max per room are in each enemy's script.
 
 **Shared rules**
 - **Tells:** yellow/white blink = parryable, red = not.
+- **Through solids (Nov 30, trying it):** every enemy shot, bomb, glob, web and the Tongue Frog's tongue **passes
+  through all solids** (platforms, ledges, walls inside the room) and only stops at the **room's outer walls** (where
+  bombs burst and globs/webs leave their patches). Ranged enemies no longer need to see you once they're alerted
+  (cover doesn't stop them; the Sniper Crow's aim line reaches the room wall). Switch: `EnemyProjectile.PassThroughSolids`.
+  Parried shots (Mirror Shell) pass through solids too; Rubber Band bounces them off the room's outer walls.
+- **Projectiles (Dec 2):** the parry **blocks any projectile** (pops it; Mirror Shell sends it back) except the Nest
+  Mother's feathers and red orbs (`unblockable`). "Slashable" below means **with Arrow Cutter**: the base slash
+  passes through shots.
 - **Stagger / stun:** can't act, no contact damage, takes ×2 damage.
 - **Knockback resist:** 0 = full push from your hits, 1 = immovable.
 - **Pogo (Nov 28):** you can pogo off an enemy **once per airtime** (Springy Tail: twice); wasps count as enemies.
@@ -23,17 +31,22 @@ Threat cost, spawn spot and max per room are in each enemy's script.
 - **Hits to kill** lines: plain slashes at 0 / 1 / 2 / 3 / 4 / 5 Sharp Claws (10 / 13 / 15 / 18 / 20 / 23 damage).
 
 **Canopy unlocks (Nov 29):** floor 1 = Rat, Caterpillar, Crow, Termite, Puff · floor 2 = + Mantis, Beetle, Sniper Crow,
-Bat Roost, Tongue Frog · floor 3 = + Spider, Brute, Nest, Flying Squirrel. (Termite and Puff moved to floor 1 on Nov 29, for now.) Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
+Bat Roost, Tongue Frog, Harvestman · floor 3 = + Spider, Brute, Nest, Flying Squirrel. (Termite and Puff moved to floor 1 on Nov 29, for now.) Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
 
-**Trunk unlocks (Dec 2):** Trunk 1 = Termite, Beetle, Puff, Rat, **Amber Slug, Heartwood Borer** · Trunk 2 = + Mantis,
+**Trunk unlocks (Dec 2):** Trunk 1 = Termite, Beetle, Puff, Rat, **Amber Slug, Heartwood Borer**, Harvestman · Trunk 2 = + Mantis,
 Spider, Pillbug, **Shellback Snail** · Trunk 3 = + Brute, Wasp Nest. Outcrops: Rat, Crow, Caterpillar, Spider, Mantis,
 Sniper Crow, Flying Squirrel (these count as unlocked on every Trunk floor).
 
-**AI v3 (Nov 30, see GameDesign §4):** enemies must see you first (shouts and combat noise alert allies within 6;
-waves 2+ arrive alerted; after 8 s the rest wake one by one) and never lose you once alerted. **Sneak attack:** the
-first slash on an unaware enemy deals ×2 (testing). **Melee slots by weight** (Brute 2, others 1): 2 on floors 1–2, 3 on
+**AI v3 (Nov 30, see GameDesign §4):** enemies must see you first (or hear a shout, the fight, a later wave or the 8 s
+wake-up), and never lose you once alerted. **Whole room (Nov 30):** the first one to notice you alerts every enemy in
+the room (0.1–0.3 s later). **Sneak attack: off** (Nov 30; maybe back for stealth rooms). **Melee slots by weight** (Brute 2, others 1): 2 on floors 1–2, 3 on
 3–4, 4 deeper; attack starts ≥ 0.35 s apart (0.2 deep); ranged attacks max 2 per second (4 deep). Walkers pick spots
 (presets below) instead of chasing, keep a body width apart, and differ a little each (speed ±7%, range ±15%).
+
+**Flyers (Nov 30):** Crow Bomber, Sniper Crow, Bat and Wasp **fly through jump-through planks** and path around solid
+geometry (walls, ledges, leaf platforms) on a flyer grid (`AI/FlyGrid.cs`): straight when the way is clear, A* around it
+otherwise, sliding along surfaces, and a nudge + new spot when stuck for 0.6 s. They only attack along a clear line: the
+crow's drop, the bat's swoop and the wasp's dart need open air to you; the sniper crow only perches where it can fly to.
 
 **Stair ramps (Nov 30):** walking enemies use them (pathing, standing, charges and rolls go up and down them).
 
@@ -44,8 +57,8 @@ pit isn't stuck there. Thorns and sap still only affect you.
 
 **Contents:** Caterpillar Crawler · Crow Bomber · Spore Puff · Ronin Rat · Weaver Spider · Bark Beetle ·
 Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp) · Sniper Crow · Bat Roost (+ Bat) ·
-Tongue Frog · Flying Squirrel · **Trunk (Dec 2): Heartwood Borer · Amber Slug · Shellback Snail** ·
-**Boss: The Nest Mother**
+Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Cave Cricket · Giant Earthworm** · **Trunk (Dec 2): Heartwood Borer · Amber Slug · Shellback Snail** ·
+**Bosses: The Nest Mother · The Termite Queen**
 
 ---
 
@@ -78,7 +91,8 @@ Tongue Frog · Flying Squirrel · **Trunk (Dec 2): Heartwood Borer · Amber Slug
 |---|---|---|---|---|---|
 | 20 | 0.2 | 2 | 2 | Air (4 above a surface) | Flies at 5 |
 
-- **Behavior:** hovers 4.5 above you (stays under ceilings).
+- **Behavior:** hovers up to 4.5 above you, at a spot with a **clear drop** to you (Nov 30: tries heights 4.5 → 2 and up to
+  2.25 to either side; only drops when nothing is in between). You under a platform: it waits beside it.
 - **Acorn bomb:** red blink 0.45 s, drops a bomb every 1.8 s. It explodes on ground or contact (radius 1.3).
   Unparryable, but you can pogo off it, which pops it harmlessly.
 - **Teaches:** dash.
@@ -237,7 +251,7 @@ Tongue Frog · Flying Squirrel · **Trunk (Dec 2): Heartwood Borer · Amber Slug
 | **Nest** | 40 | 1 (hangs still) | 3 (max 1 per room) | 4 | Its room marker (snaps up to the ceiling above, ≤12), or a random air spot with a ceiling **≤3** above it, so it's always within slashing reach | None |
 | **Wasp** | 8 | 0 | — (never in spawn lists) | 0 | Released by the nest | Flies at 4.5 |
 
-- **Nest:** wakes when you're within 13. Every 3 s it **buzzes (red, 0.5 s)** and releases a wasp, up to **4 alive**.
+- **Nest:** wakes when you're within 13. Every 3 s it **buzzes (red, 0.5 s)** and releases a wasp, up to **3 alive** (was 4, Nov 30).
   It paces darts: **one wasp darts at a time** (0.7 s apart). Killing it stops the swarm and makes the wasps
   **frenzied** (×1.4 flying and orbit speed, darts 15% faster, more often).
 - **Wasp:** circles you loosely (radius about 3.5, above you). When in sight and within 7 and the nest allows it:
@@ -365,6 +379,53 @@ Tongue Frog · Flying Squirrel · **Trunk (Dec 2): Heartwood Borer · Amber Slug
 - **Teaches:** fight the face, parry to open it up.
 - **Hits to kill (face):** 6 · 5 · 4 · 4 · 3 · 3 · staggered 3 · elite 99 HP: 10 hits
 
+## Harvestman
+**Canopy floor 2+; Trunk inside · Filler (pressure) · 🧪 (new Nov 30)** · `EnemyHarvestman`
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 20 | 0 | 1 | 1 | Air | Crawls at 2.3 **through every solid** (the room's outer walls hold it in) |
+
+- **Behavior:** a long-legged spider on the back wall. Once alerted it just **follows you**, slowly and steadily, aiming
+  at you with a small wobble. It crawls through platforms, ledges and walls, so there's no safe spot to park in.
+- **Attack:** contact only (1 mask). Knocked back freely (drag on both axes).
+- **Hits to kill:** 2 · 2 · 2 · 2 (10 · 12 · 14 · 16). Pogo off it.
+- **Teaches:** keep moving; deal with it early or it piles on during other fights.
+
+---
+
+## Roots enemies (Nov 30)
+**Roots unlocks:** Roots 1 = Cave Cricket, Giant Earthworm, Ronin Rat, Caterpillar, Bat Roost, Harvestman · Roots 2 =
++ Rat King, Weaver Spider, Termite, Pillbug · Roots 3 = + Quill Brute, Shellback Snail, Tongue Frog. 🧪 all new.
+
+### Rat King
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 72 | 0.6 | 2 | 0 (its rats drop them) | Anywhere | A big Ronin Rat (1.6×): chases at 2.8, low hops |
+- Three rats with knotted tails as one slow brute: the Ronin Rat's moves, slower (0.6 s parryable windup, lunge 7).
+- **Splits at half health:** a burst, then **3 King Rats** (14 HP, 0.75×, fast: chase 6, 0.35 s windup, 2 shinies each)
+  scatter out and surround you. Burst it down in one go, or have area damage ready.
+- Placeholder art: the Ronin Rat's, scaled and tinted.
+
+### Cave Cricket
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 36 | 0.3 | 2 | 3 | Floor | Leaps at you (arc peaks 4 above the higher end) |
+- **Crouch (red blink 0.55 s):** a red shadow marks where it'll land (where you stood), then it leaps.
+- **Stomp:** landing hits the floor out to **2.6** either side (1 mask, knockback 11, unparryable): be in the air or away.
+- **Dazed 0.9 s (blue)** after landing, no contact damage: the opening. Mid-air it's a great pogo target. 1.1 s between leaps.
+
+### Giant Earthworm
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 50 | 1 | 3 | 4 | Floor (≥ 6 wide) | Under the floor; breaches 7 along in an arc 4.5 high |
+- **Ripple (0.9 s):** dirt puffs where you're standing, then it **surges up there** and arcs 7 toward the roomier side
+  (1.3 s), its **5 body segments** trailing behind, and dives back in. Underground 1.4 s, invulnerable.
+- **Every part hurts on touch** (1 mask, unparryable). While it's out you can hit and pogo any segment; **the head takes
+  ×2**.
+
+---
+
 ## Boss 1: The Nest Mother
 **Canopy boss floor (after floor 3) · Boss · 🧪 (new Nov 30)** · `EnemyNestMother`, built by *Build Boss 1 (Nest Mother)*
 
@@ -398,7 +459,45 @@ never the same one twice, walking to about 6.5 from you between them (0.6–0.9 
 - **Stagger:** her reflected orbs and a parried dash always stagger her. Item staggers are capped at 2 s with a 3 s cooldown.
 - **Testing:** set RunManager's *Start Floor* to 3 (the boss floor) to jump straight to her.
 
+## Boss 2: The Termite Queen
+**Trunk boss floor (after Trunk 3) · Boss · 🧪 (new Nov 30)** · `EnemyTermiteQueen`, built by *Build Boss 2 (Termite Queen)*
+
+| HP | KB resist | Shinies | Arena | Reward |
+|---|---|---|---|---|
+| 450 (45 base slashes; pogos ×2) | 1 (rooted) | 30 | `Mock_QueenChamber`, a plain 2×2 | Legendary totem (choose 1 of 2) + press-Up exit |
+
+A huge rooted queen in the middle of the chamber (name card, 1.8 s, invulnerable). She never moves and rotates four
+moves, never the same one twice, 1.1 s apart:
+- **Call the Colony (orange blink 0.8 s, rings at both tunnels):** the dark tunnels low in each side wall send a column
+  of **3 workers each** (0.55 s apart) crawling toward her. A worker that reaches her rejoins her (burrows in).
+- **Brood Burst (yellow blink 0.7 s):** **4 workers** hatch beside her, alternating sides, and march out to the walls,
+  where they burrow away.
+- **Acid Spit (orange blink 0.55 s):** lobs **3 acid globs** spread over 5 units around you; each leaves a slowing
+  puddle (sap globs, green).
+- **Royal Pulse (red blink 0.85 s, a red disc shows its reach):** a shockwave all around her out to **4.5** (1 mask,
+  knockback 14, unparryable, in the air too). Then she **rests 1.3 s** (blue: the opening). If you've stayed within 5
+  of her for 1.5 s, she picks the pulse next.
+- **Pogo her:** every **down-slash on her deals ×2.**
+- **Phase 2 (below 225 HP):** rages (1.3 s, invulnerable). Everything 25% faster; columns of 4, broods of 6, 5 globs,
+  workers march 15% faster, and the pulse comes **twice** (the second with a shorter tell).
+- **Workers alive:** at most 8 (12 in phase 2); she skips the spawning moves when the room is full.
+- **Contact:** 1 mask, knockback 12. **Stagger:** item staggers capped at 1.5 s.
+- **Testing:** set RunManager's *Start Floor* to Floor_Boss2's index (7) to jump straight to her.
+
+**Termite Worker** (her minion, never in spawn lists): 10 HP (one slash), 0.8 × 0.5, marches at 3.2 along the floor
+to its spot and ignores you; contact damage 1 mask; pogo off it. No shinies, no budget. Scatters when the Queen dies.
+
+---
+
 ## Enemy ideas (not built)
+- **Roots (picked Nov 30, built, see Roots enemies):** **Rat King** (three knotted rats as one slow brute; below half health it splits
+  into 3 fast rats), **Cave Cricket** (huge leaps across the room with a shadow, landing stomp hits the floor either
+  side; helpless landing, great pogo target), **Giant Earthworm** (surges out of the floor in an arc and dives back,
+  a ripple shows where; pogo along its segments, the head takes ×2).
+- **Roots (not picked, for later):** **Star-nosed Mole** (blind: hears dashes, landings and slashes, burrows to the last
+  noise and bursts up with a claw swipe; stand still or walk to lose it; would suit stealth rooms) · **Glowworm Angler**
+  (hangs from the ceiling lighting the dark, drops 2–3 sticky glowing threads that snag and reel you up; slash the
+  thread to drop free, pogo off it).
 - **Acorn Hoarder** (squirrel, peek-a-boo ranged): lives in a tree-hollow prop in a wall; pops out, lobs 2 acorns in
   arcs, ducks back in (invulnerable while hidden). Hit it in the short pop-out window.
 - **Toad Shaman** (support): hangs back and puts a bark shield (blocks one hit, with a visible link line) on one
@@ -410,12 +509,19 @@ never the same one twice, walking to about 6.5 from you between them (0.6–0.9 
 - Ronin Rat 40 → 36 HP (breakpoint fix)?
 - Quill Brute HP, Weaver Spider web → pounce combo (see their sections).
 - Leaf Mantis counter: is an instant counter fair, or does it need a tiny delay? Is 75% guard-when-attacked too often?
-- Wasp Nest: are 4 wasps with one dart at a time the right pressure?
+- Wasp Nest: 3 wasps alive (Nov 30, was 4) with one dart at a time: right pressure?
 
 ## Testing notes
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Nov 30:** **Roots enemies**: Rat King (+ King Rats), Cave Cricket, Giant Earthworm; Roots unlocks.
+- **Nov 30:** **Harvestman** (wall spider, crawls through solids, follows you): Canopy 2+, Trunk inside.
+- **Nov 30:** enemy projectiles and the frog's tongue pass through all solids (only the room's outer walls stop them); ranged enemies fire through cover once alerted.
+- **Nov 30:** flyers path around platforms (flyer grid + A*), pass through planks, and only attack along clear lines.
+- **Nov 30:** the first enemy to notice you alerts the **whole room**; the ×2 sneak attack is **off**.
+- **Nov 30:** **Boss 2: the Termite Queen** + Termite Worker (section above).
+- **Nov 30:** Wasp Nest: at most **3** wasps alive at once (was 4).
 - **Dec 2:** Three Trunk enemies (sections above): **Heartwood Borer** (tunnels, pops out, parryable spear lunges),
   **Amber Slug** (sap trail, lobbed sap globs that leave puddles), **Shellback Snail** (shell blocks hits from behind
   and above, face is the weak spot, parryable jab opens the shell). Trunk enemies now unlock floor by floor too.

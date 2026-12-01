@@ -37,6 +37,12 @@ The game plays them by file name (`Sfx.Play("slash")`), so a better `slash.wav` 
 - `trunk_enemies.py` (Dec 2): the Trunk's Heartwood Borer (32×24: idle, windup, lunge, emerge, burrow, stunned), Amber
   Slug (40×28: idle, rear, spit) and Shellback Snail (36×28: idle, tuck, windup, jab, stunned). Same flow: `tr_meta.json`,
   `tr_preview.png`.
+- `roots_enemies.py` (Nov 30, placeholder): Cave Cricket (28×20: idle, crouch, leap, dazed) and the Giant Earthworm's head
+  (18×16: idle, breach; the game draws its segments). Same flow: `ro_meta.json`, `ro_preview.png`. The Rat King reuses
+  the Ronin Rat art.
+- `queen_harvestman.py` (Nov 30, placeholder): the Termite Queen (72×56: idle, screech, brood, spit, pulse, rest), her
+  Termite Worker (16×12: idle, walk) and the Harvestman (40×24: idle, walk). Same flow: `qh_meta.json`, `qh_preview.png`.
+  Aseprite CLI on this machine: `~/src/aseprite/build/bin/aseprite`.
 - `make_enemy_tags.lua` builds one enemy file from its PNGs. Parameters are dir, name, out, w, h, frames, dur (comma
   list), pal (comma list of hex colors) and tags (`idle:1-2,windup:3-3`).
 
@@ -57,6 +63,11 @@ grids in one palette. `python3 Tools/Art/Items/item_icons.py Assets/_Project/Art
 optional contact sheet); then *Raccooninja ▸ Build Upgrade Items* attaches them. Props (bath, totem, firefly
 shopkeep) work the same way in `Art/Props/`.
 
+## Flyer pathing test: `Tests/FlyNav/`
+`cd Tools/Tests/FlyNav && DOTNET_ROLL_FORWARD=Major dotnet run -c Release`. Builds the flyer grid (`AI/FlyGrid.cs`) of every
+mock-up room from `Tools/Rooms/rooms*.json` for a crow-sized body and checks open air isn't split up, A* agrees with the
+cost field, and every path leg is clear. Run `rooms.py` / `rooms2.py` first if layouts changed.
+
 ## Generation tests: `Tests/LayoutV3/`
 Stress test for the V3 (corridor) generator, run outside Unity:
 `cd Tools/Tests/LayoutV3 && DOTNET_ROLL_FORWARD=Major dotnet run -c Release`. It builds 10,000 floors per profile and checks
@@ -71,8 +82,8 @@ prints every room and corridor and writes `repro.txt` for drawing. Used Nov 28 t
 **Real-room mode:** `ROOMS=<file> DOTNET_ROLL_FORWARD=Major dotnet run -c Release` runs 10,000 Canopy floors with the
 project's own rooms instead of synthetic ones, and reports unsolvable floors, how often each room appears and which
 rooms end floors. The file lists each room as `T <name> <width> <height>` followed by one `E <side> <start> <length>
-<reachable>` line per door (side: 1 up, 2 down, 4 left, 8 right; start = the door's lowest tile for side doors, its
-leftmost tile for top/bottom doors).
+<reachable> <needs>` line per door (side: 1 up, 2 down, 4 left, 8 right; start = the door's lowest tile for side doors, its
+leftmost tile for top/bottom doors; needs = a gated door's `MoveNeed` flags, 0 = none).
 
 **Export the real rooms:** `python3 Tools/Tests/LayoutV3/export_rooms.py Floor_1 > <scratch>/canopy.txt` (from the repo
 root) writes that file from the floor asset's room list and the prefabs (size, weight, types, doors). Rooms that are
@@ -114,7 +125,10 @@ pogo orbs). Run from a scratch folder:
 - `enemy_fit.py` checks each mock-up room's enemy types and markers against what those enemies need (surface
   width, headroom, charge lanes, stalks a walker can't cross, Wasp Nest in slashing reach). `--map` prints layouts.
 - `hand_rooms.py` (from `Tools/Rooms/`) runs the same check on your **hand-painted** rooms, read straight from the
-  prefabs (`--map` prints the grid): it reports surfaces you can't reach without a double jump.
+  prefabs (`--map` prints the grid): it reports surfaces you can't reach without a double jump. **Gated doors**
+  (*with items* ticked on a door in the HandRoom inspector) must *not* be reachable with the base moves ("gate too easy"), you
+  must be able to drop back down from them, and surfaces only reachable from them don't count as unreachable.
+  Mock-ups can't have gated doors yet (`gen_cs.py` stops with an error): paint those rooms by hand.
 - `python3 <project>/Tools/Rooms/gen_cs.py` writes the layouts into `Assets/_Project/Scripts/Editor/RoomMockups.cs`.
 Then in Unity: *Room Tools ▸ Build Mockup Rooms* (missing ones) or *Rebuild All Mockup Rooms*.
 

@@ -10,8 +10,12 @@ class P {
       for (int cy=0; cy<ch; cy++) foreach (int s in Two()) { int yb=(ch-1-cy)*16+1+5*s; t.Exits.Add(new ExitV3{Side=Side.Right,A=yb,Len=3,Door=door++}); }
       for (int cx=0; cx<cw; cx++) { t.Exits.Add(new ExitV3{Side=Side.Up,A=cx*24+10,Len=4,Reachable=false,Door=door++});
         foreach (int s in Two()) t.Exits.Add(new ExitV3{Side=Side.Down,A=cx*24+3+7*s,Len=4,Door=door++}); }
+      // some high side doors are gated (need an ability): only a secret room may be led through them
+      foreach (var e in t.Exits) if ((e.Side==Side.Left||e.Side==Side.Right) && (e.A-1)%16==10 && rng.Next(3)==0) { e.Reachable=false; e.Needs=MoveNeed.DoubleJump; }
       list.Add(t);
     }
+    // the dedicated 1x1 secret nook (floor-level doors on both sides)
+    { var t = new TemplateV3{W=24,H=16,Allowed=RoomTypeMask.Secret}; t.Exits.Add(new ExitV3{Side=Side.Left,A=1,Len=3,Door=0}); t.Exits.Add(new ExitV3{Side=Side.Right,A=1,Len=3,Door=1}); list.Add(t); }
     // tall hand-made-style rooms: 16x24 and 16x48
     foreach (int h in new[]{24,48}) { var t = new TemplateV3{W=16,H=h}; int d=0;
       for (int yb=1; yb+3<=h-1; yb+=5) { t.Exits.Add(new ExitV3{Side=Side.Left,A=yb,Len=3,Door=d++}); t.Exits.Add(new ExitV3{Side=Side.Right,A=yb,Len=3,Door=d++}); }
@@ -32,7 +36,7 @@ class P {
         if (p.Length > 6) t.Idea = string.Join(" ", p.Skip(6));
         Names[t] = p[1]; list.Add(t); d=0; }
       else if (p[0]=="M") t.CanMirror = p[1]=="1"; // "M 0": symmetric, the game doesn't mirror it
-      else if (p[0]=="E") t.Exits.Add(new ExitV3{ Side=(Side)int.Parse(p[1]), A=int.Parse(p[2]), Len=int.Parse(p[3]), Reachable=p[4]=="1", Door=d++ });
+      else if (p[0]=="E") t.Exits.Add(new ExitV3{ Side=(Side)int.Parse(p[1]), A=int.Parse(p[2]), Len=int.Parse(p[3]), Reachable=p[4]=="1", Needs=p.Length>5?(MoveNeed)int.Parse(p[5]):MoveNeed.None, Door=d++ });
     }
     // the game also uses asymmetric rooms flipped (MIRROR=0 to turn off, like FloorConfig.mirrorRooms)
     if (Environment.GetEnvironmentVariable("MIRROR") != "0") {
@@ -124,7 +128,7 @@ class P {
       return;
     }
     foreach (var (name, rooms, zones) in new[]{("Canopy",9,false),("Trunk",11,true)}) {
-      int N=10000, fails=0, nulls=0; double totalRooms=0, area=0; var kinds=new Dictionary<CorridorKind,int>(); int shinies=0, enemies=0, ropes=0;
+      int N=10000, fails=0, nulls=0; double totalRooms=0, area=0; var kinds=new Dictionary<CorridorKind,int>(); int shinies=0, enemies=0, ropes=0, gatedSecrets=0;
       var roleCount=new Dictionary<RoomType,int>(); var sw=System.Diagnostics.Stopwatch.StartNew();
       for (int seed=0; seed<N; seed++) {
         var temps = Templates(seed % 50);
@@ -137,6 +141,10 @@ class P {
         // rooms don't overlap
         for (int i=0;i<L.Rooms.Count;i++) for (int j=i+1;j<L.Rooms.Count;j++) if (L.Rooms[i].Rect.Grow(1).Overlaps(L.Rooms[j].Rect)) err="rooms touch/overlap";
         foreach (var c in L.Corridors) {
+          // gated doors only ever lead to a secret room (never the path, never a required room)
+          if (c.Gated) { gatedSecrets++; if (!c.ExitA.Gated || c.B.Type!=RoomType.Secret || c.B.OnPath) err="gated link not into a secret room"; }
+          else if (c.ExitA.Gated) err="gated door used for a non-secret link";
+          if (!(c.A.OnPath && c.B.OnPath) && c.ExitB.Gated) err="branch entered through a gated door";
           kinds.TryGetValue(c.Kind, out int k); kinds[c.Kind]=k+1; if (c.HasShinies) shinies++; if (c.HasEnemy) enemies++; ropes += c.Ropes.Count;
           foreach (var r in L.Rooms) foreach (var it in c.Interior) if (it.Overlaps(r.Rect)) err=$"corridor interior inside room {r.Id}";
           foreach (var r in L.Rooms) if (r!=c.A && r!=c.B && c.Bounds.Overlaps(r.Rect)) err="corridor walls inside another room";
@@ -168,7 +176,7 @@ class P {
             if (c.Kind!=CorridorKind.Drop) { int fa=c.A.Y+c.ExitA.A, fb=c.B.Y+c.ExitB.A; if (fb>fa) err="main path goes up"; }
           } else {
             if (!c.TwoWay) err="branch corridor one-way";
-            if (!c.ExitB.Reachable || !c.ExitA.Reachable) err="branch exit unreachable";
+            if (!c.ExitB.Reachable || (!c.ExitA.Reachable && !c.Gated)) err="branch exit unreachable";
             if (c.Kind==CorridorKind.Shaft && c.Ropes.Count==0) err="branch shaft without rope";
             // a rope must end at a plank you can climb onto (a rope ending in open air left players stuck, Nov 28)
             foreach (var rp in c.Ropes) if (!c.Planks.Any(pk => pk.y + 1 == rp.yMax && rp.x >= pk.x && rp.x < pk.xMax)) err="rope doesn't end at a plank";
@@ -182,7 +190,7 @@ class P {
       }
       int ok=N-nulls; int totalCor = kinds.Values.Sum();
       Console.WriteLine($"{name}: failures {fails}, unsolvable {nulls}/{N}, rooms avg {totalRooms/ok:F1}, map area avg {area/ok:F0} tiles, {sw.ElapsedMilliseconds/(double)N:F2} ms/floor");
-      Console.WriteLine("  corridors: "+string.Join(", ", kinds.Select(k=>$"{k.Key} {100.0*k.Value/totalCor:F0}%"))+$", shinies {shinies}, enemies {enemies}, ropes {ropes}");
+      Console.WriteLine("  corridors: "+string.Join(", ", kinds.Select(k=>$"{k.Key} {100.0*k.Value/totalCor:F0}%"))+$", shinies {shinies}, enemies {enemies}, ropes {ropes}, gated secrets {gatedSecrets/(double)ok:F2}/floor");
       Console.WriteLine("  roles/floor: "+string.Join(", ", roleCount.OrderBy(k=>k.Key).Select(k=>$"{k.Key} {k.Value/(double)ok:F2}")));
     }
   }

@@ -5,10 +5,18 @@ PLANK = set('_+/\\')  # planks and stair ramps (/ rises right, \ rises left): st
 ROPE = set('|+')
 from collections import deque
 
-def check(room, opening):
+def check(room, opening, gated=None):
+    """gated: extra gated side doors as (side, cells, needs). A mock-up door tuple with a 5th item (needs, e.g.
+    'DoubleJump') is gated too. A gated door must NOT be reachable with the base moves (else the gate is too easy); you
+    must be able to get back down from it; surfaces only reachable from it are fine (they're behind the gate)."""
     g, W, H = room.g, room.W, room.H
     def c(x, y): return g[y][x] if 0 <= x < W and 0 <= y < H else '#'
-    doorcells = {cc for d in room.doors for cc in opening(room, *d)}
+    gated = list(gated or [])
+    plain = []
+    for d in room.doors:
+        if len(d) > 4 and d[4]: gated.append((d[0], opening(room, *d[:4]), d[4]))
+        else: plain.append(tuple(d[:4]))
+    doorcells = {cc for d in plain for cc in opening(room, *d)} | {cc for _, cells, _ in gated for cc in cells}
     def cell(x, y):
         if (x, y) in doorcells: return ' '
         return c(x, y)
@@ -82,7 +90,18 @@ def check(room, opening):
     if P is None or P not in S: issues.append(f'player spawn not standing: {P}'); return issues
     R = reach(P)
     door_stands = []
-    for d in room.doors:
+    behind = set()  # surfaces you only reach from a gated door
+    for side, cells, needs in gated:
+        if side not in ('Left', 'Right'): issues.append(f'gated {side} door: only side doors can be gated'); continue
+        x = 1 if side == 'Left' else W - 2
+        yb = min(y for _, y in cells)
+        st = (x, yb) if (x, yb) in S else (x, yb - 1)
+        if st not in S: issues.append(f'gated {side} door (needs {needs}): no floor at the door ({st})'); continue
+        if st in R: issues.append(f'gated {side} door (needs {needs}) is reachable with the base moves: the gate is too easy')
+        G = reach(st)
+        behind |= G
+        if P not in G: issues.append(f'gated {side} door (needs {needs}): you can\'t get back down to the spawn from it')
+    for d in plain:
         side = d[0]
         cells = opening(room, *d)
         if side in ('Left', 'Right'):
@@ -109,7 +128,7 @@ def check(room, opening):
         if P not in reach(st): issues.append(f'{d}: can\'t get back to the spawn from this door')
     # markers
     for (letter, x, y, ch, *_) in room.spawns:
-        if letter in 'knxv': continue  # flyers (crows, nest, bat roost)
+        if letter in 'knxvt': continue  # flyers (crows, nest, bat roost) and the Harvestman (on the back wall)
         # caterpillars spawn latched to the nearest surface: a marker against a wall or under a ceiling is fine (Nov 29)
         if letter == 'c' and any(room.g[y + dy][x + dx] in SOLID for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
                                  if 0 <= x + dx < room.W and 0 <= y + dy < room.H): continue
@@ -117,6 +136,6 @@ def check(room, opening):
         elif (x, y) not in R: issues.append(f'marker {letter} at ({x},{y}) not reachable from the spawn (a locked fight '
                                             f'could need a double jump)')
     # any surface a walker could be placed on but you can't reach (enemies can be spawned on any standing spot)
-    lost = sorted(S - R)
+    lost = sorted(S - R - behind)
     if lost: issues.append(f'{len(lost)} standing spots unreachable, e.g. {lost[:4]}')
     return issues

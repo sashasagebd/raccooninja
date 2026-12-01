@@ -1,4 +1,4 @@
-"""Reachability check for the hand-painted rooms (Prefabs/RoomsV2/Hand/*.prefab), read straight from the prefab YAML.
+"""Reachability check for the hand-painted rooms (Prefabs/Rooms/<area>/Finished/*.prefab), read straight from the prefab YAML.
 Run from Tools/Rooms:  python3 hand_rooms.py [--map] [prefab ...]
 Tilemaps (Solid, Hazards, Ropes; Decor and LockSpikes ignored) become the same letter grid the mock-up checker uses,
 then reach.check runs from the player spawn and reports surfaces you can't reach (an enemy spawned there would
@@ -112,14 +112,38 @@ def overlapping_doors(path):
     return out
 
 
+def gated_doors(path):
+    """Baked gated side doors (reachable off, needs set) as (side, cells, needs) for reach.check."""
+    y = open(path).read()
+    tpl = y[y.index('allowedTypes:'):]
+    cells = tuple(int(v) for v in re.search(r'sizeInCells: \{x: (\d+), y: (\d+)\}', tpl).groups())
+    cs = re.search(r'customSize: \{x: (\d+), y: (\d+)\}', tpl)
+    W = int(cs.group(1)) if cs and cs.group(1) != '0' else cells[0] * 24
+    doors_txt = tpl[tpl.index('doors:'):tpl.index('enemyTypes:') if 'enemyTypes:' in tpl else None]
+    out = []
+    for m in re.finditer(r'- cell: \{x: (\d+), y: (\d+)\}\s+side: (\d+)\s+slot: (\d+)\s+reachable: (\d)\s+blocker: [^\n]+\s+'
+                         r'free: (\d)\s+opening:\s+serializedVersion: 2\s+x: ([-\d.]+)\s+y: ([-\d.]+)\s+width: ([-\d.]+)\s+'
+                         r'height: ([-\d.]+)\s+needs: (\d+)', doors_txt):
+        cx, cy, side, slot, reach_, free = (int(v) for v in m.groups()[:6])
+        needs = int(m.group(11))
+        if reach_ or not needs or side not in (4, 8): continue
+        oy, oh = float(m.group(8)), float(m.group(10))
+        if not free: oy, oh = (cells[1] - 1 - cy) * 16 + 1 + slot * 5, 3.5
+        x = 0 if side == 4 else W - 1
+        out.append(('Left' if side == 4 else 'Right', [(x, yy) for yy in range(int(oy), int(oy + oh))],
+                    'items'))
+    return out
+
+
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    paths = args or sorted(glob.glob(os.path.join(ROOT, 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab')))
+    paths = args or sorted(glob.glob(os.path.join(ROOT, 'Assets/_Project/Prefabs/Rooms/*/Finished/*.prefab')) +
+                           glob.glob(os.path.join(ROOT, 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab')))  # (before the Nov 30 move)
     for p in paths:
         r = HandRoom(p)
         r.spawns = []  # markers can sit at flyer heights; the unreachable-surface check covers walkers
         r.doors = []   # hand rooms hold every door slot (the unused ones get blockers), so only check surfaces
-        iss = check(r, opening) + overlapping_doors(p)
+        iss = check(r, opening, gated_doors(p)) + overlapping_doors(p)
         print(('OK  ' if not iss else 'FIX ') + r.name, f'{r.W}x{r.H}', *(['\n     - ' + i for i in iss] if iss else []))
         if '--map' in sys.argv:
             import reach

@@ -57,6 +57,12 @@ namespace Raccooninja
             nextTryAt = Time.time + Random.Range(0.8f, 1.6f);
         }
 
+        protected override void Start()
+        {
+            base.Start();
+            PassThroughPlanks();
+        }
+
         protected override Vector2 Think(Vector2 v, float now)
         {
             if (!player) return Vector2.MoveTowards(v, Vector2.zero, acceleration * Dt);
@@ -68,8 +74,8 @@ namespace Raccooninja
                     angle += orbitSpeed * (frenzied ? frenzyMultiplier : 1f) * Dt;
                     float r = orbitRadius + Mathf.Sin(now * 2.3f + angle) * 0.8f; // loose, wobbly circle
                     Vector2 goal = (Vector2)player.position + new Vector2(Mathf.Cos(angle) * r, Mathf.Abs(Mathf.Sin(angle)) * r * 0.7f + 1f);
-                    v = Steer(v, goal - pos);
-                    if (now >= nextTryAt && CanSeePlayer() && DistanceToPlayer < 7f)
+                    v = FlyTo(v, FreeSpotNear(goal), flySpeed, acceleration); // orbit points inside walls get pushed out
+                    if (now >= nextTryAt && DistanceToPlayer < 7f && FlyLineClear(pos, player.position))
                     {
                         nextTryAt = now + 0.3f;
                         bool go = nest && !nest.IsDead ? nest.TryDart() : now >= nextSoloDartAt;
@@ -90,7 +96,7 @@ namespace Raccooninja
 
                 case State.Dart:
                     v = dartDir * dartSpeed;
-                    if (now >= stateUntil || Physics2D.Raycast(pos, dartDir, 0.5f, groundMask))
+                    if (now >= stateUntil || !FlyLineClear(pos, pos + dartDir * 0.5f))
                     {
                         state = State.Recover;
                         stateUntil = now + recoverTime;
@@ -107,12 +113,6 @@ namespace Raccooninja
             if (Mathf.Abs(v.x) > 0.2f && state != State.Aim) Face(v.x > 0 ? 1 : -1);
             else if (state == State.Aim) FacePlayer();
             return v;
-        }
-
-        private Vector2 Steer(Vector2 v, Vector2 to)
-        {
-            Vector2 desired = to.sqrMagnitude > 0.01f ? to.normalized * Mathf.Min(flySpeed, to.magnitude * 3f) : Vector2.zero;
-            return Vector2.MoveTowards(v, desired, acceleration * Dt);
         }
 
         protected override void ApplyKnockback(DamageInfo info, float kb)

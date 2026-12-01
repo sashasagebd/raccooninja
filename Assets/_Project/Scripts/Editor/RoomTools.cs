@@ -21,11 +21,21 @@ namespace Raccooninja.EditorTools
     /// </summary>
     public static class RoomTools
     {
-        public const string HandDir = "Assets/_Project/Prefabs/RoomsV2/Hand";
-        /// <summary>Mock-up rooms made by Build Mockup Rooms (hand-room style, edit them like your own).</summary>
-        public const string MockupDir = "Assets/_Project/Prefabs/RoomsV2/Mockups";
+        /// <summary>Rooms by area (Nov 30): Rooms/&lt;Canopy|Trunk|Roots&gt;/Finished (your rooms) and /Mockups
+        /// (generated placeholders from Build Mockup Rooms; edit them like your own).</summary>
+        public const string RoomsRoot = "Assets/_Project/Prefabs/Rooms";
+        public static readonly string[] Areas = { "Canopy", "Trunk", "Roots" };
+        public static string AreaOf(RoomBiome b) => b switch { RoomBiome.Canopy => "Canopy", RoomBiome.Roots => "Roots", _ => "Trunk" };
+        /// <summary>Does this floor use rooms of this biome? (Roots floors: Roots rooms; Trunk floors: Trunk inside/outcrop.)</summary>
+        public static bool FloorWants(FloorConfig f, RoomBiome b) =>
+            b == RoomBiome.Roots ? f.isRoots : !f.isRoots && (b == RoomBiome.Canopy ? !f.useTrunkZones : f.useTrunkZones);
+        public static string FinishedDir(RoomBiome b) => $"{RoomsRoot}/{AreaOf(b)}/Finished";
+        public static string MockupDirFor(RoomBiome b) => $"{RoomsRoot}/{AreaOf(b)}/Mockups";
+        /// <summary>Before Reorganize Room Folders (still searched so nothing goes missing).</summary>
+        public const string OldHandDir = "Assets/_Project/Prefabs/RoomsV2/Hand", OldMockupDir = "Assets/_Project/Prefabs/RoomsV2/Mockups";
         /// <summary>Every folder holding hand-made-style rooms (baked, registered and tested the same way).</summary>
-        public static readonly string[] HandDirs = { HandDir, MockupDir };
+        public static readonly string[] HandDirs = Areas.SelectMany(a => new[] { $"{RoomsRoot}/{a}/Finished", $"{RoomsRoot}/{a}/Mockups" })
+                                                        .Concat(new[] { OldHandDir, OldMockupDir }).ToArray();
         internal static string[] ExistingHandDirs => HandDirs.Where(AssetDatabase.IsValidFolder).ToArray();
         private const string TileDir = "Assets/_Project/Art/Canopy/RoomTiles";
         private const string ArtTiles = "Assets/_Project/Art/Canopy/Tiles";
@@ -124,11 +134,12 @@ namespace Raccooninja.EditorTools
 
         /// <param name="size">Size in 24×16 cells (grid rooms).</param>
         /// <param name="customTiles">Non-zero: any size in tiles (e.g. 16×24), V3 only; doors are free openings.</param>
-        /// <param name="dir">Folder for the prefab (default: the Hand folder).</param>
+        /// <param name="dir">Folder for the prefab (default: the area's Finished folder).</param>
         /// <param name="open">Open it in prefab mode with the Tile Palette (off for batch builders).</param>
         public static string CreateRoom(string name, Vector2Int size, RoomBiome biome, string idea, Vector2Int customTiles = default,
-                                        string dir = HandDir, bool open = true)
+                                        string dir = null, bool open = true)
         {
+            dir ??= FinishedDir(biome);
             bool custom = customTiles != Vector2Int.zero;
             if (custom) size = new Vector2Int(Mathf.Max(1, Mathf.RoundToInt(customTiles.x / 24f)), Mathf.Max(1, Mathf.RoundToInt(customTiles.y / 16f)));
             var tiles = EnsureTiles();
@@ -279,6 +290,7 @@ namespace Raccooninja.EditorTools
         {
             RoomBiome.TrunkInside => new Color(0.8f, 0.62f, 0.45f),
             RoomBiome.TrunkOutcrop => new Color(0.85f, 1f, 0.8f),
+            RoomBiome.Roots => new Color(0.55f, 0.6f, 0.95f), // (placeholder) blue-violet, underground
             _ => Color.white,
         };
 
@@ -574,7 +586,8 @@ namespace Raccooninja.EditorTools
                     ? GreyboxSetup.SkinBox($"Blocker_{m.side}_{m.cell.x}_{m.cell.y}_s{m.slot}", blockers, o.position, o.size, blockerSprite, ground, true, 1)
                     : Box($"Blocker_{m.side}", blockers, o, ground, false);
                 template.doors.Add(new RoomTemplate2.Door { cell = m.cell, side = m.side, slot = m.slot, reachable = m.reachable, blocker = b,
-                                                            free = m.free, opening = m.free ? m.opening : default });
+                                                            free = m.free, opening = m.free ? m.opening : default,
+                                                            needs = m.reachable ? MoveNeed.None : m.needs });
             }
 
             // overlapping doors on one side: a closed one's blocker would cover the open one (Nov 29: a 1-tile exit hole)
@@ -744,7 +757,7 @@ namespace Raccooninja.EditorTools
                 f.v2OutsideTemplates.Remove(room);
                 f.v2Templates.RemoveAll(t => t == null);        // rooms deleted or rebuilt since
                 f.v2OutsideTemplates.RemoveAll(t => t == null);
-                bool wants = biome == RoomBiome.Canopy ? !f.useTrunkZones : f.useTrunkZones;
+                bool wants = FloorWants(f, biome);
                 if (wants && !IsShelved(room))
                 {
                     var list = biome == RoomBiome.TrunkOutcrop ? f.v2OutsideTemplates : f.v2Templates;
@@ -766,7 +779,7 @@ namespace Raccooninja.EditorTools
                 var room = go ? go.GetComponent<RoomTemplate2>() : null;
                 if (hand == null || room == null || !hand.baked) continue;
                 if (hand.shelved) { f.v2Templates.Remove(room); f.v2OutsideTemplates.Remove(room); continue; }
-                bool wants = hand.biome == RoomBiome.Canopy ? !f.useTrunkZones : f.useTrunkZones;
+                bool wants = FloorWants(f, hand.biome);
                 if (!wants) continue;
                 var list = hand.biome == RoomBiome.TrunkOutcrop ? f.v2OutsideTemplates : f.v2Templates;
                 if (!list.Contains(room)) list.Add(room);
@@ -817,7 +830,7 @@ namespace Raccooninja.EditorTools
             var floors = AssetDatabase.FindAssets("t:FloorConfig", new[] { GreyboxSetup.FloorDir })
                 .Select(g => AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(g)))
                 .Where(f => f).OrderBy(f => f.name).ToList();
-            return floors.FirstOrDefault(f => biome == RoomBiome.Canopy ? !f.useTrunkZones : f.useTrunkZones) ?? floors.FirstOrDefault();
+            return floors.FirstOrDefault(f => FloorWants(f, biome)) ?? floors.FirstOrDefault();
         }
 
         private static void EnsureTestScene()
@@ -852,6 +865,54 @@ namespace Raccooninja.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorSceneManager.SaveScene(scene);
             GreyboxSetup.ApplyPixelCamera(TestScenePath);
+        }
+
+        /// <summary>
+        /// Nov 30: moves every room into Rooms/&lt;area&gt;/Finished (hand-made) or /Mockups (generated placeholders), deletes
+        /// the old generated greybox rooms (RoomsV2/Trunk_*, Outcrop_*) and drops them from the floors. Moving keeps every
+        /// reference (floors, scenes). Safe to run again.
+        /// </summary>
+        [MenuItem("Raccooninja/Room Tools/Reorganize Room Folders", priority = 20)]
+        public static void ReorganizeFolders()
+        {
+            if (PrefabStageUtility.GetCurrentPrefabStage() != null) StageUtility.GoToMainStage();
+            foreach (string a in Areas) { EnsureFolder($"{RoomsRoot}/{a}/Finished"); EnsureFolder($"{RoomsRoot}/{a}/Mockups"); }
+            int moved = 0, deleted = 0;
+            foreach (var (from, mockups) in new[] { (OldHandDir, false), (OldMockupDir, true) })
+            {
+                if (!AssetDatabase.IsValidFolder(from)) continue;
+                foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { from }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    var hand = AssetDatabase.LoadAssetAtPath<GameObject>(path).GetComponent<HandRoom>();
+                    RoomBiome biome = hand != null ? hand.biome : RoomBiome.Canopy;
+                    string to = $"{(mockups ? MockupDirFor(biome) : FinishedDir(biome))}/{Path.GetFileName(path)}";
+                    string err = AssetDatabase.MoveAsset(path, to);
+                    if (string.IsNullOrEmpty(err)) moved++; else Debug.LogWarning($"Couldn't move {path}: {err}");
+                }
+            }
+            const string oldRoot = "Assets/_Project/Prefabs/RoomsV2";
+            if (AssetDatabase.IsValidFolder(oldRoot))
+                foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { oldRoot }))
+                {
+                    string path = AssetDatabase.GUIDToAssetPath(guid);
+                    string file = Path.GetFileName(path);
+                    if (Path.GetDirectoryName(path).Replace('\\', '/') != oldRoot) continue;
+                    if (!file.StartsWith("Trunk_") && !file.StartsWith("Outcrop_")) continue;
+                    if (AssetDatabase.DeleteAsset(path)) deleted++;
+                }
+            foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig"))
+            {
+                var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
+                if (f == null) continue;
+                f.v2Templates.RemoveAll(t => t == null);
+                f.v2OutsideTemplates.RemoveAll(t => t == null);
+                EditorUtility.SetDirty(f);
+            }
+            foreach (string dir in new[] { OldHandDir, OldMockupDir, oldRoot })
+                if (AssetDatabase.IsValidFolder(dir) && AssetDatabase.FindAssets("", new[] { dir }).Length == 0) AssetDatabase.DeleteAsset(dir);
+            AssetDatabase.SaveAssets();
+            Debug.Log($"Room folders: moved {moved} rooms into {RoomsRoot}/<area>/Finished|Mockups, deleted {deleted} old greybox rooms.");
         }
 
         private static void EnsureFolder(string path)

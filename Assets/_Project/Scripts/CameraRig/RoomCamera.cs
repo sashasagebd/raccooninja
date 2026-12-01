@@ -35,6 +35,26 @@ namespace Raccooninja
         private Vector3 basePosition;
         private float velX, velY;
         private float lookCurrent, lookVel;
+        private Rect? fixedBounds;
+
+        /// <summary>Keep the camera inside these bounds instead of the current room's (the lobby). Snaps there.</summary>
+        public void SetFixedBounds(Rect bounds)
+        {
+            fixedBounds = bounds;
+            if (target == null || cam == null) return;
+            lookCurrent = lookVel = velX = velY = 0f;
+            basePosition = Clamp(Desired(), bounds);
+            transform.position = basePosition;
+        }
+
+        public void ClearFixedBounds() => fixedBounds = null;
+
+        /// <summary>Carry on from wherever the camera is now (something else moved it, e.g. the cold open), smoothly.</summary>
+        public void SyncToCurrent()
+        {
+            lookCurrent = lookVel = velX = velY = 0f;
+            basePosition = transform.position;
+        }
 
         private void Awake()
         {
@@ -69,12 +89,12 @@ namespace Raccooninja
             return new Vector3(p.x + lookCurrent, p.y + verticalOffset, transform.position.z);
         }
 
-        private Vector3 Clamp(Vector3 p, Room room)
+        private Vector3 Clamp(Vector3 p, Room room) => room == null ? p : Clamp(p, room.Bounds);
+
+        private Vector3 Clamp(Vector3 p, Rect b)
         {
-            if (room == null) return p;
             float halfH = cam.orthographicSize;
             float halfW = halfH * cam.aspect;
-            Rect b = room.Bounds;
             p.x = b.width <= halfW * 2f ? b.center.x : Mathf.Clamp(p.x, b.xMin + halfW, b.xMax - halfW);
             p.y = b.height <= halfH * 2f ? b.center.y : Mathf.Clamp(p.y, b.yMin + halfH, b.yMax - halfH);
             return p;
@@ -88,7 +108,8 @@ namespace Raccooninja
             float lookTarget = Mathf.Abs(v.x) > lookAheadMinSpeed ? Mathf.Sign(v.x) * lookAhead : lookCurrent;
             lookCurrent = Mathf.SmoothDamp(lookCurrent, lookTarget, ref lookVel, lookAheadSmoothTime);
 
-            Vector3 goal = Clamp(Desired(), generator ? generator.CurrentRoom : null);
+            Vector3 goal = fixedBounds.HasValue ? Clamp(Desired(), fixedBounds.Value)
+                : Clamp(Desired(), generator ? generator.CurrentRoom : null);
             float ySmooth = v.y < -fastFallSpeed ? fallingSmoothTimeY : smoothTimeY;
             basePosition.x = Mathf.SmoothDamp(basePosition.x, goal.x, ref velX, smoothTimeX);
             basePosition.y = Mathf.SmoothDamp(basePosition.y, goal.y, ref velY, ySmooth);

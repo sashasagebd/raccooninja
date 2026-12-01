@@ -88,6 +88,9 @@ namespace Raccooninja
         public const float AlertRadius = 6f;
         /// <summary>×damage of the first slash on an enemy that hasn't noticed you.</summary>
         public const float SneakAttackMultiplier = 2f;
+        /// <summary>Sneak attacks are off (Nov 30): the first enemy to notice you alerts the whole room. Kept for possible
+        /// stealth rooms later (GameDesign §4).</summary>
+        public const bool SneakAttacks = false;
 
         /// <summary>False while it can't notice you by sight (a hidden Mantis keeps its ambush).</summary>
         protected virtual bool CanNotice => true;
@@ -115,7 +118,25 @@ namespace Raccooninja
                                new Color(1f, 0.85f, 0.25f, 1f), 0.55f, 0f, 30);
             }
             if (spread) ShoutToAllies();
+            AlertRoom();
         }
+
+        /// <summary>Nov 30: once one enemy notices you, the whole room does (a beat apart, so the "!" ripple reads).</summary>
+        private void AlertRoom()
+        {
+            foreach (var o in AllActive)
+            {
+                if (o == this || o.IsDead || o.IsAlerted) continue;
+                bool sameRoom = room ? o.room == room : Vector2.Distance(o.transform.position, transform.position) < 20f;
+                if (sameRoom) o.AlertIn(Random.Range(0.1f, 0.3f));
+            }
+        }
+
+        /// <summary>
+        /// May fire at you: it sees you, or (while shots pass through solids, Nov 30) it's alerted and knows where you are,
+        /// so hiding behind cover doesn't stop ranged enemies.
+        /// </summary>
+        protected bool CanShootPlayer() => player && (EnemyProjectile.PassThroughSolids && IsAlerted || CanSeePlayer());
 
         /// <summary>Alerted from outside (a later wave, the room's wake-up timer): no shout.</summary>
         public void AlertNow() => BecomeAlerted(spread: false);
@@ -153,7 +174,7 @@ namespace Raccooninja
         /// <summary>The first slash on an enemy that hasn't noticed you deals ×2 (decided Nov 30, testing).</summary>
         private float SneakScale(DamageInfo info)
         {
-            if (IsAlerted || sneakUsed || !info.IsSlash || info.SourceTeam != Team.Player) return 1f;
+            if (!SneakAttacks || IsAlerted || sneakUsed || !info.IsSlash || info.SourceTeam != Team.Player) return 1f;
             sneakUsed = true;
             Vector2 at = bodyCollider ? (Vector2)bodyCollider.bounds.center : (Vector2)transform.position;
             FxSprite.Ring(at, 1.4f, new Color(1f, 0.85f, 0.3f, 0.9f), 0.3f);

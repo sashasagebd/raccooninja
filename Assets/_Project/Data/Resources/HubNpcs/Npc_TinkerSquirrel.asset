@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1652c32d7ac4d54aba75287622d65dbe, type: 3}
+  m_Name: Npc_TinkerSquirrel
+  m_EditorClassIdentifier: Assembly-CSharp::Raccooninja.HubNpcDef
+  id: TinkerSquirrel
+  displayName: Tinker
+  idleFrames: []
+  idleFps: 3
+  bodyColor: {r: 0.72, g: 0.42, b: 0.2, a: 1}
+  accentColor: {r: 0.95, g: 0.85, b: 0.7, a: 1}
+  size: {x: 1, y: 1.2}
+  bushyTail: 1
+  faceLeft: 1
+  talks:
+  - when: 0
+    bubbles:
+    - You! The cage-opener! I'd have chewed through those bars eventually. Probably.
+    - Name's Tinker. I fix things. Build things. Sometimes explode things.
+    - This workbench needs parts. Bosses hoard Trash Tokens. Bring me some and I'll build you something nice.
+  - when: 1
+    bubbles:
+    - Ouch. You look like a dropped acorn.
+    - If you find any good junk down there, bring it up. Everything's useful to somebody.
+  - when: 2
+    bubbles:
+    - You beat a boss? Did it drop anything shiny? Anything token-y?
+  - when: 3
+    bubbles:
+    - All the way down and back up! I'm putting that on a plaque. Once I build a plaque.
+  - when: 4
+    bubbles:
+    - Bring me Trash Tokens and I'll smith you something to start your next run with. One at a time, mind!
+  - when: 4
+    bubbles:
+    - The old badger says I talk too much. I say he naps too much.
+  - when: 4
+    bubbles:
+    - Down in the Trunk the borers chew through everything. Some of those walls are hollow, you know.

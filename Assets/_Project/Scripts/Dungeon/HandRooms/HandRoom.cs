@@ -5,7 +5,7 @@ using UnityEngine.Tilemaps;
 namespace Raccooninja
 {
     /// <summary>Which floors a hand-made room is used on.</summary>
-    public enum RoomBiome { Canopy, TrunkInside, TrunkOutcrop }
+    public enum RoomBiome { Canopy, TrunkInside, TrunkOutcrop, Roots } // (append only: serialized)
 
     /// <summary>
     /// Marks a hand-painted room (made with Raccooninja ▸ Room Tools ▸ New V2 Room). Holds the paint layers and door

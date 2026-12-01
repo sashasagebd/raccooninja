@@ -20,7 +20,7 @@ namespace Raccooninja
         public float explodeRadius;
         [Tooltip("Degrees per second the projectile turns toward the player. 0 = no homing.")]
         public float homing;
-        [Tooltip("> 0: the player can slash it apart (this many hits).")]
+        [Tooltip("> 0: the player can slash it apart (this many hits), with Arrow Cutter (Dec 2: not in the base kit).")]
         public int health;
         [Tooltip("The player can pogo off it with a down-slash, which pops it harmlessly.")]
         public bool pogoable;
@@ -28,7 +28,7 @@ namespace Raccooninja
         public float webSeconds;
         [Tooltip("Landing on a floor leaves a sticky web patch (slashable).")]
         public bool webPatch;
-        [Tooltip("Anyone can parry it (not just with Bramble Fan): it flies back at its shooter (Nest Mother's yellow orbs).")]
+        [Tooltip("A parry sends it back at its shooter (not just with Mirror Shell): Nest Mother's yellow orbs.")]
         public bool parryable;
         [Tooltip("Parried shots hit back for this × your slash (0 = the usual Mirror Shell 2×).")]
         public float reflectScale;
@@ -41,6 +41,8 @@ namespace Raccooninja
         public Color color;
         [Tooltip("> 0: hitting a floor leaves a sap puddle this wide that slows you (Amber Slug's globs).")]
         public float sapPuddle;
+        [Tooltip("The parry can't block it (dodge it): Nest Mother's feathers and red orbs.")]
+        public bool unblockable;
 
         public static ProjectileSettings AcornBomb => new()
         {
@@ -85,7 +87,7 @@ namespace Raccooninja
         /// <summary>Nest Mother feather: fast and straight, can't be parried or slashed. Weave through the gaps.</summary>
         public static ProjectileSettings Feather => new()
         {
-            damage = 1, knockback = 8f, speed = 11f, gravity = 0f, lifetime = 6f, radius = 0.2f, length = 2.6f,
+            damage = 1, knockback = 8f, speed = 11f, gravity = 0f, lifetime = 6f, radius = 0.2f, length = 2.6f, unblockable = true,
             color = new Color(0.82f, 0.74f, 0.62f),
         };
 
@@ -100,14 +102,15 @@ namespace Raccooninja
         public static ProjectileSettings RedOrb => new()
         {
             damage = 1, knockback = 8f, speed = 3.6f, gravity = 0f, lifetime = 6.5f, radius = 0.36f, homing = 65f,
-            pogoable = true, jumpOff = true, color = new Color(1f, 0.25f, 0.2f),
+            pogoable = true, jumpOff = true, unblockable = true, color = new Color(1f, 0.25f, 0.2f),
         };
     }
 
     /// <summary>
     /// Enemy projectile (acorn bombs, spores, feathers, orbs). Kinematic, moved manually so it can detect the ground
-    /// (the EnemyAttack layer doesn't physically collide with Ground). Unparryable unless its settings say
-    /// <see cref="ProjectileSettings.parryable"/> (or you have Bramble Fan).
+    /// (the EnemyAttack layer doesn't physically collide with Ground). The parry blocks it (pops it) unless it's
+    /// <see cref="ProjectileSettings.unblockable"/>; it flies back with Mirror Shell or <see cref="ProjectileSettings.parryable"/>.
+    /// Slashing it apart needs Arrow Cutter (Dec 2).
     /// </summary>
     public class EnemyProjectile : MonoBehaviour
     {
@@ -126,6 +129,26 @@ namespace Raccooninja
         private static readonly Collider2D[] enemyHits = new Collider2D[8];
         private GameObject shooter;
         private float visualBase;
+        private Rect arena;
+        private bool hasArena;
+
+        /// <summary>
+        /// Nov 30 (trying it): enemy shots pass through every solid (platforms, ledges, walls inside the room) and only
+        /// stop at the room's outer walls. Outside a room (no nav area) they hit the ground as before.
+        /// </summary>
+        public const bool PassThroughSolids = true;
+
+        /// <summary>The open inside of the room around a point (its outer walls trimmed off), if there is one.</summary>
+        public static bool ArenaAt(Vector2 p, out Rect inner)
+        {
+            inner = default;
+            NavArea a = NavArea.Find(p);
+            if (a == null) return false;
+            Rect b = a.Bounds;
+            float w = DoorGeometry.Wall;
+            inner = new Rect(b.xMin + w, b.yMin + w, b.width - 2f * w, b.height - 2f * w);
+            return inner.width > 0f && inner.height > 0f;
+        }
 
         /// <summary>It was parried back and now flies at enemies (bosses check this to stagger).</summary>
         public bool Reflected => reflected;
@@ -162,6 +185,7 @@ namespace Raccooninja
 
             var p = go.AddComponent<EnemyProjectile>();
             p.s = settings;
+            p.hasArena = PassThroughSolids && ArenaAt(position, out p.arena);
             p.rb = rb;
             p.visual = sr;
             p.shooter = from;
@@ -174,6 +198,9 @@ namespace Raccooninja
             {
                 var h = go.AddComponent<Health>(); // team defaults to Enemy, so the player's slash hits it
                 h.SetMax(settings.health, fill: true);
+                // Dec 2: slashing shots apart is an item now (Arrow Cutter), not the base kit
+                var cutter = player ? player.GetComponent<PlayerStats>() : null;
+                h.DamageFilters.Add(_ => !(cutter && cutter.Get(StatType.SlashProjectiles) > 0f));
                 h.Died += _ => p.Pop();
                 h.Damaged += _ => p.flashUntil = Time.time + 0.06f;
             }
@@ -220,15 +247,31 @@ namespace Raccooninja
             if (reflected && HitEnemy(rb.position)) return;
 
             Vector2 next = rb.position + velocity * dt;
-            if (Physics2D.OverlapCircle(next, s.radius * 0.8f, groundMask))
+            Vector2 edgeNormal = Vector2.zero;
+            bool hit = hasArena ? OutsideArena(next, s.radius * 0.8f, out edgeNormal)
+                                : Physics2D.OverlapCircle(next, s.radius * 0.8f, groundMask);
+            if (hit)
             {
-                if (reflected && bouncesLeft > 0) { BounceOffWall(dt); return; }
+                if (reflected && bouncesLeft > 0) { BounceOffWall(dt, edgeNormal); return; }
                 if (s.webPatch) WebPatch.TrySpawn(rb.position, velocity);
                 if (s.sapPuddle > 0f) GooPatch.Lay(rb.position, s.sapPuddle, 5f, GooPatch.Sap);
                 Expire();
                 return;
             }
             rb.MovePosition(next);
+        }
+
+        /// <summary>Past the room's outer walls; <paramref name="normal"/> points back into the room.</summary>
+        private bool OutsideArena(Vector2 p, float r, out Vector2 normal)
+        {
+            normal = Vector2.zero;
+            if (p.x - r < arena.xMin) normal.x = 1f;
+            else if (p.x + r > arena.xMax) normal.x = -1f;
+            if (p.y - r < arena.yMin) normal.y = 1f;
+            else if (p.y + r > arena.yMax) normal.y = -1f;
+            if (normal == Vector2.zero) return false;
+            normal.Normalize();
+            return true;
         }
 
         private void Update()
@@ -251,9 +294,10 @@ namespace Raccooninja
             if (done) return;
             var h = other.GetComponentInParent<Health>();
             if (reflected || h == null || !h.CanBeHurtBy(Team.Enemy)) return; // only the player (until it's sent back)
-            // Mirror Shell: a parried shot flies back at whoever threw it (bombs and webs included)
-            if (h.TryGetComponent(out PlayerCombat pc) && pc.TryParryProjectile(rb.position, gameObject, s.parryable))
+            // the parry blocks it (Dec 2: base kit); with Mirror Shell it flies back at whoever threw it (bombs and webs too)
+            if (!s.unblockable && h.TryGetComponent(out PlayerCombat pc) && pc.TryParryProjectile(rb.position, gameObject, s.parryable, out bool reflect))
             {
+                if (!reflect) { Pop(); return; }
                 float scale = s.reflectScale > 0f ? s.reflectScale : ReflectDamage;
                 Reflect(Mathf.Max(1, Mathf.RoundToInt(pc.SlashDamage * scale)));
                 return;
@@ -287,7 +331,8 @@ namespace Raccooninja
             {
                 var h = c.GetComponentInParent<Health>();
                 if (!h || !h.CanBeHurtBy(Team.Enemy)) continue;
-                if (h.TryGetComponent(out PlayerCombat pc) && pc.TryParryProjectile(rb.position, gameObject)) continue; // parried the blast
+                if (!s.unblockable && h.TryGetComponent(out PlayerCombat pc) && pc.TryParryProjectile(rb.position, gameObject, false, out _))
+                    continue; // parried the blast
                 Hurt(h);
             }
             FxSprite.Ring(rb.position, s.explodeRadius, new Color(1f, 0.6f, 0.2f, 0.9f), 0.25f);
@@ -332,12 +377,17 @@ namespace Raccooninja
         }
 
         /// <summary>Rubber Band: a parried shot bounces off the wall, harder each time.</summary>
-        private void BounceOffWall(float dt)
+        private void BounceOffWall(float dt, Vector2 edgeNormal)
         {
             bouncesLeft--;
             Vector2 dir = velocity.sqrMagnitude > 0.0001f ? velocity.normalized : Vector2.up;
-            RaycastHit2D wall = Physics2D.CircleCast(rb.position, s.radius * 0.8f, dir, velocity.magnitude * dt + 0.2f, groundMask);
-            Vector2 n = wall && wall.normal.sqrMagnitude > 0.01f ? wall.normal : -dir;
+            Vector2 n;
+            if (edgeNormal != Vector2.zero) n = edgeNormal; // the room's outer wall
+            else
+            {
+                RaycastHit2D wall = Physics2D.CircleCast(rb.position, s.radius * 0.8f, dir, velocity.magnitude * dt + 0.2f, groundMask);
+                n = wall && wall.normal.sqrMagnitude > 0.01f ? wall.normal : -dir;
+            }
             velocity = Vector2.Reflect(velocity, n);
             if (Vector2.Dot(velocity, n) < 0.1f) velocity = n * velocity.magnitude; // started inside the wall: push out
             reflectDamage = Mathf.Max(reflectDamage + 1, Mathf.RoundToInt(reflectDamage * (1f + RubberBandEffect.DamagePerBounce)));

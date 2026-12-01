@@ -208,22 +208,12 @@ namespace Raccooninja
         {
             Vector2 center = transform.position;
 
-            // directional parry (Nov 29): a bright crescent on the side it covers; the ring dims unless it covers all around
-            parryArc.enabled = combat.IsParrying && !combat.ParriesAllAround;
+            // Dec 2: the parry covers the whole body again: the full ring (the Nov 29 front crescent is gone)
+            parryArc.enabled = false;
             if (combat.IsParrying)
             {
                 float t = combat.ParryWindowRemaining01; // 1 → 0
-                SetRing(parryRing, center, Mathf.Lerp(parryRingEnd, parryRingStart, t),
-                        combat.ParriesAllAround ? parryWindowColor : WithAlpha(parryWindowColor, parryWindowColor.a * 0.35f));
-                if (parryArc.enabled)
-                {
-                    int f = combat.ParryFacing;
-                    Transform a = parryArc.transform;
-                    a.position = center + new Vector2(f * 0.75f, 0f);
-                    a.rotation = Quaternion.identity;
-                    a.localScale = new Vector3(0.9f * f, 2.2f, 1f);
-                    parryArc.color = WithAlpha(parryWindowColor, parryWindowColor.a * Mathf.Lerp(0.6f, 1f, t));
-                }
+                SetRing(parryRing, center, Mathf.Lerp(parryRingEnd, parryRingStart, t), parryWindowColor);
             }
             else if (combat.IsParryRecovering)
             {

@@ -43,6 +43,12 @@ namespace Raccooninja
             if (rb) rb.linearVelocity = velocity;
         }
 
+        protected override void Start()
+        {
+            base.Start();
+            PassThroughPlanks();
+        }
+
         protected override Vector2 Think(Vector2 v, float now)
         {
             if (!player) return Vector2.MoveTowards(v, Vector2.zero, acceleration * Dt);
@@ -55,8 +61,8 @@ namespace Raccooninja
                         nextJitterAt = now + Random.Range(0.25f, 0.5f);
                         jitter = Random.insideUnitCircle * 2.2f + Vector2.up * 1.6f; // erratic, a bit above you
                     }
-                    v = Vector2.MoveTowards(v, Steer((Vector2)player.position + jitter - pos), acceleration * Dt);
-                    if (now >= nextSwoopAt && DistanceToPlayer < 7f && CanSeePlayer())
+                    v = FlyTo(v, FreeSpotNear((Vector2)player.position + jitter), flySpeed, acceleration);
+                    if (now >= nextSwoopAt && DistanceToPlayer < 7f && FlyLineClear(pos, (Vector2)player.position + Vector2.up * 0.4f))
                     {
                         state = State.Pause;
                         stateUntil = now + pauseTime;
@@ -74,7 +80,7 @@ namespace Raccooninja
                     break;
                 case State.Swoop:
                     v = swoopDir * swoopSpeed;
-                    if (now >= stateUntil || Physics2D.OverlapCircle(pos + swoopDir * 0.4f, 0.2f, groundMask))
+                    if (now >= stateUntil || !FlyLineClear(pos, pos + swoopDir * 0.4f))
                     {
                         state = State.Flutter;
                         nextSwoopAt = now + Random.Range(swoopEvery.x, swoopEvery.y);
@@ -85,8 +91,6 @@ namespace Raccooninja
             PlayAnim(state == State.Swoop ? "swoop" : "idle");
             return v;
         }
-
-        private Vector2 Steer(Vector2 to) => to.sqrMagnitude > 0.01f ? to.normalized * Mathf.Min(flySpeed, to.magnitude * 3f) : Vector2.zero;
 
         protected override void ApplyKnockback(DamageInfo info, float kb)
         {

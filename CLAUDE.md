@@ -20,11 +20,13 @@ prototype (3 floors). Solo dev with limited art time: keep scope and art solo-fr
 - `Editor/`: menu builders (Raccooninja ▸ …), `RoomTools.cs`, `RoomMockups.cs` (generated, don't hand-edit).
 
 ## Rooms
-- Hand-painted: `Prefabs/RoomsV2/Hand/`. Mock-ups: layouts in `Tools/Rooms/rooms.py` + `rooms2.py`.
+- Rooms by area: `Prefabs/Rooms/<Canopy|Trunk|Roots>/Finished/` (the user's) and `/Mockups/` (generated). Mock-ups: layouts in `Tools/Rooms/rooms.py` + `rooms2.py`.
 - After changing layouts (run from `Tools/Rooms/`): `python3 rooms.py && python3 rooms2.py && python3 gen_cs.py`.
   Checks: `rooms2.py` (reachability), `enemy_fit.py` (enemies suit the room), `hand_rooms.py` (painted prefabs).
 - Player reach the checker assumes: jump 3.8 (+0.9 mantle) → 4 rows onto solid, 3 onto planks, gaps ≤ 6; mushroom
   ≈4.5; pogo orb ≈2.2 (land ≤ 3 rows above it); updraft: land ≤ 2 rows above its top; rope: ≤ 3 above its top.
+- Gated doors (HandRoom door row ▸ *with items*: needs a movement item or a clever pogo): reachable off, only ever
+  lead to a secret room (no cracked wall). The checkers want them out of base reach. Hand rooms only.
 - To rebuild a changed mock-up, the user runs *Room Tools ▸ Build Mockup Rooms* (only builds missing prefabs, so delete
   the changed one first, after backing it up).
 

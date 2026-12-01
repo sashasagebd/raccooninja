@@ -45,12 +45,13 @@ for g in guids:
     if name in layouts and symmetric(layouts[name]): print('M 0')
     doors_txt = tpl[tpl.index('doors:'):tpl.index('enemyTypes:') if 'enemyTypes:' in tpl else None]
     for m in re.finditer(r'- cell: \{x: (\d+), y: (\d+)\}\s+side: (\d+)\s+slot: (\d+)\s+reachable: (\d)\s+blocker: [^\n]+\s+'
-                         r'free: (\d)\s+opening:\s+serializedVersion: 2\s+x: ([-\d.]+)\s+y: ([-\d.]+)\s+width: ([-\d.]+)\s+height: ([-\d.]+)', doors_txt):
+                         r'free: (\d)\s+opening:\s+serializedVersion: 2\s+x: ([-\d.]+)\s+y: ([-\d.]+)\s+width: ([-\d.]+)\s+height: ([-\d.]+)(?:\s+needs: (\d+))?', doors_txt):
         cx, cy, side, slot, reach, free = (int(v) for v in m.groups()[:6])
-        ox, oy, ow, oh = (float(v) for v in m.groups()[6:])
+        ox, oy, ow, oh = (float(v) for v in m.groups()[6:10])
+        needs = 0 if reach else int(m.group(11) or 0)
         if not free:  # DoorGeometry.Opening (room-local, y up; cell y counts from the top)
             bottom = (cells[1] - 1 - cy) * 16; left = cx * 24
             if side in (4, 8): ox, oy, ow, oh = (0 if side == 4 else W - 1), bottom + 1 + slot * 5, 1, 3.5
             else: ox, oy, ow, oh = left + 3 + slot * 7, (0 if side == 2 else H - 1), 4, 1
         a, ln = (round(oy), int(oh)) if side in (4, 8) else (round(ox), round(ow))
-        print(f'E {side} {a} {ln} {reach}')
+        print(f'E {side} {a} {ln} {reach} {needs}')

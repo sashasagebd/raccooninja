@@ -181,7 +181,7 @@ namespace Raccooninja
                 }
 
                 bool inLine = aimAtPlayer || Mathf.Abs(player.position.y - transform.position.y) < levelShotHeight;
-                if (grounded && inLine && now >= nextWindupAt && CanSeePlayer())
+                if (grounded && inLine && now >= nextWindupAt && CanShootPlayer())
                 {
                     if (!AttackTokens.TryRanged(this)) { nextWindupAt = now + 0.2f; return v; } // too many shots in the air
                     FacePlayer();

@@ -35,6 +35,9 @@ namespace Raccooninja
         public Side Side;
         public int A, Len;
         public bool Reachable = true;
+        /// <summary>Gated door (not Reachable): needs one of these. Only secret rooms are led through it.</summary>
+        public MoveNeed Needs;
+        public bool Gated => !Reachable && Needs != MoveNeed.None;
         /// <summary>Index into the room template's door list.</summary>
         public int Door;
     }
@@ -73,7 +76,7 @@ namespace Raccooninja
                 {
                     Side = e.Side == Side.Left ? Side.Right : e.Side == Side.Right ? Side.Left : e.Side,
                     A = e.Side is Side.Left or Side.Right ? e.A : W - e.A - e.Len,
-                    Len = e.Len, Reachable = e.Reachable, Door = e.Door,
+                    Len = e.Len, Reachable = e.Reachable, Needs = e.Needs, Door = e.Door,
                 });
             return m;
         }
@@ -99,6 +102,8 @@ namespace Raccooninja
         public List<(int x, int y)> FloorSpots = new();
         public IRect Bounds;          // interior + walls
         public bool TwoWay;           // can be walked both ways (branches)
+        /// <summary>Leaves the parent through a gated door (into a secret room): open, no cracked wall.</summary>
+        public bool Gated;
         public int Length;
         public bool HasShinies, HasEnemy;
     }
@@ -240,11 +245,12 @@ namespace Raccooninja
             var roles = new List<RoomType> { RoomType.Treasure };
             if (s.IncludeShop) roles.Add(RoomType.Shop);
             if (s.IncludeBath) roles.Add(RoomType.Bath);
-            if (rng.NextDouble() < s.SecretChance) roles.Add(RoomType.Secret);
+            bool secret = rng.NextDouble() < s.SecretChance;
             if (rng.NextDouble() < s.ChallengeChance) roles.Add(RoomType.Challenge);
             int required = 1 + (s.IncludeShop ? 1 : 0) + (s.IncludeBath ? 1 : 0);
-            int fillers = Math.Max(0, total - pathLen - roles.Count);
+            int fillers = Math.Max(0, total - pathLen - roles.Count - (secret ? 1 : 0));
             for (int k = 0; k < fillers; k++) roles.Add(RoomType.Combat);
+            if (secret) roles.Add(RoomType.Secret); // last, so it can also hang off a filler fight's gated door
 
             for (int k = 0; k < roles.Count; k++)
             {
@@ -252,7 +258,11 @@ namespace Raccooninja
                 // attach to a path room (not the exit); filler fights may also hang off other fillers (2-deep branches)
                 var parents = c.L.Path.Where(r => r != c.L.Exit).ToList();
                 if (role == RoomType.Combat) parents.AddRange(c.L.Rooms.Where(r => !r.OnPath && r.Type == RoomType.Combat));
+                if (role == RoomType.Secret)
+                    parents.AddRange(c.L.Rooms.Where(r => !r.OnPath && r.Type == RoomType.Combat && HasFreeGatedExit(r)));
                 Shuffle(parents, rng);
+                // a secret tries rooms with a free gated door first
+                if (role == RoomType.Secret) parents = parents.OrderBy(r => HasFreeGatedExit(r) ? 0 : 1).ToList();
                 RoomV3 placed = null;
                 foreach (var parent in parents)
                 {
@@ -351,9 +361,12 @@ namespace Raccooninja
         {
             var result = new List<(int, int, CorridorV3)>();
             var rng = c.Rng;
+            // gated doors (need an ability or a clever pogo) only ever lead to a secret room, never the path or a required room
+            bool gatedOk = role == RoomType.Secret && !pathMode;
             foreach (var pe in parent.T.Exits)
             {
-                if (parent.Used.Contains(pe) || !pe.Reachable) continue;
+                if (parent.Used.Contains(pe)) continue;
+                if (!pe.Reachable && !(gatedOk && pe.Gated)) continue;
                 if (pe.Side == Side.Left || pe.Side == Side.Right)
                 {
                     Side want = pe.Side == Side.Right ? Side.Left : Side.Right;
@@ -365,7 +378,7 @@ namespace Raccooninja
                         for (int k = 0; k < 2; k++)
                         {
                             var opt = SideLink(c, parent, pe, t, ce, pathMode, role);
-                            if (opt.HasValue) result.Add(opt.Value);
+                            if (opt.HasValue) { opt.Value.Item3.Gated = pe.Gated; result.Add(opt.Value); }
                         }
                     }
                 }
@@ -385,8 +398,12 @@ namespace Raccooninja
                     }
                 }
             }
+            // a secret prefers a gated door (the gate is the secret; otherwise it hides behind a cracked wall)
+            if (gatedOk && result.Any(o => o.Item3.Gated)) result.RemoveAll(o => !o.Item3.Gated);
             return result;
         }
+
+        private static bool HasFreeGatedExit(RoomV3 r) => r.T.Exits.Any(e => e.Gated && !r.Used.Contains(e));
 
         /// <summary>A side-to-side link: flat or stepped tunnel, a long hazard tunnel, or a shaft (big height change).</summary>
         private static (int, int, CorridorV3)? SideLink(Ctx c, RoomV3 parent, ExitV3 pe, TemplateV3 t, ExitV3 ce, bool pathMode, RoomType role)

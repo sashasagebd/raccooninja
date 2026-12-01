@@ -573,11 +573,12 @@ namespace Raccooninja.EditorTools
                     new Color(0.95f, 0.65f, 0.3f), BuildTag.Pogo, C, new[] { Mod(StatType.FinalPogoDamage, 0.5f) }, none, null),
 
                 // ---- Riposte (parry)
-                ("WhirlwindGuard", "Whirlwind Guard", "Your parry covers every side, not just the way you face",
-                    new Color(0.6f, 0.95f, 1f), BuildTag.Riposte, C, new[] { Mod(StatType.ParryAllAround, 1f) }, none, null),
-                ("MirrorShell", "Mirror Shell", "Parry enemy projectiles to send them back at their shooter for 200% slash",
+                // Dec 2: Whirlwind Guard cut (the base parry covers every side again); Arrow Cutter took its Common slot
+                ("ArrowCutter", "Arrow Cutter", "Your slash cuts enemy projectiles apart",
+                    new Color(0.85f, 0.9f, 0.95f), BuildTag.None, C, new[] { Mod(StatType.SlashProjectiles, 1f) }, none, null),
+                ("MirrorShell", "Mirror Shell", "Projectiles you parry fly back at their shooter for 200% slash",
                     new Color(0.65f, 0.95f, 1f), BuildTag.Riposte, U, new[] { Mod(StatType.ParryProjectiles, 1f) }, none, null),
-                ("CounterStance", "Counter Stance", "Hold Parry to keep it open (drains Ki): anything that hits you from the front is parried",
+                ("CounterStance", "Counter Stance", "Hold Parry to keep it open (drains Ki): anything that hits you is parried",
                     new Color(0.8f, 0.9f, 1f), BuildTag.Riposte, L, new[] { Mod(StatType.CounterStance, 1f) }, none, null),
                 ("DuelistRibbon", "Duelist's Ribbon", "+20% damage for each parry in a row (up to +100%) until you get hit",
                     new Color(0.9f, 0.25f, 0.25f), BuildTag.Riposte, U, none, none, ribbon),
@@ -690,9 +691,9 @@ namespace Raccooninja.EditorTools
                 ("Shockwave", new[] { "SpringyTail", "CloudStep", "QuickPaws", "Whetstone", "ExploitWeakness", "RippleCharm" }),
                 ("SpringyTail", new[] { "CloudStep" }),
                 ("HeelDrop", new[] { "TailWhip", "Shockwave", "HeavyPaws", "SharpClaws" }),
-                ("MirrorShell", new[] { "WhirlwindGuard", "TempleBell", "CounterStance" }),
-                ("CounterStance", new[] { "WhirlwindGuard", "InnerKi", "DuelistRibbon", "CounterSlash", "MirrorShell" }),
-                ("DuelistRibbon", new[] { "KeenEyes", "CounterSlash", "WhirlwindGuard" }),
+                ("MirrorShell", new[] { "TempleBell", "CounterStance", "RubberBand" }),
+                ("CounterStance", new[] { "InnerKi", "DuelistRibbon", "CounterSlash", "MirrorShell" }),
+                ("DuelistRibbon", new[] { "KeenEyes", "CounterSlash" }),
                 ("MeteorDive", new[] { "Shockwave", "GliderLeaf", "CloudStep", "AcornStash" }),
                 ("BouncyBones", new[] { "SpringyTail", "HeelDrop", "ExploitWeakness" }),
                 ("AcornStash", new[] { "SpringyTail", "Shockwave", "Whetstone" }),
@@ -701,7 +702,7 @@ namespace Raccooninja.EditorTools
                 ("WallClingClaws", new[] { "WallRunnerWraps", "MomentumSandals" }),
                 ("FireflyJar", new[] { "MagpieEye", "Rummage", "GamblersDice" }),
                 ("MagpieEye", new[] { "Scavenger", "Rummage" }),
-                ("WhirlwindGuard", new[] { "TempleBell", "CounterSlash", "KeenEyes" }),
+                ("ArrowCutter", new[] { "LongClaws", "BambooSpear" }),
                 ("CounterSlash", new[] { "ExploitWeakness", "KeenEyes", "Whetstone" }),
                 ("ExploitWeakness", new[] { "WallSlam", "EmberClaws", "ThornMantle", "StaticWhiskers" }),
                 ("WallSlam", new[] { "HeavyPaws", "CounterSlash" }),
@@ -1281,6 +1282,8 @@ namespace Raccooninja.EditorTools
             CreateHeartwoodBorer(sq); // Trunk (Dec 2)
             CreateAmberSlug(sq);
             CreateShellbackSnail(sq);
+            CreateHarvestman(sq); // Nov 30
+            CreateRootsEnemies(sq); // Roots (Nov 30): Rat King (+ King Rats), Cave Cricket, Giant Earthworm
             AssignEnemyPools();
             AssetDatabase.SaveAssets();
             ApplyEnemyArt();
@@ -1525,6 +1528,76 @@ namespace Raccooninja.EditorTools
             SavePrefab(root, PrefabDir + "/Enemy_HeartwoodBorer.prefab");
         }
 
+        /// <summary>
+        /// Roots enemies (Nov 30). Rat King: a big, slow Ronin Rat clone that splits into 3 small fast King Rats at half
+        /// health (RatKingSplit). Cave Cricket: leaps at you, stomps on landing. Giant Earthworm: breaches out of the floor.
+        /// </summary>
+        private static void CreateRootsEnemies(Sprite sq)
+        {
+            var ronin = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Enemy_RoninRat.prefab");
+            if (ronin != null)
+            {
+                // the small rats it splits into (never in spawn lists)
+                var small = (GameObject)Object.Instantiate(ronin);
+                small.name = "KingRat";
+                small.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
+                Set(small.GetComponent<Health>(), "maxHealth", p => p.intValue = 14);
+                var sm = small.GetComponent<EnemyMelee>();
+                Set(sm, "chaseSpeed", p => p.floatValue = 6f);
+                Set(sm, "windupTime", p => p.floatValue = 0.35f);
+                Set(sm, "shinyDrop", p => p.intValue = 2);
+                Set(sm, "hitKnockbackResist", p => p.floatValue = 0f);
+                GameObject smallPrefab = SavePrefab(small, PrefabDir + "/Enemy_KingRat.prefab");
+
+                var king = (GameObject)Object.Instantiate(ronin);
+                king.name = "RatKing";
+                king.transform.localScale = new Vector3(1.6f, 1.5f, 1f);
+                Set(king.GetComponent<Health>(), "maxHealth", p => p.intValue = 72);
+                var km = king.GetComponent<EnemyMelee>();
+                Set(km, "chaseSpeed", p => p.floatValue = 2.8f);
+                Set(km, "windupTime", p => p.floatValue = 0.6f);
+                Set(km, "lungeSpeed", p => p.floatValue = 7f);
+                Set(km, "hitKnockbackResist", p => p.floatValue = 0.6f);
+                Set(km, "shinyDrop", p => p.intValue = 0); // the small rats drop them
+                foreach (var sr in king.GetComponentsInChildren<SpriteRenderer>(true)) sr.color *= new Color(0.75f, 0.72f, 0.8f, 1f);
+                var split = king.AddComponent<RatKingSplit>();
+                Set(split, "ratPrefab", p => p.objectReferenceValue = smallPrefab);
+                SavePrefab(king, PrefabDir + "/Enemy_RatKing.prefab");
+            }
+            else Debug.LogWarning("No Enemy_RoninRat prefab: the Rat King is a copy of it. Build the Canopy content first.");
+
+            var cricket = NewEnemy("CaveCricket", new Vector2(1.2f, 0.9f), new Color(0.55f, 0.5f, 0.6f), 3f, 36, sq,
+                out EnemyCaveCricket cb, out Transform _);
+            Box("Leg", cricket.transform, new Vector2(-0.7f, -0.45f), new Vector2(0.9f, 0.18f), sq, new Color(0.4f, 0.36f, 0.45f), enemyLayer, false, 6);
+            Set(cb, "hitKnockbackResist", p => p.floatValue = 0.3f);
+            Set(cb, "shinyDrop", p => p.intValue = 3);
+            SavePrefab(cricket, PrefabDir + "/Enemy_CaveCricket.prefab");
+
+            var worm = NewEnemy("Earthworm", new Vector2(1.0f, 0.9f), new Color(0.85f, 0.5f, 0.5f), 0f, 50, sq,
+                out EnemyEarthworm wb, out Transform _);
+            Box("Mouth", worm.transform, new Vector2(0.3f, -0.15f), new Vector2(0.2f, 0.3f), sq, new Color(0.35f, 0.15f, 0.15f), enemyLayer, false, 6);
+            Set(wb, "shinyDrop", p => p.intValue = 4);
+            SavePrefab(worm, PrefabDir + "/Enemy_Earthworm.prefab");
+        }
+
+        /// <summary>Harvestman (Nov 30): a long-legged wall spider that crawls through every solid and follows you.</summary>
+        private static void CreateHarvestman(Sprite sq)
+        {
+            var size = new Vector2(0.6f, 0.45f);
+            GameObject root = NewEnemy("Harvestman", size, new Color(0.45f, 0.32f, 0.25f), 0f, 20, sq,
+                out EnemyHarvestman brain, out Transform _);
+            var leg = new Color(0.3f, 0.22f, 0.18f);
+            for (int i = 0; i < 4; i++)
+            {
+                float y = -0.05f + i * 0.12f - 0.18f;
+                Box($"LegL{i}", root.transform, new Vector2(-1.0f, y), new Vector2(0.75f, 0.05f), sq, leg, enemyLayer, false, 4);
+                Box($"LegR{i}", root.transform, new Vector2(0.25f, y), new Vector2(0.75f, 0.05f), sq, leg, enemyLayer, false, 4);
+            }
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0f);
+            Set(brain, "shinyDrop", p => p.intValue = 1);
+            SavePrefab(root, PrefabDir + "/Enemy_Harvestman.prefab");
+        }
+
         /// <summary>Amber Slug (Dec 2): crawls leaving sap, lobs sap globs.</summary>
         private static void CreateAmberSlug(Sprite sq)
         {
@@ -1568,19 +1641,33 @@ namespace Raccooninja.EditorTools
                        brute = E("QuillBrute"), spider = E("WeaverSpider"),
                        mantis = E("LeafMantis"), pillbug = E("PillbugRoller"), nest = E("WaspNest"),
                        sniper = E("SniperCrow"), roost = E("BatRoost"), frog = E("TongueFrog"), squirrel = E("FlyingSquirrel"),
-                       borer = E("HeartwoodBorer"), slug = E("AmberSlug"), snail = E("ShellbackSnail");
+                       borer = E("HeartwoodBorer"), slug = E("AmberSlug"), snail = E("ShellbackSnail"),
+                       harvestman = E("Harvestman"),
+                       ratKing = E("RatKing"), cricket = E("CaveCricket"), worm = E("Earthworm");
             List<GameObject> L(params GameObject[] g) => g.Where(x => x != null).ToList();
 
             foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
             {
                 var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
                 if (f == null) continue;
-                if (f.useTrunkZones)
+                if (f.isRoots)
+                {
+                    // Roots (Nov 30): Floor_7 = Roots 1 … Floor_9 = Roots 3. The three Roots enemies first, with regulars
+                    // that suit dark tunnels; more mix in deeper.
+                    var rm = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
+                    int r = rm.Success ? int.Parse(rm.Groups[1].Value) - 6 : 3;
+                    var pool = L(cricket, worm, ronin, crawler, roost, harvestman);
+                    if (r >= 2) pool.AddRange(L(ratKing, spider, termite, pillbug));
+                    if (r >= 3) pool.AddRange(L(brute, snail, frog));
+                    f.enemyPrefabs = pool;
+                    f.outsideEnemyPrefabs = new List<GameObject>();
+                }
+                else if (f.useTrunkZones)
                 {
                     // Trunk: unlocked floor by floor too (Floor_4 = Trunk 1 … Floor_6 = Trunk 3)
                     var tm = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
                     int t = tm.Success ? int.Parse(tm.Groups[1].Value) - 3 : 3;
-                    var inside = L(termite, beetle, puff, ronin, slug, borer);
+                    var inside = L(termite, beetle, puff, ronin, slug, borer, harvestman);
                     if (t >= 2) inside.AddRange(L(mantis, spider, pillbug, snail));
                     if (t >= 3) inside.AddRange(L(brute, nest));
                     f.enemyPrefabs = inside;
@@ -1592,7 +1679,7 @@ namespace Raccooninja.EditorTools
                     var m = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
                     int n = m.Success ? int.Parse(m.Groups[1].Value) : 3;
                     var pool = L(ronin, crawler, crow, termite, puff);                 // floor 1 (Pillbug: Trunk only; Termite + Puff moved here Nov 29)
-                    if (n >= 2) pool.AddRange(L(mantis, beetle, sniper, roost, frog)); // floor 2 (+ Sniper Crow, Bat Roost, Tongue Frog Nov 29)
+                    if (n >= 2) pool.AddRange(L(mantis, beetle, sniper, roost, frog, harvestman)); // floor 2 (+ Sniper Crow, Bat Roost, Tongue Frog Nov 29; Harvestman Nov 30)
                     if (n >= 3) pool.AddRange(L(spider, brute, nest, squirrel));      // floor 3 (+ Flying Squirrel Nov 29)
                     f.enemyPrefabs = pool;
                 }
@@ -2359,28 +2446,8 @@ namespace Raccooninja.EditorTools
             if (!AssetDatabase.IsValidFolder(RoomV2Dir)) AssetDatabase.CreateFolder(PrefabDir, "RoomsV2");
             Sprite sq = CreateSquareSprite();
 
-            var sizes = new[] { new Vector2Int(1, 1), new Vector2Int(2, 1), new Vector2Int(1, 2), new Vector2Int(2, 2), new Vector2Int(1, 3) };
-            var trunkRooms = new List<RoomTemplate2>();
-            var outcropRooms = new List<RoomTemplate2>();
-            int seed = 1000;
-            foreach (var size in sizes)
-            {
-                // (Canopy placeholders retired Nov 28: the Canopy uses the hand-made + mock-up rooms)
-                for (int v = 0; v < 2; v++)
-                    trunkRooms.Add(BuildRoomV2(new V2Spec
-                    {
-                        Name = $"Trunk_{size.x}x{size.y}_{v}", Size = size, Seed = seed++,
-                        Background = TrunkBg, Wall = TrunkWall, Platform = TrunkPlatform, TrunkFeatures = true,
-                    }, sq));
-            }
-            foreach (var size in new[] { new Vector2Int(1, 1), new Vector2Int(2, 1) })
-                for (int v = 0; v < 2; v++)
-                    outcropRooms.Add(BuildRoomV2(new V2Spec
-                    {
-                        Name = $"Outcrop_{size.x}x{size.y}_{v}", Size = size, Seed = seed++,
-                        Background = OutcropBg, Wall = OutcropWall, Platform = new Color(0.3f, 0.62f, 0.28f),
-                    }, sq));
-
+            // (Nov 30: the generated Trunk_*/Outcrop_* greybox rooms are retired; every floor uses the hand-made + mock-up
+            // rooms in Prefabs/Rooms/<area>/Finished and /Mockups, added below)
             foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { FloorDir }))
             {
                 var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
@@ -2390,8 +2457,8 @@ namespace Raccooninja.EditorTools
                 {
                     f.v2GridSize = new Vector2Int(7, 9);
                     f.v2TrunkColumns = new Vector2Int(2, 4);
-                    f.v2Templates = new List<RoomTemplate2>(trunkRooms);
-                    f.v2OutsideTemplates = new List<RoomTemplate2>(outcropRooms);
+                    f.v2Templates = new List<RoomTemplate2>();
+                    f.v2OutsideTemplates = new List<RoomTemplate2>();
                 }
                 else
                 {
@@ -2404,8 +2471,7 @@ namespace Raccooninja.EditorTools
             }
             AssetDatabase.SaveAssets();
             RoomValidator.ValidateAll(); // check every room against the design guide
-            Debug.Log($"Generation V2: built {trunkRooms.Count} Trunk and {outcropRooms.Count} outcrop rooms; the Canopy uses the " +
-                      "hand-made + mock-up rooms. Press Play in the Tower scene.");
+            Debug.Log("Generation V2: every floor uses the hand-made + mock-up rooms. Press Play in the Tower scene.");
         }
 
         /// <summary>
@@ -2470,6 +2536,11 @@ namespace Raccooninja.EditorTools
             ["HeartwoodBorer"] = new NavProfile(),  // tunnels to you instead of jumping (Dec 2)
             ["AmberSlug"] = new NavProfile(),       // slow crawler, stays on its floor
             ["ShellbackSnail"] = new NavProfile(),  // patrols its own ledge
+            ["Harvestman"] = new NavProfile(),      // crawls through solids (no pathing)
+            ["RatKing"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4f },   // heavy: low hops (Roots)
+            ["KingRat"] = new NavProfile { canDrop = true, maxJumpUp = 4.0f, maxJumpGap = 6.0f },  // like the Ronin Rat
+            ["CaveCricket"] = new NavProfile(),     // leaps at you on its own arcs
+            ["Earthworm"] = new NavProfile(),       // under the floor
         };
 
         [MenuItem("Raccooninja/Apply Enemy AI Profiles")]
@@ -2565,7 +2636,7 @@ namespace Raccooninja.EditorTools
         [MenuItem("Raccooninja/Build Boss 1 (Nest Mother)")]
         public static void BuildBoss1()
         {
-            var arena = AssetDatabase.LoadAssetAtPath<GameObject>(RoomTools.MockupDir + "/Mock_BossNest.prefab");
+            var arena = AssetDatabase.LoadAssetAtPath<GameObject>(RoomTools.MockupDirFor(RoomBiome.Canopy) + "/Mock_BossNest.prefab");
             if (arena == null || arena.GetComponent<RoomTemplate2>() == null)
             {
                 EditorUtility.DisplayDialog("Build Boss 1", "No Mock_BossNest arena yet. Run Raccooninja ▸ Room Tools ▸ " +
@@ -2577,7 +2648,7 @@ namespace Raccooninja.EditorTools
             EnsureLayers();
             EnsureFolders();
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // first: it unloads unreferenced assets
-            arena = AssetDatabase.LoadAssetAtPath<GameObject>(RoomTools.MockupDir + "/Mock_BossNest.prefab");
+            arena = AssetDatabase.LoadAssetAtPath<GameObject>(RoomTools.MockupDirFor(RoomBiome.Canopy) + "/Mock_BossNest.prefab");
             Sprite sq = CreateSquareSprite();
 
             // ---- the boss
@@ -2635,6 +2706,158 @@ namespace Raccooninja.EditorTools
                       "RunManager's Start Floor to the boss floor's index (3).");
         }
 
+        /// <summary>
+        /// Boss 2 (Nov 30): builds Enemy_TermiteQueen + Enemy_TermiteWorker and Floor_Boss2 (a boss floor that is just the
+        /// Mock_QueenChamber arena) and puts the floor in the Tower scene's run right after Floor_6_Trunk. Build the arena
+        /// first (Room Tools ▸ Build Mockup Rooms).
+        /// </summary>
+        [MenuItem("Raccooninja/Build Boss 2 (Termite Queen)")]
+        public static void BuildBoss2()
+        {
+            string arenaPath = RoomTools.MockupDirFor(RoomBiome.TrunkInside) + "/Mock_QueenChamber.prefab";
+            var arena = AssetDatabase.LoadAssetAtPath<GameObject>(arenaPath);
+            if (arena == null || arena.GetComponent<RoomTemplate2>() == null)
+            {
+                EditorUtility.DisplayDialog("Build Boss 2", "No Mock_QueenChamber arena yet. Run Raccooninja ▸ Room Tools ▸ " +
+                                            "Build Mockup Rooms first, then this again.", "OK");
+                return;
+            }
+            if (!File.Exists(ScenePath)) { Debug.LogError("No Tower scene. Run Build Canopy Content first."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EnsureLayers();
+            EnsureFolders();
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // first: it unloads unreferenced assets
+            arena = AssetDatabase.LoadAssetAtPath<GameObject>(arenaPath);
+            Sprite sq = CreateSquareSprite();
+
+            // ---- the worker (not in any spawn list: the Queen makes them)
+            GameObject wroot = NewEnemy("TermiteWorker", new Vector2(0.8f, 0.5f), new Color(0.85f, 0.7f, 0.5f), 3f, 10, sq,
+                out EnemyTermiteWorker worker, out Transform _);
+            Box("Head", wroot.transform, new Vector2(0.25f, -0.1f), new Vector2(0.25f, 0.3f), sq, new Color(0.55f, 0.35f, 0.2f), enemyLayer, false, 6);
+            Set(worker, "hitKnockbackResist", p => p.floatValue = 0.2f);
+            Set(worker, "shinyDrop", p => p.intValue = 0);
+            SavePrefab(wroot, PrefabDir + "/Enemy_TermiteWorker.prefab");
+            var workerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabDir + "/Enemy_TermiteWorker.prefab");
+
+            // ---- the Queen: a huge rooted abdomen with her head and crown on top
+            var size = new Vector2(5f, 3f);
+            GameObject root = NewEnemy("TermiteQueen", size, new Color(0.9f, 0.82f, 0.62f), 3f, 450, sq,
+                out EnemyTermiteQueen brain, out Transform _);
+            for (int i = -2; i <= 2; i++)
+                Box($"Band{i + 2}", root.transform, new Vector2(i * 0.95f - 0.06f, -1.35f), new Vector2(0.12f, 2.7f), sq, new Color(0.7f, 0.6f, 0.42f), enemyLayer, false, 6);
+            Box("Head", root.transform, new Vector2(1.0f, 1.2f), new Vector2(1.3f, 1.0f), sq, new Color(0.5f, 0.3f, 0.16f), enemyLayer, false, 6);
+            Box("Crown", root.transform, new Vector2(1.2f, 2.2f), new Vector2(0.9f, 0.3f), sq, new Color(1f, 0.8f, 0.25f), enemyLayer, false, 6);
+            Box("Mandible", root.transform, new Vector2(2.3f, 1.4f), new Vector2(0.45f, 0.18f), sq, new Color(0.3f, 0.18f, 0.1f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 1f);
+            Set(brain, "bodyMass", p => p.floatValue = 200f);
+            Set(brain, "shinyDrop", p => p.intValue = 30);
+            Set(brain, "bodyContactKnockback", p => p.floatValue = 12f);
+            Set(brain, "workerPrefab", p => p.objectReferenceValue = workerPrefab ? workerPrefab.GetComponent<EnemyTermiteWorker>() : null);
+            GameObject boss = SavePrefab(root, PrefabDir + "/Enemy_TermiteQueen.prefab");
+
+            // ---- the floor
+            var f = CreateOrLoad<FloorConfig>(FloorDir + "/Floor_Boss2.asset");
+            var f6 = AssetDatabase.LoadAssetAtPath<FloorConfig>(FloorDir + "/Floor_6_Trunk.asset");
+            f.generation = GenerationVersion.V3_Corridors;
+            f.isBossFloor = true;
+            f.bossArena = arena.GetComponent<RoomTemplate2>();
+            f.bossPrefab = boss;
+            f.enemyPrefabs = new List<GameObject>();
+            f.outsideEnemyPrefabs = new List<GameObject>();
+            f.includeShop = false;
+            f.useTrunkZones = false;
+            if (f6)
+            {
+                f.background = f6.background;
+                f.backgroundTint = f6.backgroundTint;
+                f.overrideGlobalLight = f6.overrideGlobalLight;
+                f.globalLightColor = f6.globalLightColor;
+                f.globalLightIntensity = f6.globalLightIntensity;
+            }
+            EditorUtility.SetDirty(f);
+
+            // ---- into the run, right after Floor_6_Trunk
+            var run = Object.FindAnyObjectByType<RunManager>();
+            if (run == null) { Debug.LogError("No RunManager in the Tower scene."); return; }
+            Set(run, "floors", p =>
+            {
+                for (int i = 0; i < p.arraySize; i++) if (p.GetArrayElementAtIndex(i).objectReferenceValue == f) return;
+                int at = p.arraySize;
+                for (int i = 0; i < p.arraySize; i++) if (p.GetArrayElementAtIndex(i).objectReferenceValue == f6) at = i + 1;
+                p.arraySize++;
+                for (int i = p.arraySize - 1; i > at; i--)
+                    p.GetArrayElementAtIndex(i).objectReferenceValue = p.GetArrayElementAtIndex(i - 1).objectReferenceValue;
+                p.GetArrayElementAtIndex(at).objectReferenceValue = f;
+            });
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            ApplyEnemyArt();
+            Debug.Log("Boss 2 built: Enemy_TermiteQueen, Enemy_TermiteWorker, Floor_Boss2 (after Floor_6_Trunk in the run). To test " +
+                      "it straight away, set RunManager's Start Floor to the boss floor's index (7).");
+        }
+
+        /// <summary>
+        /// The Roots (Nov 30): makes Floor_7–9_Roots (corridor floors like the Trunk's, no outcrops, a dark blue-violet
+        /// backdrop, shops on Roots 2 and 3), gives them the Roots rooms already built (biome Roots) and their enemy pools,
+        /// and puts them in the run after the Termite Queen (or after Trunk 3). Safe to run again.
+        /// </summary>
+        [MenuItem("Raccooninja/Build Roots Floors")]
+        public static void BuildRootsFloors()
+        {
+            if (!File.Exists(ScenePath)) { Debug.LogError("No Tower scene. Run Build Canopy Content first."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // first: it unloads unreferenced assets
+            var template = AssetDatabase.LoadAssetAtPath<FloorConfig>(FloorDir + "/Floor_6_Trunk.asset");
+            var made = new List<FloorConfig>();
+            for (int i = 0; i < 3; i++)
+            {
+                var f = CreateOrLoad<FloorConfig>($"{FloorDir}/Floor_{7 + i}_Roots.asset");
+                if (template) EditorUtility.CopySerialized(template, f);
+                f.name = $"Floor_{7 + i}_Roots";
+                f.generation = GenerationVersion.V3_Corridors;
+                f.isBossFloor = false;
+                f.bossArena = null;
+                f.bossPrefab = null;
+                f.isRoots = true;
+                f.useTrunkZones = false;
+                f.includeShop = i > 0;
+                f.background = null;
+                f.backgroundTint = new Color(0.05f, 0.05f, 0.12f) * (1f - 0.12f * i); // dark blue-violet, darker deeper
+                f.backgroundTint.a = 1f;
+                f.v2Templates = new List<RoomTemplate2>();
+                f.v2OutsideTemplates = new List<RoomTemplate2>();
+                RoomTools.AddHandRoomsTo(f); // every baked Roots room
+                EditorUtility.SetDirty(f);
+                made.Add(f);
+            }
+            AssignEnemyPools();
+
+            var run = Object.FindAnyObjectByType<RunManager>();
+            if (run == null) { Debug.LogError("No RunManager in the Tower scene."); return; }
+            var after = AssetDatabase.LoadAssetAtPath<FloorConfig>(FloorDir + "/Floor_Boss2.asset");
+            if (after == null) after = template; // (no ?? on Unity objects)
+            Set(run, "floors", p =>
+            {
+                var list = new List<Object>();
+                for (int i = 0; i < p.arraySize; i++)
+                {
+                    var o = p.GetArrayElementAtIndex(i).objectReferenceValue;
+                    if (o && !made.Contains(o as FloorConfig)) list.Add(o);
+                }
+                int at = list.IndexOf(after);
+                list.InsertRange(at >= 0 ? at + 1 : list.Count, made);
+                p.arraySize = list.Count;
+                for (int i = 0; i < list.Count; i++) p.GetArrayElementAtIndex(i).objectReferenceValue = list[i];
+            });
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            int rooms = made.Count > 0 ? made[0].v2Templates.Count : 0;
+            Debug.Log($"Roots floors built: Floor_7–9_Roots ({rooms} Roots rooms), after {(after ? after.name : "the last floor")} in the run." +
+                      (rooms == 0 ? " No Roots rooms yet: run Room Tools ▸ Build Mockup Rooms (they add themselves)." : ""));
+        }
+
         // ================================================================== full run (Dec 2)
 
         /// <summary>
@@ -2649,12 +2872,13 @@ namespace Raccooninja.EditorTools
             if (!File.Exists(ScenePath)) { Debug.LogError("No Tower scene. Run Build Canopy Content first."); return; }
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // first: it unloads unreferenced assets
-            string[] order = { "Floor_1", "Floor_2", "Floor_3", "Floor_Boss1", "Floor_4_Trunk", "Floor_5_Trunk", "Floor_6_Trunk" };
+            string[] order = { "Floor_1", "Floor_2", "Floor_3", "Floor_Boss1", "Floor_4_Trunk", "Floor_5_Trunk", "Floor_6_Trunk", "Floor_Boss2",
+                               "Floor_7_Roots", "Floor_8_Roots", "Floor_9_Roots" };
             var floors = new List<FloorConfig>();
             foreach (string n in order)
             {
                 var f = AssetDatabase.LoadAssetAtPath<FloorConfig>($"{FloorDir}/{n}.asset");
-                if (f == null) { Debug.LogWarning($"{n} is missing (Floor_Boss1: run Build Boss 1 first). Skipped."); continue; }
+                if (f == null) { Debug.LogWarning($"{n} is missing (boss floors: run Build Boss 1 / Build Boss 2 first). Skipped."); continue; }
                 floors.Add(f);
             }
             for (int i = 0; i < 3; i++)

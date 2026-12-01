@@ -169,6 +169,8 @@ namespace Raccooninja.EditorTools
                 }
                 if (surfaces[ledge].Width < MinDoorLedge) issues.Add($"Ledge under door {Describe(d)} is only {surfaces[ledge].Width:0.#} wide (min {MinDoorLedge}).");
                 if (d.reachable && !reachable.Contains(ledge)) issues.Add($"Door {Describe(d)} is marked reachable but its ledge can't be reached from the floor.");
+                if (d.Gated && reachable.Contains(ledge))
+                    issues.Add($"Door {Describe(d)} is marked 'with items' but can be reached with the base moves: the gate is too easy.");
             }
 
             // ---- headroom over walkways

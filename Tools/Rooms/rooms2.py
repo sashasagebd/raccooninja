@@ -249,6 +249,14 @@ r = room('Mock_BossNest', (2, 2), 'Canopy',
 r.allowed = ['Boss']
 r.put(4, 1, 'P'); r.put(24, 1, 'R')
 
+# The Termite Queen's chamber (Nov 30): a plain 2x2 box like the Nest Mother's (structure later). She sits at R (the
+# middle, on the floor); her colony tunnels open low in both side walls at runtime. Shelved: only Floor_Boss2 uses it.
+r = room('Mock_QueenChamber', (2, 2), 'TrunkInside',
+         'boss arena: the Termite Queen\'s chamber, wide open so you can read her columns, broods, acid and pulse',
+         [], [])
+r.allowed = ['Boss']
+r.put(4, 1, 'P'); r.put(24, 1, 'R')
+
 # ============================================================== Trunk rooms (Dec 2)
 # Built around the three new Trunk enemies: h Heartwood Borer, g Amber Slug, s Shellback Snail. Trunk unlocks:
 # Trunk 1 = Termite, Beetle, Puff, Rat, Slug, Borer (+ the outcrop regulars); Trunk 2 = + Mantis, Spider, Pillbug,
@@ -264,6 +272,18 @@ r.fill(2, 6, 4, 4, 'W'); r.fill(17, 21, 4, 4, 'W')         # ledges (the drop la
 r.put(2, 1, 'P'); r.put(11, 1, 'R')
 r.spawn('h', 8, 1); r.spawn('h', 15, 1)
 r.spawn('h', 15, 1, set='B'); r.spawn('e', 4, 5, set='B')
+
+# Secret Nook (1x1): the secret room (Nov 30). Secret-only, so every Trunk secret uses it: behind a gated door (an
+# ability or a clever pogo) or a cracked wall. A quiet hollow with a hoard on a wood dais; no enemies. Floor-level doors
+# on both sides so it can hang off either side as a dead end.
+r = room('Mock_TrunkSecretNook', (1, 1), 'TrunkInside',
+         'secret nook: a hidden hollow in the heartwood where a critter stashed its hoard',
+         [], [('Left', 0, 0, 0), ('Right', 0, 0, 0)])
+r.allowed = ['Secret']
+r.fill(8, 15, 1, 1, 'W')                                   # the hoard's dais (R sits on it)
+r.fill(3, 5, 4, 4, '-'); r.fill(18, 20, 4, 4, '-')         # little perches
+r.fill(7, 7, 12, 14, 'B'); r.fill(16, 16, 11, 14, 'B')     # bark drips from the ceiling
+r.put(2, 1, 'P'); r.put(11, 2, 'R')
 
 # Amber Seep (1x1): sap pools on both sides of the floor; the slug crawls the dry middle; fight it from above
 r = room('Mock_AmberSeep', (1, 1), 'TrunkInside',
@@ -382,9 +402,252 @@ r.spawn('g', 17, 1); r.spawn('s', 19, 19); r.spawn('e', 5, 11)
 r.spawn('g', 17, 1, set='B'); r.spawn('s', 19, 19, set='B'); r.spawn('s', 4, 27, set='B')
 r.spawn('g', 17, 1, set='C'); r.spawn('e', 5, 11, set='C'); r.spawn('h', 8, 1, set='C')
 
+# ---- Trunk set 2 (Nov 30): replaces the old generated Trunk_*/Outcrop_* greybox rooms. Floor exits, a treasure room,
+# more outcrops.
+
+# Treasure Hollow (1x1): the Trunk treasure room. Treasure-only (like the Canopy's Treasure Nook).
+r = room('Mock_TrunkTreasureHollow', (1, 1), 'TrunkInside',
+         'treasure hollow: a resin-lit hollow with the item on a heartwood dais',
+         [], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Left', 0, 0, 1), ('Right', 0, 0, 1)])
+r.allowed = ['Treasure']
+r.fill(9, 14, 1, 1, 'W')                                   # the dais (the item stands on it)
+r.fill(5, 6, 1, 2, 'L'); r.fill(17, 18, 1, 2, 'L')        # stumps: step up toward the ledges
+r.fill(1, 3, 5, 5, 'W'); r.fill(20, 22, 5, 5, 'W')        # ledges under the higher doors
+r.fill(8, 8, 12, 14, 'B'); r.fill(15, 15, 12, 14, 'B')    # bark drips framing the dais
+r.put(2, 1, 'P'); r.put(11, 2, 'R')
+
+# Rot Hollow (1x1, exit): a floor hole in the middle; ledges either side, a plank over the hole for the puff
+r = room('Mock_RotHollow', (1, 1), 'TrunkInside',
+         'rot hollow: a soft rotten floor gives way in the middle; termites hold the ledges while a puff hangs over the hole',
+         ['TermiteSoldier', 'SporePuff', 'RoninRat'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Down', 0, 0, 1)])
+r.fill(3, 7, 4, 4, 'W'); r.fill(16, 20, 4, 4, 'W')         # ledges (stand on y5)
+r.fill(8, 15, 7, 7, '_')                                   # plank over the hole (stand on y8)
+r.put(2, 1, 'P'); r.put(18, 1, 'R')
+r.spawn('e', 18, 5); r.spawn('p', 12, 8)
+r.spawn('e', 5, 5, set='B'); r.spawn('r', 18, 5, set='B')
+
+# Knot Drop (2x1, exit): a big bark knot in the middle with a plank over it; the floor gives way on the far side
+r = room('Mock_KnotDrop', (2, 1), 'TrunkInside',
+         'knot drop: borers tunnel around a big bark knot; a rat holds the plank above it; the exit hole is past the knot',
+         ['HeartwoodBorer', 'RoninRat', 'BarkBeetle'], [('Left', 0, 0, 0), ('Right', 1, 0, 1), ('Up', 0, 0, 1), ('Down', 1, 0, 1)])
+r.fill(20, 27, 1, 3, 'B')                                  # the knot (stand on y4)
+r.fill(24, 31, 6, 6, '_')                                  # plank (stand on y7)
+r.fill(40, 41, 1, 2, 'L'); r.fill(43, 46, 1, 5, 'W')       # step + ledge under the raised right door
+r.put(2, 1, 'P'); r.put(23, 4, 'R')
+r.spawn('h', 16, 1); r.spawn('r', 29, 7)
+r.spawn('b', 15, 1, set='B'); r.spawn('h', 30, 1, set='B')
+
+# Resin Shaft (1x2, exit): drop in from the top; ropes and resin ledges up the side; the hole is at the bottom right
+r = room('Mock_ResinShaft', (1, 2), 'TrunkInside',
+         'resin shaft: a tall hollow with resin ledges stepping up the right side; a snail patrols the high ledge, a borer the floor',
+         ['ShellbackSnail', 'HeartwoodBorer', 'WeaverSpider'],
+         [('Up', 0, 0, 1), ('Left', 0, 0, 0), ('Right', 0, 1, 0), ('Down', 0, 0, 2)])
+r.fill(1, 7, 16, 16, 'W')                                  # ledge under the high left door (stand on y17)
+r.rope(8, 1, 16)                                           # rope up to it (beside the drop lane)
+r.fill(15, 20, 4, 4, 'W'); r.fill(16, 21, 8, 8, 'W')       # resin ledges (stand on y5, y9)
+r.put(3, 1, 'P'); r.put(12, 1, 'R')
+r.spawn('h', 5, 1); r.spawn('s', 18, 9)
+r.spawn('w', 18, 5, set='B'); r.spawn('h', 5, 1, set='B')
+
+# Beetle Run (2x1): a long open lane for beetle charges; planks and a high ledge to hop out of the way
+r = room('Mock_BeetleRun', (2, 1), 'TrunkInside',
+         'beetle run: a long heartwood lane where beetles charge end to end; hop onto the planks and drop on them after they pass',
+         ['BarkBeetle', 'TermiteSoldier', 'PillbugRoller'], [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 1, 0, 1)])
+r.fill(8, 15, 3, 3, '_'); r.fill(20, 27, 3, 3, '_')        # low planks (stand on y4)
+r.fill(20, 27, 7, 7, 'W')                                  # high ledge (stand on y8)
+r.put(2, 1, 'P'); r.put(24, 4, 'R')
+r.spawn('b', 16, 1); r.spawn('e', 24, 8)
+r.spawn('b', 30, 1, set='B'); r.spawn('u', 12, 1, set='B')
+
+# Pillbug Bowl (1x1, exit): raised doors, logs down into a bowl with the hole in the middle; pillbugs roll across
+r = room('Mock_PillbugBowl', (1, 1), 'TrunkInside',
+         'pillbug bowl: pillbugs roll across a sunken floor around the exit hole; fight from the logs and ledges',
+         ['PillbugRoller', 'SporePuff', 'TermiteSoldier'], [('Left', 0, 0, 1), ('Right', 0, 0, 1), ('Down', 0, 0, 1)])
+r.fill(1, 7, 5, 5, 'W'); r.fill(16, 22, 5, 5, 'W')         # wide ledges under the doors (stand on y6)
+r.fill(8, 9, 1, 2, 'L'); r.fill(14, 15, 1, 2, 'L')         # logs: step between the floor and the ledges
+r.put(2, 6, 'P'); r.put(20, 6, 'R')
+r.spawn('u', 4, 1)
+r.spawn('u', 19, 1, set='B'); r.spawn('p', 5, 6, set='B')
+
+# Moss Shelf (2x1 outcrop): mossy shelves stepping up and down outside the bark; crows overhead
+r = room('Mock_MossShelf', (2, 1), 'TrunkOutcrop',
+         'moss shelf: mossy shelves step up and down outside the trunk; crows dive while a rat holds the shelves',
+         ['CrowBomber', 'RoninRat', 'LeafMantis', 'CaterpillarCrawler'], [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 0, 0, 1)])
+r.fill(16, 21, 4, 4, '-'); r.fill(26, 31, 8, 8, '-'); r.fill(36, 41, 4, 4, '-')   # shelves (stand on y5, y9, y5)
+r.put(2, 1, 'P'); r.put(24, 1, 'R')
+r.spawn('k', 28, 13); r.spawn('r', 18, 5)
+r.spawn('m', 38, 5, set='B'); r.spawn('c', 29, 9, set='B')
+
+# Woodpecker Holes (1x1 outcrop): bark pocked with holes; a platform up to the raised right door
+r = room('Mock_WoodpeckerHoles', (1, 1), 'TrunkOutcrop',
+         'woodpecker holes: bark pocked with old holes; a squirrel darts along the floor while a mantis guards the step',
+         ['FlyingSquirrel', 'LeafMantis', 'SniperCrow', 'RoninRat'], [('Left', 0, 0, 0), ('Right', 0, 0, 1)])
+r.fill(12, 16, 3, 3, '-')                                  # platform (stand on y4)
+r.fill(18, 22, 5, 5, 'W')                                  # ledge under the raised right door (stand on y6)
+r.fill(7, 7, 9, 14, 'B'); r.fill(4, 4, 11, 14, 'B')        # bark ridges hanging from above
+r.put(2, 1, 'P'); r.put(9, 1, 'R')
+r.spawn('y', 6, 1); r.spawn('m', 14, 4)
+r.spawn('x', 11, 12, set='B'); r.spawn('r', 20, 6, set='B')
+
+# Bracket Steps (1x2 outcrop): bracket fungus shelves zigzag up the outside of the trunk to the high right door
+r = room('Mock_BracketSteps', (1, 2), 'TrunkOutcrop',
+         'bracket steps: shelf fungus zigzags up the outside of the trunk; caterpillars crawl the shelves, a mantis waits above',
+         ['CaterpillarCrawler', 'LeafMantis', 'FlyingSquirrel', 'WeaverSpider', 'CrowBomber'],
+         [('Left', 0, 1, 0), ('Right', 0, 0, 0)])
+r.fill(15, 20, 4, 4, 'W'); r.fill(4, 9, 8, 8, 'W'); r.fill(15, 20, 12, 12, 'W')   # shelves (stand on y5, y9, y13)
+r.fill(17, 22, 16, 16, 'W')                                # ledge under the high right door (stand on y17)
+r.put(2, 1, 'P'); r.put(19, 5, 'R')
+r.spawn('c', 6, 9); r.spawn('m', 17, 13); r.spawn('y', 12, 1)
+r.spawn('w', 16, 5, set='B'); r.spawn('k', 12, 25, set='B')
+
+# Squirrel Drey (1x1 outcrop): leaf platforms up to a squirrel's drey; open sky above
+r = room('Mock_SquirrelDrey', (1, 1), 'TrunkOutcrop',
+         'squirrel drey: leaf platforms climb to a squirrel nest; squirrels glide between them while a crow circles',
+         ['FlyingSquirrel', 'CrowBomber', 'RoninRat', 'SniperCrow'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 2)])
+r.fill(3, 8, 4, 4, '-'); r.fill(9, 14, 8, 8, '-')          # leaf platforms (stand on y5, y9)
+r.put(2, 1, 'P'); r.put(11, 9, 'R')
+r.spawn('y', 12, 1); r.spawn('k', 6, 12)
+r.spawn('r', 5, 5, set='B'); r.spawn('x', 12, 13, set='B')
+
+# ============================================================== Roots rooms (Nov 30)
+# Built around the Roots enemies: j Rat King (splits into 3 rats), i Cave Cricket (leaps + stomps), z Giant Earthworm
+# (breaches out of the floor), t Harvestman (crawls through solids). Roots unlocks: Roots 1 = Cricket, Worm, Rat,
+# Crawler, Bat Roost, Harvestman; Roots 2 = + Rat King, Spider, Termite, Pillbug; Roots 3 = + Brute, Snail, Frog.
+
+# Root Cache (1x1): the Roots treasure room (treasure-only).
+r = room('Mock_RootCache', (1, 1), 'Roots',
+         'root cache: a hollow under the roots where a magpie buried its loot; the item sits on an old tin',
+         [], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Left', 0, 0, 1), ('Right', 0, 0, 1)])
+r.allowed = ['Treasure']
+r.fill(9, 14, 1, 1, 'W')                                   # the old tin (the item stands on it)
+r.fill(5, 6, 1, 2, 'L'); r.fill(17, 18, 1, 2, 'L')        # root knots: step up toward the ledges
+r.fill(1, 3, 5, 5, 'W'); r.fill(20, 22, 5, 5, 'W')        # ledges under the higher doors
+r.fill(7, 7, 12, 14, 'B'); r.fill(16, 16, 11, 14, 'B')    # roots hanging from above
+r.put(2, 1, 'P'); r.put(11, 2, 'R')
+
+# Secret Burrow (1x1): the Roots secret room (secret-only, like the Trunk's Secret Nook).
+r = room('Mock_SecretBurrow', (1, 1), 'Roots',
+         'secret burrow: a forgotten burrow full of buried junk, glowing faintly',
+         [], [('Left', 0, 0, 0), ('Right', 0, 0, 0)])
+r.allowed = ['Secret']
+r.fill(8, 15, 1, 1, 'W')
+r.fill(3, 5, 4, 4, '-'); r.fill(18, 20, 4, 4, '-')
+r.fill(6, 6, 12, 14, 'B'); r.fill(17, 17, 11, 14, 'B')
+r.put(2, 1, 'P'); r.put(11, 2, 'R')
+
+# Worm Flats (2x1): a long open dirt floor for the earthworm, planks to dodge onto
+r = room('Mock_WormFlats', (2, 1), 'Roots',
+         'worm flats: a long soft dirt floor where the earthworm breaches; hop onto the planks and hit it as it arcs',
+         ['Earthworm', 'Harvestman', 'RoninRat'], [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 1, 0, 1)])
+r.fill(8, 15, 3, 3, '_'); r.fill(22, 29, 3, 3, '_'); r.fill(39, 45, 3, 3, '_')   # planks (stand on y4)
+r.fill(20, 27, 13, 14, 'B')                                # roots overhead
+r.put(2, 1, 'P'); r.put(32, 1, 'R')
+r.spawn('z', 24, 1)
+r.spawn('z', 16, 1, set='B'); r.spawn('t', 34, 10, set='B')
+
+# Cricket Cavern (1x2, exit): ledges zigzag up a tall cavern; crickets leap between them; the hole is in the middle
+r = room('Mock_CricketCavern', (1, 2), 'Roots',
+         'cricket cavern: wide ledges zigzag up a tall cave; crickets fling themselves between them, so read the shadows',
+         ['CaveCricket', 'Harvestman', 'BatRoost'], [('Left', 0, 0, 0), ('Right', 0, 1, 0), ('Down', 0, 0, 1)])
+r.fill(14, 22, 4, 4, 'W'); r.fill(1, 9, 8, 8, 'W'); r.fill(14, 22, 12, 12, 'W'); r.fill(1, 9, 16, 16, 'W')  # stand on 5, 9, 13, 17
+r.fill(14, 20, 20, 20, 'W')                                # a high perch (stand on y21)
+r.put(3, 1, 'P'); r.put(18, 1, 'R')
+r.spawn('i', 5, 9); r.spawn('i', 18, 13)
+r.spawn('i', 17, 21, set='B'); r.spawn('t', 12, 22, set='B'); r.spawn('v', 6, 28, set='B')
+
+# Rat King Court (2x1, exit): a wide floor with low stumps for cover; the Rat King holds court in the middle
+r = room('Mock_RatKingCourt', (2, 1), 'Roots',
+         'rat king court: a wide floor with low stumps; the rat king lumbers at you, then bursts into three when hurt',
+         ['RatKing', 'RoninRat', 'CaveCricket', 'Harvestman'],
+         [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 0, 0, 1), ('Down', 1, 0, 1)])
+r.fill(16, 17, 1, 2, 'L'); r.fill(30, 31, 1, 2, 'L')       # stumps (cover, stand on y3)
+r.fill(19, 28, 5, 5, '_')                                  # a plank over the middle (stand on y6)
+r.put(2, 1, 'P'); r.put(24, 6, 'R')
+r.spawn('j', 24, 1)
+r.spawn('j', 22, 1, set='B'); r.spawn('t', 40, 10, set='B')
+r.spawn('r', 24, 1, set='C'); r.spawn('i', 40, 1, set='C')
+
+# Hanging Roots (1x1): a cramped cellar of hanging roots; a rope up to the left ledge; things crawl the walls
+r = room('Mock_HangingRoots', (1, 1), 'Roots',
+         'hanging roots: a cramped cellar of hanging roots; harvestmen crawl through them while a bat roost hangs above',
+         ['Harvestman', 'BatRoost', 'RoninRat', 'CaterpillarCrawler'], [('Left', 0, 0, 1), ('Right', 0, 0, 0), ('Up', 0, 0, 1)])
+r.fill(1, 4, 5, 5, 'W')                                    # ledge under the left door (stand on y6)
+r.rope(6, 1, 5)                                            # a root to climb
+r.fill(17, 17, 9, 14, 'B'); r.fill(20, 20, 11, 14, 'B'); r.fill(3, 3, 11, 14, 'B')   # hanging roots
+r.put(21, 1, 'P'); r.put(12, 1, 'R')
+r.spawn('t', 12, 7); r.spawn('v', 18, 8)
+r.spawn('r', 16, 1, set='B'); r.spawn('t', 8, 10, set='B')
+
+# Buried Junk (2x1, exit): a buried tin can and a plank off it; the worm breaches past it, crickets use the can
+r = room('Mock_BuriedJunk', (2, 1), 'Roots',
+         'buried junk: a giant rusted tin can half-buried in the dirt; crickets leap off it while the worm breaches around it',
+         ['CaveCricket', 'Earthworm', 'Harvestman', 'RoninRat'],
+         [('Left', 0, 0, 0), ('Right', 1, 0, 1), ('Down', 0, 0, 1)])
+r.fill(20, 27, 1, 3, 'W')                                  # the tin can (stand on y4)
+r.fill(28, 34, 6, 6, '_')                                  # a plank off it (stand on y7)
+r.fill(40, 41, 1, 2, 'L'); r.fill(43, 46, 1, 5, 'W')       # step + ledge under the raised right door
+r.put(2, 1, 'P'); r.put(31, 1, 'R')
+r.spawn('z', 34, 1); r.spawn('i', 24, 4)
+r.spawn('i', 8, 1, set='B'); r.spawn('t', 30, 10, set='B')
+
+# Glow Pool (1x1, exit): glowing fungus ledges over a pool hole; a crawler on the ledge, a cricket below
+r = room('Mock_GlowPool', (1, 1), 'Roots',
+         'glow pool: bioluminescent fungus ledges over a sinkhole; drop through it to go deeper',
+         ['CaterpillarCrawler', 'CaveCricket', 'RoninRat', 'Harvestman'], [('Left', 0, 0, 0), ('Up', 0, 0, 0), ('Down', 0, 0, 2)])
+r.fill(8, 13, 4, 4, 'W')                                   # fungus ledge (stand on y5)
+r.fill(14, 21, 7, 7, '_')                                  # plank high over the hole (stand on y8)
+r.put(2, 1, 'P'); r.put(15, 1, 'R')
+r.spawn('c', 10, 5); r.spawn('i', 12, 1)
+r.spawn('r', 10, 5, set='B'); r.spawn('t', 16, 12, set='B')
+
+# Taproot Shaft (1x3, exit): drop down a long shaft beside the taproot; ledges zigzag back up; crickets on the ledges
+r = room('Mock_TaprootShaft', (1, 3), 'Roots',
+         'taproot shaft: a long drop beside the taproot; ledges zigzag the walls, crickets leap across, the exit is at the bottom',
+         ['CaveCricket', 'Harvestman', 'RoninRat', 'Earthworm'],
+         [('Up', 0, 0, 2), ('Left', 0, 1, 0), ('Down', 0, 2, 0)])
+for k in range(10):                                         # stand on 5, 9, 13 … 41, zigzagging up the left side
+    y = 4 + 4 * k                                           # (the drop lane on the right, x16-21, stays clear)
+    if k % 2 == 0: r.fill(9, 14, y, y, 'W')
+    else: r.fill(1, 6, y, y, 'W')
+r.put(12, 1, 'P'); r.put(12, 5, 'R')
+r.spawn('i', 12, 13); r.spawn('i', 4, 25); r.spawn('t', 12, 30)
+r.spawn('r', 12, 21, set='B'); r.spawn('z', 17, 1, set='B'); r.spawn('t', 18, 36, set='B')
+
+# Worm Trench (1x1, exit): raised doors, a soft floor between them with the hole in the middle; the worm breaches here
+r = room('Mock_WormTrench', (1, 1), 'Roots',
+         'worm trench: a soft floor between two ledges; the worm surges up under you, so jump to the ledges when the dirt ripples',
+         ['Earthworm', 'Harvestman', 'CaveCricket'], [('Left', 0, 0, 1), ('Right', 0, 0, 1), ('Down', 0, 0, 1)])
+r.fill(1, 5, 5, 5, 'W'); r.fill(18, 22, 5, 5, 'W')         # ledges under the doors (stand on y6)
+r.rope(6, 1, 5); r.rope(17, 1, 5)                          # roots to climb back up
+r.put(2, 6, 'P'); r.put(20, 6, 'R')
+r.spawn('z', 4, 1)
+r.spawn('z', 19, 1, set='B'); r.spawn('t', 12, 10, set='B')
+
+# Root Knot (1x1): a small knotted hollow (also fits a shop or bath)
+r = room('Mock_RootKnot', (1, 1), 'Roots',
+         'root knot: a small hollow inside a knot of roots, with a plank to fight from',
+         ['RoninRat', 'CaveCricket', 'Harvestman', 'CaterpillarCrawler'], [('Left', 0, 0, 0), ('Right', 0, 0, 0)])
+r.fill(8, 15, 3, 3, '_')                                   # plank (stand on y4)
+r.fill(9, 14, 13, 14, 'B')                                 # the knot overhead
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('r', 12, 4); r.spawn('t', 18, 10)
+r.spawn('i', 12, 1, set='B'); r.spawn('c', 11, 4, set='B')
+
+# Cricket Bridges (2x1): a plank bridge over a thorny root pit; crickets leap onto the bridge and stomp it
+r = room('Mock_CricketBridges', (2, 1), 'Roots',
+         'cricket bridges: a long plank bridge over thorny roots; crickets leap onto it and stomp, so stay airborne',
+         ['CaveCricket', 'Harvestman', 'RoninRat'], [('Left', 0, 0, 0), ('Right', 1, 0, 0), ('Up', 0, 0, 0)])
+r.fill(14, 33, 1, 1, 'X')                                  # thorny roots
+r.fill(11, 13, 1, 2, 'L'); r.fill(34, 36, 1, 2, 'L')       # stumps up to the bridge (stand on y3)
+r.fill(14, 33, 4, 4, '_')                                  # the bridge (stand on y5)
+r.fill(20, 27, 8, 8, 'W')                                  # a high ledge (stand on y9)
+r.put(6, 1, 'P'); r.put(40, 1, 'R')
+r.spawn('i', 24, 9); r.spawn('i', 16, 5)
+r.spawn('t', 24, 12, set='B'); r.spawn('r', 30, 5, set='B')
+
 # Shelved rooms: kept and still checked, but built with *Shelved* on, so they're left off every floor.
 # (Nov 28: the 2×2 arenas and Spore Spring were shelved, then deleted.)
-SHELVED = {'Mock_BossNest'}  # the boss arena: only Floor_Boss1 uses it
+SHELVED = {'Mock_BossNest', 'Mock_QueenChamber'}  # the boss arenas: only Floor_Boss1 / Floor_Boss2 use them
 for _r in OLD + N:
     _r.shelved = _r.name in SHELVED
 

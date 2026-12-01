@@ -20,7 +20,7 @@ namespace Raccooninja
         [SerializeField] private EnemyWasp waspPrefab;
         [SerializeField] private float spawnInterval = 3f;
         [SerializeField] private float buzzTell = 0.5f;
-        [SerializeField] private int maxWasps = 4;
+        [SerializeField] private int maxWasps = 3;
         [SerializeField] private float wakeRange = 13f;
         [Tooltip("Seconds between darts across all its wasps (one at a time).")]
         [SerializeField] private float dartSpacing = 0.7f;
