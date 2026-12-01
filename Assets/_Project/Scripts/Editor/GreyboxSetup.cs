@@ -266,6 +266,8 @@ namespace Raccooninja.EditorTools
             Set(melee, "attackHitbox", p => p.objectReferenceValue = slashHb);
             Set(melee, "body", p => p.objectReferenceValue = sprite.GetComponent<SpriteRenderer>());
             Set(melee, "groundMask", p => p.intValue = 1 << groundLayer);
+            Set(melee, "backsteps", p => p.boolValue = true); // Ronin Rat only: clones turn it off
+            Set(melee, "recoverTime", p => p.floatValue = 0.4f); // Dec 2026: shorter gaps between attacks
 
             return SavePrefab(root, PrefabDir + "/Enemy_RoninRat.prefab");
         }
@@ -1143,6 +1145,7 @@ namespace Raccooninja.EditorTools
             go.transform.localScale = new Vector3(1.2f, 1.2f, 1f);
             Set(go.GetComponent<Health>(), "maxHealth", p => p.intValue = 60);
             var melee = go.GetComponent<EnemyMelee>();
+            Set(melee, "backsteps", p => p.boolValue = false);
             Set(melee, "hitKnockbackResist", p => p.floatValue = 0.6f);
             Set(melee, "chaseSpeed", p => p.floatValue = 3.5f);
             Set(melee, "windupTime", p => p.floatValue = 0.55f);
@@ -1544,6 +1547,8 @@ namespace Raccooninja.EditorTools
                 small.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
                 Set(small.GetComponent<Health>(), "maxHealth", p => p.intValue = 14);
                 var sm = small.GetComponent<EnemyMelee>();
+                Set(sm, "backsteps", p => p.boolValue = false);
+                Set(sm, "recoverTime", p => p.floatValue = 0.6f);
                 Set(sm, "chaseSpeed", p => p.floatValue = 6f);
                 Set(sm, "windupTime", p => p.floatValue = 0.35f);
                 Set(sm, "shinyDrop", p => p.intValue = 2);
@@ -1555,6 +1560,8 @@ namespace Raccooninja.EditorTools
                 king.transform.localScale = new Vector3(1.6f, 1.5f, 1f);
                 Set(king.GetComponent<Health>(), "maxHealth", p => p.intValue = 72);
                 var km = king.GetComponent<EnemyMelee>();
+                Set(km, "backsteps", p => p.boolValue = false);
+                Set(km, "recoverTime", p => p.floatValue = 0.6f);
                 Set(km, "chaseSpeed", p => p.floatValue = 2.8f);
                 Set(km, "windupTime", p => p.floatValue = 0.6f);
                 Set(km, "lungeSpeed", p => p.floatValue = 7f);
@@ -2650,14 +2657,15 @@ namespace Raccooninja.EditorTools
                 var shooter = root.GetComponent<EnemyShooter>();
                 if (shooter)
                 {
-                    Set(shooter, "fireInterval", p => p.floatValue = 1.5f);
+                    Set(shooter, "fireInterval", p => p.floatValue = 1.1f); // Dec 2026: was 1.5
+                    Set(shooter, "chargeCooldown", p => p.floatValue = 2f); // Dec 2026: was 3
                     Set(shooter, "aimAtPlayer", p => p.boolValue = false); // level shots
                 }
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
             ApplyAIProfiles();
-            Debug.Log("Termite Soldier is a ranged shooter: level bolts every 1.5 s, drops but never jumps.");
+            Debug.Log("Termite Soldier is a ranged shooter: level bolts every 1.1 s, drops but never jumps.");
         }
 
         // ================================================================== Boss 1

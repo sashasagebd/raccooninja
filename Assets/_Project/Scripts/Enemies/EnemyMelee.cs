@@ -8,10 +8,13 @@ namespace Raccooninja
     /// <para><b>Duelist (AI v3, Nov 30):</b> it only closes in when it can get an attack slot or you're open (recovering
     /// from a slash or a whiffed parry, healing, just landed). Otherwise it holds a spot just outside its reach on your
     /// level, on the side of you with fewer enemies, and feints: a quick step in and back out.</para>
+    /// <para><b>Backstep + thrust (Ronin Rat only, Dec 2026):</b> now and then it hops back out of reach (sometimes after
+    /// you hit it, sometimes when you walk into its reach, sometimes after its own slash), then dashes in with a long
+    /// parryable thrust. Off for the enemies cloned from it (Termite Soldier, Rat King, King Rat).</para>
     /// </summary>
     public class EnemyMelee : EnemyBase, IParryable
     {
-        private enum State { Patrol, Notice, Chase, Windup, Attack, Recover, Staggered }
+        private enum State { Patrol, Notice, Chase, Windup, Attack, Recover, Staggered, Backstep, ThrustWindup, Thrust }
 
         [Header("Movement")]
         [SerializeField] private float patrolSpeed = 2f;
@@ -42,10 +45,32 @@ namespace Raccooninja
         [Tooltip("Seconds between feints while holding (random in range).")]
         [SerializeField] private Vector2 feintEvery = new(1.5f, 3f);
 
+        [Header("Backstep + thrust (Ronin Rat, Dec 2026)")]
+        [Tooltip("Hops back out of reach now and then, then dashes in with a thrust. On for the Ronin Rat only.")]
+        [SerializeField] private bool backsteps = false;
+        [Tooltip("Chance to hop back after you hit it (not while staggered: parry punishes are safe).")]
+        [SerializeField, Range(0f, 1f)] private float backstepWhenHit = 0.5f;
+        [Tooltip("Chance to hop back when you come into its reach (rolled once per approach), instead of slashing.")]
+        [SerializeField, Range(0f, 1f)] private float backstepWhenClose = 0.3f;
+        [Tooltip("Chance to hop back at the end of its own slash's recovery.")]
+        [SerializeField, Range(0f, 1f)] private float backstepAfterSlash = 0.35f;
+        [SerializeField] private float backstepCooldown = 2f;
+        [Tooltip("Hop velocity: x away from you, y up.")]
+        [SerializeField] private Vector2 backstepVelocity = new(9f, 5f);
+        [SerializeField] private float thrustWindup = 0.4f;
+        [SerializeField] private float thrustTime = 0.22f;
+        [SerializeField] private float thrustSpeed = 17f;
+        [Tooltip("Only thrusts if you're within this distance after the hop (else it goes back to dueling).")]
+        [SerializeField] private float thrustRange = 6.5f;
+        [Tooltip("Recovery after a thrust (a bit longer than the slash's: it's the punish window).")]
+        [SerializeField] private float thrustRecover = 0.55f;
+
         private State state = State.Patrol;
         private float stateUntil;
         private float lookAroundAt;
         private float nextFeintAt, feintUntil;
+        private float nextBackstepAt, backstepStartedAt;
+        private bool backstepQueued, closeRolled, recoveringFromSlash;
 
         protected override float DetectRange => detectRange;
         protected override bool IsHunting => state == State.Chase || state == State.Notice;
@@ -68,6 +93,11 @@ namespace Raccooninja
         protected override Vector2 Think(Vector2 v, float now)
         {
             float distance = DistanceToPlayer;
+            if (backstepQueued)
+            {
+                backstepQueued = false;
+                if ((state == State.Chase || state == State.Recover) && TryBackstep(ref v, now)) return v;
+            }
             switch (state)
             {
                 case State.Patrol:
@@ -93,8 +123,15 @@ namespace Raccooninja
                     bool grounded = IsGrounded && !IsNavBusy;
                     bool sameLevel = player && Mathf.Abs(player.position.y - transform.position.y) < 1.4f;
 
+                    if (distance > attackRange + 1.5f) closeRolled = false;
                     if (Sees && grounded && sameLevel && distance < attackRange)
                     {
+                        // you came into its reach: sometimes it hops back (and thrusts) instead of slashing
+                        if (!closeRolled)
+                        {
+                            closeRolled = true;
+                            if (backsteps && Random.value < backstepWhenClose && TryBackstep(ref v, now)) break;
+                        }
                         if (TryTakeAttackToken())
                         {
                             FacePlayer();
@@ -130,6 +167,7 @@ namespace Raccooninja
                     if (now >= stateUntil)
                     {
                         Enter(State.Attack, attackTime);
+                        recoveringFromSlash = true;
                         v.x = facing * lungeSpeed;
                         if (attackHitbox) attackHitbox.SetActive(true);
                     }
@@ -150,6 +188,42 @@ namespace Raccooninja
                     {
                         ReleaseAttackToken();
                         state = State.Chase;
+                        bool afterSlash = recoveringFromSlash;
+                        recoveringFromSlash = false;
+                        if (backsteps && afterSlash && Random.value < backstepAfterSlash) TryBackstep(ref v, now);
+                    }
+                    break;
+
+                case State.Backstep:
+                {
+                    // airborne hop: physics owns the velocity; on landing, thrust if you're in range and a slot is free
+                    bool landed = now - backstepStartedAt > 0.15f && IsGrounded;
+                    if (!landed && now < stateUntil) break;
+                    v.x = 0f;
+                    state = State.Chase; // (lets it turn to face you)
+                    FacePlayer();
+                    bool sameLevel = player && Mathf.Abs(player.position.y - transform.position.y) < 1.4f;
+                    if (Sees && sameLevel && distance <= thrustRange && TryTakeAttackToken())
+                        Enter(State.ThrustWindup, thrustWindup);
+                    break;
+                }
+
+                case State.ThrustWindup:
+                    v.x = Mathf.MoveTowards(v.x, 0f, 60f * Dt);
+                    if (now >= stateUntil)
+                    {
+                        Enter(State.Thrust, thrustTime);
+                        v.x = facing * thrustSpeed;
+                        if (attackHitbox) attackHitbox.SetActive(true);
+                    }
+                    break;
+
+                case State.Thrust:
+                    if (!GroundAhead()) v.x = 0f;
+                    if (now >= stateUntil)
+                    {
+                        if (attackHitbox) attackHitbox.SetActive(false);
+                        Enter(State.Recover, thrustRecover);
                     }
                     break;
 
@@ -186,6 +260,26 @@ namespace Raccooninja
             return v;
         }
 
+        /// <summary>Hop back away from you, if it's on the ground, off cooldown and there's floor (and no wall) behind.</summary>
+        private bool TryBackstep(ref Vector2 v, float now)
+        {
+            if (!backsteps || now < nextBackstepAt || !IsGrounded || IsNavBusy || !player) return false;
+            FacePlayer();
+            int back = -facing;
+            Vector2 p = transform.position;
+            if (Physics2D.Raycast(p, Vector2.right * back, 2.2f, groundMask)) return false; // wall behind
+            if (!Physics2D.Raycast(p + new Vector2(back * 0.8f, 0f), Vector2.down, 1.6f, standMask) ||
+                !Physics2D.Raycast(p + new Vector2(back * 2f, 0f), Vector2.down, 1.6f, standMask)) return false; // ledge behind
+            ReleaseAttackToken();
+            ResetNav();
+            nextBackstepAt = now + backstepCooldown;
+            backstepStartedAt = now;
+            Enter(State.Backstep, 0.6f);
+            v = new Vector2(back * backstepVelocity.x, backstepVelocity.y);
+            Sound("dash", 0.6f, 1.4f);
+            return true;
+        }
+
         protected override void OnAIDisabled()
         {
             if (attackHitbox) attackHitbox.SetActive(false);
@@ -200,15 +294,18 @@ namespace Raccooninja
             stateUntil = Time.time + duration;
             switch (s)
             {
-                case State.Windup: PlayAnim("windup", 0f); Sound("telegraph"); break; // hold the raised-blade pose
-                case State.Attack: PlayAnim("attack"); Sound("enemy_attack"); break;
+                case State.Windup:
+                case State.ThrustWindup: PlayAnim("windup", 0f); Sound("telegraph"); break; // hold the raised-blade pose
+                case State.Attack:
+                case State.Thrust: PlayAnim("attack"); Sound("enemy_attack"); break;
                 default: PlayAnim("idle"); break;
             }
         }
 
         protected override void Face(int dir)
         {
-            if (state == State.Windup || state == State.Attack) return; // committed to the attack
+            if (state == State.Windup || state == State.Attack || state == State.ThrustWindup || state == State.Thrust ||
+                state == State.Backstep) return; // committed to the attack (and keeps facing you mid-hop)
             base.Face(dir);
         }
 
@@ -227,6 +324,7 @@ namespace Raccooninja
             if (attackHitbox) attackHitbox.SetActive(false);
             ReleaseAttackToken();
             ResetNav();
+            recoveringFromSlash = false;
             float until = Time.time + duration;
             if (state != State.Staggered || until > stateUntil) Enter(State.Staggered, duration);
             health.IncomingDamageMultiplier = Mathf.Max(health.IncomingDamageMultiplier, damageMultiplier);
@@ -237,12 +335,15 @@ namespace Raccooninja
             // Getting hit reveals you: start chasing right away.
             if (player) { lastSeenPos = player.position; lastSeenTime = Time.time; }
             if (state == State.Patrol || state == State.Notice) state = State.Chase;
+            // a hit sometimes makes it hop back (after the knockback ends) and come back with a thrust
+            if (backsteps && (state == State.Chase || state == State.Recover) && Random.value < backstepWhenHit)
+                backstepQueued = true;
         }
 
         protected override Color TintColor(float now) => state switch
         {
-            State.Windup => Blink(now, attackParryable ? parryableTell : unparryableTell),
-            State.Attack => attackParryable ? parryableTell : unparryableTell,
+            State.Windup or State.ThrustWindup => Blink(now, attackParryable ? parryableTell : unparryableTell),
+            State.Attack or State.Thrust => attackParryable ? parryableTell : unparryableTell,
             State.Staggered => staggerColor,
             _ => baseColor,
         };

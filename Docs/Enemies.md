@@ -152,8 +152,15 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
   3.2–5 away on your level, on your side with fewer enemies, and feints (a quick step in, every 1.5–3 s). It closes in
   with a free slot or when you're open (slash/parry recovery, Focus, just landed: at ×1.25 speed), and never lines up
   behind another enemy on the same side. If you're on a ledge it can't reach, it waits at the best spot it can.
-- **Slash:** at range 2.4: yellow tell 0.45 s → lunge at 11 for 0.2 s → recovers 0.6 s. **Parryable** → 1.2 s stagger.
+- **Slash:** at range 2.4: yellow tell 0.45 s → lunge at 11 for 0.2 s → recovers 0.4 s (Dec 2026: was 0.6). **Parryable** → 1.2 s stagger.
   Needs a melee slot.
+- **Backstep + thrust (Dec 2026, Ronin Rat only; `backsteps` off on its clones):** it hops back out of reach (9 back,
+  5 up; cooldown 2 s; only with floor and no wall behind it), then, if you're on its level within 6.5 and a melee slot
+  is free, dashes in with a **thrust**: yellow tell 0.4 s → lunge at 17 for 0.22 s (≈3.7 reach) → recovers 0.55 s.
+  **Parryable** like the slash. When it hops:
+  - **after you hit it** (50%; from chasing or recovering, never while staggered, so parry punishes are safe);
+  - **when you walk into its reach** (30%, rolled once per approach), instead of slashing;
+  - **after its own slash** (35%), at the end of the recovery.
 - **Teaches:** reading telegraphs, dodge or parry.
 - **Hits to kill:** 4 · 4 · 3 · 3 · 2 · 2 · staggered 2 · elite 72 HP: 8 hits
 - **Balance note:** misses the 1st-upgrade breakpoint (13 × 3 = 39). **36 HP** would make 1 Sharp Claws drop it to 3 hits.
@@ -207,10 +214,10 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 
 - **Behavior:** keeps 4–8 away, moves at 3 (detect range 11). **Nov 30:** picks a firing spot on your level with a clear
   shot, spaced from other enemies; bolts use the ranged budget.
-- **Bolt:** red tell 0.3 s, every 1.5 s. Level shots only (when you're within 2 of its height), speed 9, knockback 7.
+- **Bolt:** red tell 0.3 s, every 1.1 s (Dec 2026: was 1.5). Level shots only (when you're within 2 of its height), speed 9, knockback 7.
   Unparryable; slashable.
 - **Charge** (so it can't camp under a platform): at 2.5–12 range, within 1.4 height.
-  - Rising chance +6% per 0.5 s roll, 3 s cooldown.
+  - Rising chance +6% per 0.5 s roll, 2 s cooldown (Dec 2026: was 3).
   - Yellow tell 0.45 s (head down) → rams 9 units at 12. **Parryable** → 1.2 s stagger. Wall → 0.8 s stun.
   - Needs a melee slot.
 - **Teaches:** using cover and height, closing the gap, parrying the charge.

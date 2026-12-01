@@ -153,6 +153,9 @@ namespace Raccooninja
         private readonly HashSet<Health> hitThisSwing = new();
         private readonly List<Collider2D> overlapResults = new();
         private ContactFilter2D hitFilter;
+        private ContactFilter2D solidFilter;   // walls/floors (Ground) and solid ramps (Slope); planks are skipped by hand
+        private readonly RaycastHit2D[] losHits = new RaycastHit2D[8];
+        private Collider2D bodyCol;
 
         private float parryActiveUntil;
         private float parryLockedUntil;
@@ -173,6 +176,8 @@ namespace Raccooninja
 
             if (hitMask.value == 0) hitMask = LayerMask.GetMask("Enemy", "EnemyAttack");
             hitFilter = new ContactFilter2D { useTriggers = true, useLayerMask = true, layerMask = hitMask };
+            solidFilter = new ContactFilter2D { useTriggers = false, useLayerMask = true, layerMask = LayerMask.GetMask("Ground", "Slope") };
+            bodyCol = GetComponent<Collider2D>();
         }
 
         private void OnEnable()
@@ -322,6 +327,7 @@ namespace Raccooninja
             for (int i = 0; i < count; i++)
             {
                 Collider2D c = overlapResults[i];
+                if (BehindSolid(c, center)) continue; // no hitting (or pogoing) through walls and floors
                 var target = c.GetComponentInParent<Health>();
 
                 if (CurrentAttack == AttackDirection.Down)
@@ -387,6 +393,36 @@ namespace Raccooninja
                 controller.Pogo(pogoVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f));
                 Pogoed?.Invoke(transform.position);
             }
+        }
+
+        /// <summary>
+        /// True if a wall, floor or solid ramp is between you and every part of <paramref name="target"/> we test:
+        /// its point nearest you, its point nearest the slash's center, and its middle (any one clear = a hit, so things
+        /// on ledge corners or half in a wall still get hit). Planks and stair ramps you can drop through don't block.
+        /// </summary>
+        private bool BehindSolid(Collider2D target, Vector2 slashCenter)
+        {
+            Vector2 from = bodyCol ? (Vector2)bodyCol.bounds.center : (Vector2)transform.position;
+            return !ClearLine(from, target.ClosestPoint(from), target) &&
+                   !ClearLine(from, target.ClosestPoint(slashCenter), target) &&
+                   !ClearLine(from, target.bounds.center, target);
+        }
+
+        private bool ClearLine(Vector2 from, Vector2 to, Collider2D target)
+        {
+            Vector2 d = to - from;
+            float dist = d.magnitude;
+            if (dist < 0.1f) return true;
+            // stop just short: a target flush with a wall (a cracked wall's hit box is its wall's size) still counts
+            int n = Physics2D.Raycast(from, d / dist, solidFilter, losHits, dist - 0.08f);
+            for (int i = 0; i < n; i++)
+            {
+                Collider2D h = losHits[i].collider;
+                if (h == null || h == target || h.usedByEffector) continue;       // the target itself; planks
+                if (h.attachedRigidbody != null && h.attachedRigidbody == target.attachedRigidbody) continue;
+                return false;
+            }
+            return true;
         }
 
         // ---------------- Parry ----------------

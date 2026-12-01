@@ -2310,6 +2310,14 @@ straight into the project. Hand-made files with the same names replace them.
   `RoomTemplate2.Door.role` → `ExitV3.Role`; the harness gives half its rooms roles and checks every link.
   **Next:** the user builds fight rooms (the console warning lists the slots still
   filled by mock-ups); then step 5/6.
+- **Ronin Rat backstep + thrust (Dec 2026):** to make the floor-1 parry teacher a duel, not a trade: it sometimes hops
+  back (after you hit it, when you walk into its reach, after its own slash) and comes back with a long parryable
+  thrust. Numbers in `Docs/Enemies.md`. `EnemyMelee.backsteps`, on for the Ronin Rat only. No Unity step (prefab
+  edited); untested in play.
+- **No slashing through walls (Dec 2026):** a slash (and its pogo) only hits a target with a clear line from your body
+  to it: walls, floors and solid ramps block; planks and stair ramps (drop-through) don't. Any of 3 points on the target
+  counts (nearest you, nearest the slash, its middle), so enemies on ledge corners or half in a wall still get hit.
+  `PlayerCombat.BehindSolid`. Item AoEs (Ki Burst etc.) are unchanged. No Unity step; untested in play.
   - Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**
