@@ -77,6 +77,11 @@ namespace Raccooninja.EditorTools
             ("BarkRampUp", "Room_BarkRampUp", TileKind.RampUp, 0f),
             ("BarkRampDown", "Room_BarkRampDown", TileKind.RampDown, 0f),
             ("Lantern", "Room_Lantern", TileKind.Solid, 0f), // Dec 2026: hanging firefly lantern. Paint it on Decor (no collision)
+            ("CrumbleBark", "Room_CrumbleBark", TileKind.CrumbleBark, 0f),       // Dec 2026 blocks: falls away when stood on
+            ("FlipLeaf", "Room_FlipLeaf", TileKind.FlipLeaf, 0.25f),            // flips edge-on when slashed / pogoed
+            ("ConveyorLeft", "Room_ConveyorLeft", TileKind.ConveyorLeft, 0f),   // sap floor that carries you left
+            ("ConveyorRight", "Room_ConveyorRight", TileKind.ConveyorRight, 0f), // ... and right
+            ("ThornBud", "Room_ThornBud", TileKind.ThornBud, 0f),               // pogo off it 3 times, then it withers
         };
 
         [MenuItem("Raccooninja/Room Tools/Create Tiles && Palette")]
@@ -113,11 +118,34 @@ namespace Raccooninja.EditorTools
             return tiles;
         }
 
+        /// <summary>
+        /// Smaller palettes, one per kind of tile (Dec 2026): pick them from the Tile Palette window's palette dropdown so it
+        /// only shows that category. The full "Raccooninja Rooms" palette stays too. A tile can be in more than one.
+        /// </summary>
+        private static readonly (string palette, string[] tiles)[] PaletteCategories =
+        {
+            ("Rooms 1 - Solid", new[] { "Wall", "Floor", "Ceiling", "Bark", "Wood", "LogEnd", "LeafRampUp", "LeafRampDown",
+                                        "BarkRampUp", "BarkRampDown", "CrumbleBark" }),
+            ("Rooms 2 - Platforms", new[] { "Platform", "Plank", "StairUp", "StairDown", "FlipLeaf", "Rope" }),
+            ("Rooms 3 - Hazards", new[] { "Thorns", "Sap", "SpikeTrap", "LockSpikes", "ThornBud" }),
+            ("Rooms 4 - Movement", new[] { "Mushroom", "PogoOrb", "ThornBud", "WindUp", "WindDown", "WindLeft", "WindRight",
+                                           "ConveyorLeft", "ConveyorRight", "Rope" }),
+            ("Rooms 5 - Decor", new[] { "Lantern" }),
+        };
+
         private static void EnsurePalette(Dictionary<string, RoomTile> tiles)
         {
-            string path = $"{TileDir}/{PaletteName}.prefab";
+            FillPalette(PaletteName, TileDefs.Select(d => d.name), tiles);
+            foreach (var (palette, names) in PaletteCategories) FillPalette(palette, names, tiles);
+            var missing = TileDefs.Select(d => d.name).Where(nm => !PaletteCategories.Any(c => c.tiles.Contains(nm))).ToList();
+            if (missing.Count > 0) Debug.LogWarning("Tiles in no category palette (only in the full one): " + string.Join(", ", missing));
+        }
+
+        private static void FillPalette(string paletteName, IEnumerable<string> names, Dictionary<string, RoomTile> tiles)
+        {
+            string path = $"{TileDir}/{paletteName}.prefab";
             if (AssetDatabase.LoadAssetAtPath<GameObject>(path) == null)
-                GridPaletteUtility.CreateNewPalette(TileDir, PaletteName, GridLayout.CellLayout.Rectangle,
+                GridPaletteUtility.CreateNewPalette(TileDir, paletteName, GridLayout.CellLayout.Rectangle,
                     GridPalette.CellSizing.Automatic, Vector3.one, GridLayout.CellSwizzle.XYZ);
             GameObject root = PrefabUtility.LoadPrefabContents(path);
             try
@@ -126,7 +154,8 @@ namespace Raccooninja.EditorTools
                 if (map == null) return;
                 map.ClearAllTiles();
                 int i = 0;
-                foreach (var d in TileDefs) map.SetTile(new Vector3Int(i++, 0, 0), tiles[d.name]);
+                foreach (string nm in names)
+                    if (tiles.TryGetValue(nm, out RoomTile t)) { map.SetTile(new Vector3Int(i % 6 * 2, -(i / 6) * 2, 0), t); i++; } // a gap around each tile
                 PrefabUtility.SaveAsPrefabAsset(root, path);
             }
             finally { PrefabUtility.UnloadPrefabContents(root); }
@@ -580,6 +609,9 @@ namespace Raccooninja.EditorTools
                     orb.AddComponent<PogoOrb>(); // landing on it bounces you too
                 }
 
+            // live blocks (Dec 2026): crumbling bark, flip-leaves, sap conveyors, thorn buds
+            BakeLiveBlocks(hand, kinds, w, h, baked, surfaces, ref n);
+
             // 4) doors: blockers + the door list the generator reads
             var blockerSprite = GreyboxSetup.LoadLevelSprite($"{ArtTiles}/Canopy_BrambleDoor.png", true);
             var blockers = new GameObject("Blockers").transform;
@@ -687,6 +719,97 @@ namespace Raccooninja.EditorTools
             col.size = r.size;
             col.isTrigger = trigger;
             return go;
+        }
+
+        /// <summary>
+        /// Crumbling Bark, Flip-Leaf, Sap Conveyor and Thorn Bud tiles (Dec 2026). Each row of crumble/leaf/conveyor tiles is
+        /// one block; each bud is its own. The changing ones get their own copy of the tile art (the painted tiles are
+        /// cleared at runtime, see <see cref="LiveBlock"/>).
+        /// </summary>
+        private static void BakeLiveBlocks(HandRoom hand, Dictionary<TileKind, bool[,]> kinds, int w, int h, Transform baked,
+                                           List<Rect> surfaces, ref int n)
+        {
+            int ground = LayerMask.NameToLayer("Ground"), enemyAttack = LayerMask.NameToLayer("EnemyAttack");
+
+            foreach (var r in Merge(kinds[TileKind.CrumbleBark], w, h, rowsOnly: true))
+            {
+                var go = Box($"Crumble_{n++}", baked, r, ground, false);
+                surfaces.Add(r);
+                var block = go.AddComponent<CrumbleBlock>();
+                block.solid = go.GetComponent<BoxCollider2D>();
+                SetupLive(block, hand, TileKind.CrumbleBark, r, r);
+            }
+            foreach (var r in Merge(kinds[TileKind.FlipLeaf], w, h, rowsOnly: true))
+            {
+                var top = new Rect(r.x, r.y + 0.5f, r.width, 0.5f);
+                var go = Box($"FlipLeaf_{n++}", baked, top, ground, false);
+                surfaces.Add(top);
+                var hit = new GameObject("HitBox") { layer = enemyAttack };
+                hit.transform.SetParent(go.transform, false);
+                var hitCol = hit.AddComponent<BoxCollider2D>();
+                hitCol.isTrigger = true;
+                hitCol.size = top.size + new Vector2(0.1f, 0.1f);
+                hit.AddComponent<Pogoable>();
+                var leaf = go.AddComponent<FlipLeaf>();
+                leaf.solid = go.GetComponent<BoxCollider2D>();
+                leaf.hitBox = hitCol;
+                SetupLive(leaf, hand, TileKind.FlipLeaf, r, top);
+            }
+            foreach (var (kind, speed) in new[] { (TileKind.ConveyorLeft, -3.5f), (TileKind.ConveyorRight, 3.5f) })
+                foreach (var r in Merge(kinds[kind], w, h, rowsOnly: true))
+                {
+                    Box($"ConveyorBase_{n++}", baked, r, ground, false);
+                    surfaces.Add(r);
+                    var belt = Box($"Conveyor_{n++}", baked, new Rect(r.x, r.yMax, r.width, 0.35f), 0, true).AddComponent<Conveyor>();
+                    belt.speed = speed;
+                }
+            for (int x = 0; x < w; x++)
+            for (int y = 0; y < h; y++)
+            {
+                if (!kinds[TileKind.ThornBud][x, y]) continue;
+                var cell = new Rect(x, y, 1f, 1f);
+                var go = Box($"ThornBud_{n++}", baked, new Rect(x + 0.15f, y + 0.15f, 0.7f, 0.7f), enemyAttack, true);
+                go.AddComponent<Hazard>(); // hurts to touch; a Pogoable, so the down-slash bounces off it
+                var bud = go.AddComponent<ThornBud>();
+                bud.hitBox = go.GetComponent<BoxCollider2D>();
+                SetupLive(bud, hand, TileKind.ThornBud, cell, cell);
+            }
+        }
+
+        /// <summary>The painted cells (and which layer), the block's own art over <paramref name="artRect"/>, its area.</summary>
+        private static void SetupLive(LiveBlock block, HandRoom hand, TileKind kind, Rect cellsRect, Rect artRect)
+        {
+            Tilemap map = null;
+            Sprite sprite = null;
+            var cells = new List<Vector3Int>();
+            for (int x = (int)cellsRect.xMin; x < (int)cellsRect.xMax; x++)
+            for (int y = (int)cellsRect.yMin; y < (int)cellsRect.yMax; y++)
+                foreach (var m in new[] { hand.solid, hand.hazards })
+                {
+                    if (m == null || !(m.GetTile(new Vector3Int(x, y, 0)) is RoomTile rt) || rt.kind != kind) continue;
+                    map = m;
+                    sprite = rt.sprite;
+                    cells.Add(new Vector3Int(x, y, 0));
+                    break;
+                }
+            block.paintedOn = map;
+            block.cells = cells.ToArray();
+            block.area = artRect;
+            var artGo = new GameObject("Art");
+            artGo.transform.SetParent(block.transform, false);
+            artGo.transform.position = block.transform.parent.TransformPoint(artRect.center);
+            var sr = artGo.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.drawMode = SpriteDrawMode.Tiled;
+            sr.size = artRect.size;
+            var tr = map ? map.GetComponent<TilemapRenderer>() : null;
+            if (tr)
+            {
+                sr.sortingLayerID = tr.sortingLayerID;
+                sr.sortingOrder = tr.sortingOrder;
+                sr.sharedMaterial = tr.sharedMaterial;
+            }
+            block.art = sr;
         }
 
         /// <summary>

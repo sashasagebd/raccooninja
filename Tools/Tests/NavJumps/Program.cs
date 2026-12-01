@@ -16,13 +16,16 @@ static class Program
     // From the Enemy_*.prefab root colliders × scale, and their navProfile (gravity scale 3 for all of them).
     static readonly Enemy[] Enemies =
     {
-        new("RoninRat", 0.9f, 0.9f, Prof(4f, 6f)),
+        new("RoninRat", 0.9f, 0.9f, Prof(5f, 6f)),
         new("Termite", 1.08f, 1.08f, Prof(3.2f, 4.5f)),
         new("Beetle", 1.3f, 0.8f, Prof(2.5f, 4.5f)),
         new("Pillbug", 1.4f, 0.8f, Prof(2.5f, 4.5f)),
         new("Mantis", 0.9f, 1.5f, Prof(4.5f, 6f)),
         new("Spider", 2.6f, 1.3f, Prof(5f, 7f)),
         new("Brute", 2.6f, 2.4f, Prof(2f, 4f)),
+        new("Shrike", 0.9f, 1.0f, Prof(4.5f, 6f)),     // Dec 2026 duelists
+        new("AssassinBug", 0.8f, 0.9f, Prof(4f, 6f)),
+        new("Stag", 1.6f, 1.4f, Prof(2f, 4f)),
     };
     static NavProfile Prof(float up, float gap) => new NavProfile { canDrop = true, maxJumpUp = up, maxJumpGap = gap };
 

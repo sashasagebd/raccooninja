@@ -362,10 +362,10 @@ namespace Raccooninja.EditorTools
         private RoomBiome biome = RoomBiome.Canopy;
         private string idea = "";
         // cells for grid rooms; tiles (x100) mark the free-size presets
-        private static readonly Vector2Int[] Sizes = { new(1, 1), new(2, 1), new(1, 2), new(1, 3), new(2, 2), new(-16, -24), new(-16, -48), new(-1, -1) };
+        private static readonly Vector2Int[] Sizes = { new(1, 1), new(-12, -16), new(-24, -8), new(2, 1), new(1, 2), new(1, 3), new(2, 2), new(-16, -24), new(-16, -48), new(-1, -1) };
         private static readonly string[] SizeNames =
         {
-            "1×1 Pocket (24×16)", "2×1 Hall (48×16)", "1×2 Short shaft (24×32)", "1×3 Deep shaft (24×48)", "2×2 Arena (48×32)",
+            "1×1 Pocket (24×16)", "½ Narrow pocket (12×16) · V3 only", "½ Low pocket (24×8) · V3 only", "2×1 Hall (48×16)", "1×2 Short shaft (24×32)", "1×3 Deep shaft (24×48)", "2×2 Arena (48×32)",
             "Tall pocket (16×24) · V3 only", "Tall shaft (16×48) · V3 only", "Custom size… · V3 only",
         };
 
@@ -383,7 +383,7 @@ namespace Raccooninja.EditorTools
             if (pick == new Vector2Int(-1, -1))
             {
                 customTiles = EditorGUILayout.Vector2IntField("Size in tiles", customTiles);
-                customTiles = Vector2Int.Max(customTiles, new Vector2Int(10, 10));
+                customTiles = Vector2Int.Max(customTiles, new Vector2Int(10, 8)); // 8 high: a side door is 3.5 tall
             }
             if (pick.x < 0) EditorGUILayout.HelpBox("Free-size rooms only appear on floors using Generation V3 (corridors).", MessageType.None);
             biome = (RoomBiome)EditorGUILayout.EnumPopup("Biome", biome);

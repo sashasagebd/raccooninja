@@ -39,6 +39,14 @@ fails if any WAV has |DC| > 0.02 (clicks, lost headroom).
 - `trunk_enemies.py` (Dec 2): the Trunk's Heartwood Borer (32×24: idle, windup, lunge, emerge, burrow, stunned), Amber
   Slug (40×28: idle, rear, spit) and Shellback Snail (36×28: idle, tuck, windup, jab, stunned). Same flow: `tr_meta.json`,
   `tr_preview.png`.
+- `canopy_jobs.py` (Dec 2026): Dustwing Moth (28×22: idle, tell, dust, windup, swoop, stunned), Vine Viper (20×20:
+  idle, tell, strike, stunned; strike/stunned are the head only, the game draws the neck) and Cicada Shrieker (24×20:
+  idle, charge, shriek, stunned) and Acorn Weevil (24×16: idle, aim, shoot, stunned). Same flow: `cj_meta.json`,
+  `cj_preview.png`.
+- `Props/block_tiles.py` (Dec 2026, Pillow): live block tiles from the existing ones: Room_CrumbleBark, Room_FlipLeaf
+  (16×8), Room_ConveyorLeft/Right, Room_ThornBud. `python3 block_tiles.py <project>/Assets/_Project/Art/Canopy/Tiles`.
+- `duelists.py` (Dec 2026): Shrike Duelist, Woodpecker Sentinel, Assassin Bug, Stag Gladiator, Mole Cricket (sizes and
+  tags at the top of the script). Same flow: `du_meta.json`, `du_preview.png`.
 - `hedgehog.py` (Dec 2026): the Burr Hedgehog (28×30: idle, tell, bristle, flat, windup, butt, stunned). Same flow:
   `hh_meta.json`, `hh_preview.png`.
 - `roots_enemies.py` (Nov 30, placeholder): Cave Cricket (28×20: idle, crouch, leap, dazed) and the Giant Earthworm's head

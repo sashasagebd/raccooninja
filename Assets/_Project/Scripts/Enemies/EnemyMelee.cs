@@ -38,6 +38,8 @@ namespace Raccooninja
         [SerializeField] private Color parryableTell = new(1f, 0.95f, 0.6f);
         [SerializeField] private Color unparryableTell = new(1f, 0.15f, 0.15f);
         [SerializeField] private Color staggerColor = new(0.5f, 0.6f, 1f);
+        [Tooltip("The thrust's tell (Dec 2026): amber, so it reads apart from the slash's yellow. Still parryable.")]
+        [SerializeField] private Color thrustTell = new(1f, 0.72f, 0.3f);
 
         [Header("Duel (AI v3)")]
         [Tooltip("Where it waits for its turn: this far from you (scaled a little per rat).")]
@@ -349,8 +351,10 @@ namespace Raccooninja
 
         protected override Color TintColor(float now) => state switch
         {
-            State.Windup or State.ThrustWindup => Blink(now, attackParryable ? parryableTell : unparryableTell),
-            State.Attack or State.Thrust => attackParryable ? parryableTell : unparryableTell,
+            State.ThrustWindup => Blink(now, thrustTell),
+            State.Thrust => thrustTell,
+            State.Windup => Blink(now, attackParryable ? parryableTell : unparryableTell),
+            State.Attack => attackParryable ? parryableTell : unparryableTell,
             State.Staggered => staggerColor,
             _ => baseColor,
         };

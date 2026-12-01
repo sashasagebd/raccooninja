@@ -105,15 +105,23 @@ on floors 2–3 and in optional rooms. **Trunk and Roots are frozen** until this
 - **Healing:** ⚑ *Rework later.* Evidence from the recorded run: 3 of 5 deaths with Ki ≥ 66 (two at a full bar); max Ki
   99 vs a 66 heal means only one heal can be stored; Ki sat full for long stretches; all 7 heals were in quiet moments.
   Options when we get there: bank 2–3 heals (Hollow Knight), a rally window (win a lost mask back by hitting), or both.
+  **Decided Dec 2026 (interview, not built): auto-heal.** Ki bar 100; when it fills while you're missing a mask you heal
+  **1 mask** at once and the bar empties. At full health the bar stays full, so the next mask you lose comes straight
+  back (an "extra life"). **Focus heal is removed.** Ki gain halved (hit 11 → 5.5, parry 20 → 10). Ki items halved
+  (Inner Ki +75% → +35%, Scavenger orb 15 → 8, Rummage orb 20 → 10, Cursed Mask 10 → 5 per kill). **Ki Burst and
+  Counter Stance leave the pool for now** (kept, not deleted).
 - **Story:** hub dialogue for now; environmental storytelling maybe much later.
 - **Art direction:** decide later; placeholders stay.
 
-**⚑ Flagged for rework:** hallways (connector slots? platforming?), path shape (door choice?), traps and hazards,
-healing, art direction, a "build seed" first pick, per-floor mini-bosses and rival duels.
+**⚑ Flagged for rework:** enemy shots passing through solids (kept for now, Dec 2026 enemy review), hallways (connector slots? platforming?), path shape (door choice?), traps and hazards,
+art direction, a "build seed" first pick, per-floor mini-bosses and rival duels.
 
 **Proposed build order** (to approve step by step): (1) quick fixes from the playtest (`Docs/Playtests.md`), (2) a run
 log for tuning numbers, (3) the Canopy roster by job, (4) fixed path + slots, (5) Canopy rooms rebuilt around
 encounters, (6) difficulty levels v1, (7) a readability pass, (8) a stranger playtest.
+**Re-planned Dec 2026 (interview):** steps 1–4 are done. Next: commit → test run → auto-heal → rest of the enemy review →
+rooms (step 5, alongside) → readability (7) → stranger playtest (8). Difficulty levels (6) move **after** the playtest.
+New content is **not frozen**. See §12 "Plan to the stranger playtest".
 
 ---
 
@@ -268,6 +276,7 @@ Tuning numbers live in the Inspector on `PlayerController` / `PlayerCombat`.
 | Jump | Space, Z / A | Variable height (release = cut), coyote time, jump buffer |
 | Attack | J, X, LMB / X | Side, up, or **down (air only → pogo)**. Hits recoil you slightly |
 | Dash | Shift, C / RT | Short, fixed distance, 1 per airtime. I-frames are an *upgrade* |
+| Wall jump (Dec 2026, trying it) | Jump while touching a wall in the air | **One per airtime** in the base kit (resets on landing or grabbing a rope); refreshes your air jump. Wall Runner's Wraps / Wall Cling Claws: unlimited, plus their slide/cling. `PlayerController.baseWallJumps` |
 | Sprint (Dec 2) | hold Dash | Keep holding Dash after a dash on the ground: sprint at 12 (run 8.5). Jumps keep the speed while you hold the direction; turning skids, letting go or a wall jump ends it |
 | Parry | K, V, RMB / RB | 0.20 s window. See below |
 | Focus (heal) | F, Q / Y | Hold ~0.9 s, costs **66 Ki** (doubled Nov 29, was 33), heals 1 mask. Rooted while channeling |
@@ -1930,6 +1939,7 @@ from source at `~/src/aseprite/build/bin/aseprite` (personal use).
 | Room Tools ▸ New V2 Room… | A hand-made room prefab in `Prefabs/Rooms/<area>/Finished`: size, biome, idea; frame painted, door spots marked; opens it with the Tile Palette | Nothing (refuses existing names) |
 | Room Tools ▸ Bake & Validate | Tiles → box colliders, chosen doors → openings + blockers, fallback spawn points; runs the validator; adds the room to its biome's floors | That room's `Baked` child and door list |
 | Room Tools ▸ Play This Room | Bakes, then runs just that room in `Scenes/RoomTest.unity` (R = new fight, dying restarts) | RoomTest scene settings |
+| Room Tools ▸ Room Pool (Dec 2026) | A window listing every hand/mock-up room per area with an in-pool switch (= not *Shelved*), All off / All on / Finished only, and a warning when no room left can be a start, exit, shop, … | The rooms' *Shelved* flag and the floors' room lists |
 | Room Tools ▸ Create Tiles & Palette | The paint tiles (`Art/Canopy/RoomTiles`) and the "Raccooninja Rooms" palette | Those tiles |
 
 **Rules of thumb:**
@@ -2340,6 +2350,72 @@ straight into the project. Hand-made files with the same names replace them.
   no traps: thorn corridors (`CorridorKind.Hazard`) are no longer generated, and `longCorridorChance` /
   `hazardOrbChance` are gone from `FloorConfig`. **Unity step:** *Room Tools ▸ Build Mockup Rooms*.
   - Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
+- **Three new job enemies (Dec 2026; built, needs Unity steps + a test).** Brainstormed with the user and built:
+  **Vine Viper** (floor 1+, spacing / anti-air: hangs from a ceiling, strikes, stays stretched after a whiff),
+  **Dustwing Moth** (floor 2+, must pogo: only down-slashes hurt it; pairs with the Burr Hedgehog), **Cicada Shrieker**
+  (floor 3+, anti-stalling support: charged shriek ring; later the same day: 35 HP and hits don't stop it). Details in
+  `Docs/Enemies.md`; art `Tools/Art/Enemies/canopy_jobs.py`; mock-up letters `l` / `d` / `a`. They're in the floor
+  pools but **not in the focus roster**: the user decides whether they replace anyone (Spore Puff is the weakest job).
+  No room or encounter set uses them yet. **Unity:** *Raccooninja ▸ Build Canopy Job Enemies*, then *Build Dev Sandbox
+  Scene* for their pens.
+- **Room Pool switch (Dec 2026):** asked for by the user, to empty the pool and bring rooms back one at a time.
+  *Raccooninja ▸ Room Tools ▸ Room Pool* (`Editor/RoomPoolWindow.cs`) flips each room's existing *Shelved* flag and
+  updates the floors at once; `FloorGenerator.InPool` now also skips shelved rooms at generation time, so shelving in
+  prefab mode works without a re-bake. Rebuilding a mock-up resets its flag to `rooms2.py`'s `SHELVED`.
+- **Live blocks (Dec 2026; built, needs Unity steps + a test).** Brainstormed from Silksong/Hollow Knight; the user picked
+  four, now paintable tiles: **Crumbling Bark** (stand on it: shakes 0.5 s, falls away, grows back 3 s later),
+  **Flip-Leaf** (half-height leaf; a slash or pogo flips it edge-on for 2 s, then it shakes and flips back; a side slash
+  while standing on it doesn't), **Sap Conveyor** left/right (solid sap floor, carries you and walking enemies at 3.5),
+  **Thorn Bud** (hurts to touch, always pogoable, withers after 3 pogos, regrows after 4 s; Jump doesn't bounce off it).
+  Code: `Dungeon/HandRooms/{LiveBlock,CrumbleBlock,FlipLeaf,Conveyor,ThornBud}.cs`, `ISlashable` (slashes reach level
+  objects), bake in `RoomTools.BakeLiveBlocks`; art `Tools/Art/Props/block_tiles.py`. The changing blocks get their own
+  art copy at bake and clear their painted tiles at runtime. **Unity:** *Room Tools ▸ Create Tiles & Palette* (adds the
+  5 tiles to the palette), paint, *Bake & Validate*. Other ideas from the list, kept for later: seed-pod switch + vine
+  gate, bell knot, weighted branch, swing ring, spring bark, spitting flower, spore vent, hollow knot.
+- **Tile palettes by category (Dec 2026):** *Create Tiles & Palette* also builds "Rooms 1 - Solid", "2 - Platforms",
+  "3 - Hazards", "4 - Movement", "5 - Decor" (pick one from the Tile Palette window's palette dropdown); the full
+  "Raccooninja Rooms" palette stays. Categories: `RoomTools.PaletteCategories`.
+- **Acorn Weevil (Dec 2026; built, needs Unity steps + a test):** asked for by the user, a slow turret that shoots
+  from any direction: crawls any surface like the Caterpillar (`EnemyAcornWeevil : EnemyCrawler`), stops and spits an
+  aimed seed every 2.2 s. Floor 2+, in the pools; art in `canopy_jobs.py`. Built by *Build Canopy Job Enemies*.
+- **Enemy review (Dec 2026, interview; decided, not built):** the user went through how every enemy tracks and fights
+  you. Anti-air moves for the level-only walkers (Termite mortar lob, Beetle horn toss, Frog tongue at any angle),
+  Weevil/Caterpillar/Snail move toward you, Crow swoops after bombing, Sniper locks slower; shots through solids kept
+  but flagged; focus roster is guidance now (Puff out; Viper, Moth, Cicada in). Full list: `Docs/Enemies.md` ▸ Enemy
+  review. **Built so far:** Termite mortar, Crow dive. **Next:** the rest.
+- **Toad Shaman (Dec 2026; built, needs Unity steps + a test):** from the comparison with other games (no enemy helped
+  the others): a floor 2+ support that bark-shields the ally nearest you (blocks one hit; kill the toad first). Built by
+  *Build Canopy Job Enemies*; art in `canopy_jobs.py`. Other gaps found (kept for later): distinct warning sounds per
+  attack, death effects, a second route for single-answer enemies (Mantis, Snail, Moth), harder variants for difficulty
+  levels, a fake-platform ambusher, enemies that push you into hazards.
+- **Duelists (Dec 2026; built, needs Unity steps + a test):** five Silksong-minded enemies, each a fight on its own:
+  Shrike Duelist (Canopy 3), Woodpecker Sentinel (Canopy 2; its drill smashes the new live blocks), Assassin Bug
+  (Canopy 3, Trunk 2), Stag Gladiator (Trunk 2; throws you toward thorns), Mole Cricket Drummer (Roots 2; attacks on a
+  drum beat). Details: `Docs/Enemies.md` ▸ Duelists. **Unity:** *Raccooninja ▸ Build Duelist Enemies*, then *Build Dev
+  Sandbox Scene*. Shared helper: `EnemyBase.NewAttackHitbox`.
+- **Half-size rooms (Dec 2026):** *New V2 Room* has "½ Narrow pocket (12×16)" and "½ Low pocket (24×8)" presets (free-size,
+  so V3 floors only); custom rooms can now be 8 tiles high (a side door is 3.5).
+- **Base-kit wall jump (Dec 2026, the user is trying it):** one wall jump per airtime without an item
+  (`PlayerController.baseWallJumps` = 1, Inspector; 0 = the old item-only behaviour). Resets on landing or grabbing a rope;
+  it refreshes your air jump like the item's. Wall Runner's Wraps / Wall Cling Claws make it unlimited (plus slide,
+  dash refresh, cling). **Not updated yet:** the room checkers' reach (`Tools/Rooms/reach.py`) still assumes no wall jump,
+  so gated doors ("needs a movement item") may now be reachable with one wall jump; and the Wraps are worth less.
+- **Plan to the stranger playtest (Dec 2026, interview; this is the current plan):**
+  1. **Commit** the uncommitted batch (compile check first), as a checkpoint.
+  2. **Recorded test run** of everything marked untested (live blocks, duelists, Toad, Weevil, job enemies, Ronin
+     backstep, no slashing through walls, fight lock, floor fall, waves, wall jump); fix what breaks.
+  3. **Auto-heal** (Direction ▸ Healing ▸ *Decided Dec 2026*): halved Ki gain and Ki items, Focus heal removed, Ki Burst
+     and Counter Stance out of the pool. Update `Docs/Items.md`.
+  4. **Rest of the enemy review:** Beetle horn toss, Frog tongue at any angle, Weevil/Caterpillar/Snail move toward
+     you, Sniper Crow slower lock.
+  5. **Rooms (step 5), alongside, done by the user:** build finished rooms and test what each one uses, until no
+     mock-up fills a Canopy fight slot. New enemies and blocks can still come in (no content freeze).
+  6. **Readability pass (step 7):** Ronin Rat recolour, thicker planks/ropes, boss tints only on tells.
+  7. **A standalone build** to send, then the **stranger playtest (step 8)**. Ready = no mock-ups in fight slots +
+     readability done + a build.
+  8. After the playtest: difficulty levels (step 6).
+  - **Still deciding:** the base wall jump (decide after the test run; if kept, teach `reach.py` one wall jump and
+    re-check the gated doors).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**
 Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cleared" end screen, good enough for the

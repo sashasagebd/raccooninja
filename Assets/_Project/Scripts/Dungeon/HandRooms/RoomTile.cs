@@ -24,6 +24,11 @@ namespace Raccooninja
         RampUp,    // solid ramp (Dec 2026): a full wedge under the cell's diagonal, rising to the right; walk it like a stair,
                    // but you can't jump up through it or drop through it (leafy and bark art, same kind)
         RampDown,  // the same, rising to the left
+        CrumbleBark,   // Dec 2026: solid until you stand on it; shakes, falls away, grows back (CrumbleBlock)
+        FlipLeaf,      // Dec 2026: leaf platform (top half); a slash or pogo flips it edge-on for a while (FlipLeaf)
+        ConveyorLeft,  // Dec 2026: solid sap floor that carries you (and walkers) left / right (Conveyor)
+        ConveyorRight,
+        ThornBud,      // Dec 2026: hurts to touch, pogo off it; withers after 3 pogos, grows back (ThornBud). One per tile.
         // (append new kinds at the end: tile assets store these as numbers)
     }
 

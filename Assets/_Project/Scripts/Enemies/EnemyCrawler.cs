@@ -16,6 +16,10 @@ namespace Raccooninja
     /// <para>On a ceiling with the player below (and nothing in between) it blinks, then lets go and drops on them; once
     /// it lands it grabs the floor and crawls on as usual. A hit knocks it loose (it re-grabs where it lands).
     /// Jump-through planks it only walks on top of (it turns around at their ends).</para>
+    ///
+    /// <para>Solid ramps (Dec 2026, "Slope" layer wedges) are surfaces too: its normal follows the ramp, it turns onto a
+    /// wall or ramp at any angle, and at a sharp edge that isn't a tile corner it turns back. Jump-through stair ramps it
+    /// ignores (as before).</para>
     /// </summary>
     public class EnemyCrawler : EnemyBase
     {
@@ -48,19 +52,24 @@ namespace Raccooninja
         private enum Mode { Loose, Crawl, Corner, DropWindup }
 
         private Mode mode = Mode.Loose;
-        private Vector2 pos;                   // center while attached (we move it ourselves)
-        private Vector2 normal = Vector2.up;   // points away from the surface it's on
+        protected Vector2 pos;                 // center while attached (we move it ourselves)
+        protected Vector2 normal = Vector2.up; // points away from the surface it's on
         private Vector2 cornerPivot, cornerFrom, cornerTo;
         private float cornerT;
         private float regrabAt, crawlProgressAt, windupEnd, nextDropAt;
         private Vector2 crawlProgressPos;
         private readonly RaycastHit2D[] hits = new RaycastHit2D[6];
         private ContactFilter2D solidFilter;
+        private int slopeLayer = -1;
+        /// <summary>Most a surface may bend under it (ramp onto floor) and still be followed in one step.</summary>
+        private const float MaxBend = 60f;
 
         protected override void Awake()
         {
             base.Awake();
-            solidFilter = new ContactFilter2D { useLayerMask = true, layerMask = groundMask, useTriggers = false };
+            slopeLayer = LayerMask.NameToLayer("Slope");
+            int mask = groundMask | (slopeLayer >= 0 ? 1 << slopeLayer : 0); // solid ramps are surfaces too (Dec 2026)
+            solidFilter = new ContactFilter2D { useLayerMask = true, layerMask = mask, useTriggers = false };
             rb.gravityScale = looseGravity;
         }
 
@@ -78,7 +87,7 @@ namespace Raccooninja
                 if (Cast(rb.position, dir, hh + 1.1f, out RaycastHit2D hit) && hit.distance < best)
                 {
                     best = hit.distance;
-                    bestNormal = -dir;
+                    bestNormal = hit.normal; // a ramp gives a slanted one
                     bestPoint = hit.point;
                 }
             if (bestNormal != Vector2.zero) Attach(bestNormal, bestPoint + bestNormal * hh);
@@ -87,7 +96,13 @@ namespace Raccooninja
         private Vector2 Tangent => TangentOf(normal);
         private Vector2 TangentOf(Vector2 n) => new Vector2(n.y, -n.x) * facing; // walking direction along the surface
         private float HalfHeight => bodyCollider is BoxCollider2D b ? (b.size.y * 0.5f + b.edgeRadius) * Mathf.Abs(transform.localScale.y) : 0.3f;
-        private bool Attached => mode != Mode.Loose;
+        protected bool Attached => mode != Mode.Loose;
+        /// <summary>Crawling normally (not falling, turning a corner or winding up a drop).</summary>
+        protected bool Crawling => mode == Mode.Crawl;
+        /// <summary>Drops off ceilings onto the player (the Acorn Weevil doesn't).</summary>
+        protected virtual bool CanCeilingDrop => true;
+        /// <summary>A subclass paused it on purpose (the Acorn Weevil aiming): don't count that as stuck.</summary>
+        protected void ResetStuckTimer() { crawlProgressPos = pos; crawlProgressAt = Time.time; }
 
         protected override Vector2 Think(Vector2 v, float now)
         {
@@ -99,7 +114,7 @@ namespace Raccooninja
                         if (Cast(rb.position + Vector2.right * dx, Vector2.down, HalfHeight + 0.4f, out RaycastHit2D floor))
                         {
                             FacePlayer(); // after any fall (knocked loose or a ceiling drop), head for the player
-                            Attach(Vector2.up, new Vector2(rb.position.x + dx, floor.point.y + HalfHeight));
+                            Attach(floor.normal, floor.point + floor.normal * HalfHeight); // a ramp: lie along it
                             break;
                         }
                 v.x = Mathf.MoveTowards(v.x, 0f, 6f * Dt);
@@ -118,10 +133,10 @@ namespace Raccooninja
 
                 case Mode.Corner:
                 {
-                    // swinging around an outer edge: a quarter circle of radius hh around the corner
-                    cornerT += step / (hh * Mathf.PI * 0.5f);
-                    float a = Mathf.Min(cornerT, 1f) * Mathf.PI * 0.5f;
-                    look = (cornerFrom * Mathf.Cos(a) + cornerTo * Mathf.Sin(a)).normalized;
+                    // swinging around an outer edge: an arc of radius hh around the corner
+                    float turn = Mathf.Max(1f, Vector2.Angle(cornerFrom, cornerTo)) * Mathf.Deg2Rad;
+                    cornerT += step / (hh * turn);
+                    look = ((Vector2)Vector3.Slerp(cornerFrom, cornerTo, Mathf.Min(cornerT, 1f))).normalized;
                     pos = cornerPivot + look * hh;
                     if (cornerT >= 1f)
                     {
@@ -139,6 +154,12 @@ namespace Raccooninja
                     if (!Cast(pos, -n, hh + 0.35f, out RaycastHit2D under)) { Detach(now, looseGravity); return v; }
                     pos += n * (hh - under.distance); // stay glued exactly hh off the surface
                     bool onPlank = under.collider.usedByEffector;
+                    // the surface bends a little (floor onto a ramp's top, a ramp onto the floor): follow it
+                    if (Vector2.Angle(n, under.normal) is float bend && bend > 0.5f && bend <= MaxBend)
+                    {
+                        normal = under.normal; look = normal;
+                        n = normal; t = Tangent;
+                    }
 
                     if (CanDrop(now))
                     {
@@ -152,7 +173,7 @@ namespace Raccooninja
                     if (Cast(pos, t, hh + step + 0.02f, out RaycastHit2D wall))
                     {
                         pos += t * (wall.distance - hh);
-                        normal = -t;
+                        normal = wall.normal; // a wall, or a ramp rising ahead (the next step's glue settles the distance)
                         look = normal;
                         break;
                     }
@@ -161,11 +182,14 @@ namespace Raccooninja
                     if (OutsideRoom(next)) { Face(-facing); break; } // safety net: never leave its room
 
                     // outer corner: no surface under the next spot → swing around the edge onto the face below it
-                    if (!Cast(next, -n, hh + 0.1f, out _))
+                    bool axis = Mathf.Abs(n.x) < 0.01f || Mathf.Abs(n.y) < 0.01f;
+                    if (!Cast(next, -n, hh + (axis ? 0.1f : 0.35f), out _)) // on a ramp: look further, so its top end bends onto the floor
                     {
                         // find that face: cast back along the surface from just under its level
                         Vector2 under0 = next - n * (hh + 0.05f);
-                        if (onPlank || !Cast(under0, -t, step + 0.6f, out RaycastHit2D face) || face.collider.usedByEffector)
+                        // only square tile corners swing around; a ramp's sharp end (or a plank end) turns it back
+                        if (onPlank || !axis || !Cast(under0, -t, step + 0.6f, out RaycastHit2D face) || face.collider.usedByEffector ||
+                            Vector2.Angle(face.normal, t) > 5f)
                         {
                             Face(-facing); // a plank end, or nothing to curl onto: turn around
                             break;
@@ -196,7 +220,7 @@ namespace Raccooninja
         /// <summary>On a ceiling, the player below within reach, nothing in between, on screen.</summary>
         private bool CanDrop(float now)
         {
-            if (!player || now < nextDropAt || IsBlind || normal.y > -0.7f) return false;
+            if (!CanCeilingDrop || !player || now < nextDropAt || IsBlind || normal.y > -0.7f) return false;
             Vector2 to = (Vector2)player.position - pos;
             if (Mathf.Abs(to.x) > dropReach || to.y > -0.8f || to.y < -dropHeight) return false;
             if (!IsOnScreen(pos)) return false;
@@ -256,8 +280,8 @@ namespace Raccooninja
             {
                 var c = hits[i].collider;
                 if (c == null || c == bodyCollider || c.transform.IsChildOf(transform)) continue;
-                // a jump-through plank only counts as something to stand on from above
-                if (c.usedByEffector && Vector2.Dot(dir, Vector2.down) < 0.9f) continue;
+                // a jump-through plank only counts as something to stand on from above; jump-through stair ramps never
+                if (c.usedByEffector && (c.gameObject.layer == slopeLayer || Vector2.Dot(dir, Vector2.down) < 0.9f)) continue;
                 hit = hits[i];
                 return true;
             }

@@ -372,7 +372,8 @@ can't stack.*
   jump** (kick 9.5 away, 13.5 up; restores your double jump; 0.15 s before you can steer back). **Touching a new wall
   refreshes your dash.** Planks and enemies don't count as walls.
 - **Works with:** Shadow Dash, Smoke Trail, Phantom Step, Nine Tails, Cloud Step
-- **Notes:** rooms stay beatable without it (the room checker never assumes wall jumps).
+- **Notes:** rooms stay beatable without it (the room checker never assumes wall jumps). **Dec 2026:** the base kit now
+  has **one wall jump per airtime** (trying it); the Wraps make it **unlimited**, plus the slide and dash refresh.
 
 ## Tail Whip *(new)*
 **Uncommon · Pogo (attack change) · 🧪**

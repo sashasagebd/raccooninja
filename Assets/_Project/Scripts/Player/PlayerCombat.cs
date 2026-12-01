@@ -151,6 +151,7 @@ namespace Raccooninja
         private float nextChargeFx;
         private bool recoilUsedThisSwing;
         private readonly HashSet<Health> hitThisSwing = new();
+        private readonly HashSet<ISlashable> slashedThisSwing = new(); // level objects (Flip-Leaf) hit this swing
         private readonly List<Collider2D> overlapResults = new();
         private ContactFilter2D hitFilter;
         private ContactFilter2D solidFilter;   // walls/floors (Ground) and solid ramps (Slope); planks are skipped by hand
@@ -279,6 +280,7 @@ namespace Raccooninja
             attackFacing = controller.Facing;
             controller.FacingLocked = true;
             hitThisSwing.Clear();
+            slashedThisSwing.Clear();
             pogoUsedThisSwing = false;
             recoilUsedThisSwing = false;
             // Heel Drop: decided at the start of the swing, so a bounce earlier in the same swing doesn't make later hits count
@@ -341,6 +343,10 @@ namespace Raccooninja
                     }
                     if (pogoable != null && !pogoUsedThisSwing) pogoable.NotifyPogoed();
                 }
+
+                // level objects that react to slashes (Flip-Leaf platforms)
+                var slashable = c.GetComponentInParent<ISlashable>();
+                if (slashable != null && slashedThisSwing.Add(slashable)) slashable.OnSlashed(CurrentAttack, transform.position);
 
                 if (target == null || target == health || !target.CanBeHurtBy(Team.Player) || !hitThisSwing.Add(target))
                     continue;

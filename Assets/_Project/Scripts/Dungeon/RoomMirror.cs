@@ -61,7 +61,8 @@ namespace Raccooninja
         }
 
         private static TileKind MirrorKind(TileKind k) =>
-            k == TileKind.WindLeft ? TileKind.WindRight : k == TileKind.WindRight ? TileKind.WindLeft : k;
+            k == TileKind.WindLeft ? TileKind.WindRight : k == TileKind.WindRight ? TileKind.WindLeft :
+            k == TileKind.ConveyorLeft ? TileKind.ConveyorRight : k == TileKind.ConveyorRight ? TileKind.ConveyorLeft : k;
 
         private static bool Close(Rect a, Rect b) =>
             Mathf.Abs(a.x - b.x) < 0.05f && Mathf.Abs(a.y - b.y) < 0.05f &&
@@ -99,6 +100,8 @@ namespace Raccooninja
             }
             foreach (var air in room.GetComponentsInChildren<AirCurrent>(true))
                 air.direction.x = -air.direction.x;
+            foreach (var belt in room.GetComponentsInChildren<Conveyor>(true))
+                belt.speed = -belt.speed;
         }
     }
 }

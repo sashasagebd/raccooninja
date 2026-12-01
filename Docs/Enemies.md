@@ -30,7 +30,7 @@ Threat cost, spawn spot and max per room are in each enemy's script.
   along the path; challenge rooms 1.6×). Enemies are bought from it.
 - **Hits to kill** lines: plain slashes at 0 / 1 / 2 / 3 / 4 / 5 Sharp Claws (10 / 13 / 15 / 18 / 20 / 23 damage).
 
-**Canopy unlocks (Nov 29; Dec 2026: + Snail, Hedgehog):** floor 1 = Rat, Caterpillar, Crow, Termite, Puff · floor 2 = + Mantis, Beetle, Sniper Crow,
+**Canopy unlocks (Nov 29; Dec 2026: + Snail, Hedgehog, + Viper 1, Moth 2, Cicada 3):** floor 1 = Rat, Caterpillar, Crow, Termite, Puff · floor 2 = + Mantis, Beetle, Sniper Crow,
 Bat Roost, Tongue Frog, Harvestman, **Shellback Snail** · floor 3 = + Spider, Brute, Nest, Flying Squirrel, **Burr Hedgehog**. (Termite and Puff moved to floor 1 on Nov 29, for now.) Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
 
 **Trunk unlocks (Dec 2):** Trunk 1 = Termite, Beetle, Puff, Rat, **Amber Slug, Heartwood Borer**, Harvestman · Trunk 2 = + Mantis,
@@ -50,6 +50,9 @@ crow's drop, the bat's swoop and the wasp's dart need open air to you; the snipe
 
 **Stair ramps (Nov 30):** walking enemies use them (pathing, standing, charges and rolls go up and down them).
 
+**Planks from below (Dec 2026):** walkers that can jump high enough jump straight up through jump-through planks
+(Rat, Spider, Mantis; a ledge running wall to wall with plank gaps used to strand them below).
+
 **Mushroom pads bounce walking enemies too** (straight up, drifting toward you at 5), so one knocked into a mushroom
 pit isn't stuck there. Thorns and sap still only affect you.
 
@@ -59,7 +62,22 @@ pit isn't stuck there. Thorns and sap still only affect you.
 
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ needs changes
 
-## Canopy roster by job (Dec 2026, decided)
+## Enemy review (Dec 2026 interview with the user)
+Decisions from going through how every enemy tracks and fights you. **Status: decided, not built yet.**
+- **Kept:** whole-room alert and never losing you; contact damage on every active body (pogo is the safe way down);
+  Ronin Rat's duelist waiting/feinting; Harvestman as pure "can't camp" pressure.
+- **Shots through solids:** kept for now, **⚑ flagged for rework** (cover doesn't protect you from ranged enemies).
+- **Anti-air for level-only walkers** (standing on a platform shouldn't shut them down):
+  **Termite Soldier** → a **mortar lob** that lands where you stand when you're above it (**built**) · **Bark Beetle** → an
+  **upward horn toss** (red, unparryable, a tall hitbox over it) · **Tongue Frog** → the lash **aims at any angle** (still
+  red; a grab from below pulls you down). (Pillbug is Trunk-only: frozen.)
+- **Enemies that move toward you now:** **Acorn Weevil** crawls toward you (still slow) · **Caterpillar** turns around
+  along its surface when alerted and you're behind it · **Shellback Snail** creeps toward you along its own ledge.
+- **Crow Bomber:** after 2–3 bombs it **swoops down at you once** (parryable). (**built**)
+- **Sniper Crow:** **slower lock** (a longer lock flash before the bolt), fairer while shots pass through walls.
+- **Focus roster matters less:** the user will mostly build rooms with set spawns, so the roster is guidance, not a
+  rule. **Spore Puff leaves it**; **Vine Viper, Dustwing Moth and Cicada Shrieker join** (table below).
+
 Direction (GameDesign "Direction (Dec 2026)"): 8–10 enemies per biome, each with a **job** that tests or shuts off one
 skill; fights of 1–3 at a time. **Decided with the user (Dec 2026):** this is the **focus roster**: the Canopy's
 hand-made rooms and encounter sets (build-order step 5) are designed around these 10. The other Canopy enemies **stay
@@ -70,21 +88,27 @@ in the floor pools** (nothing is removed); they just aren't what rooms are built
 | Support: intro, pogo teacher | **Caterpillar Crawler** | 1 | |
 | Support: parry teacher | **Ronin Rat** | 1 | recolour it away from the raccoon (readability pass) |
 | Support: air pressure | **Crow Bomber** | 1 | |
-| Support: ranged area | **Spore Puff** | 1 | |
 | **Can't parry / must dodge** | **Bark Beetle** | 2 | red charge, wall bait |
 | **Anti-melee** | **Leaf Mantis** | 2 | guard punishes mashing; pogo breaks it |
 | **Can't parry / must dodge** | **Tongue Frog** | 2 | unparryable grab |
 | **Must parry** | **Shellback Snail** | 2 | moved in from the Trunk (Dec 2026): the shell only opens after a parried jab |
 | **Anti-melee / anti-hug** + parry check | **Quill Brute** | 3 | |
 | **Anti-pogo** | **Burr Hedgehog** | 3 | new (Dec 2026): bristles upward when you're above it |
+| **Spacing / anti-air** | **Vine Viper** | 1 | joined Dec 2026 (interview) |
+| **Must pogo** | **Dustwing Moth** | 2 | joined Dec 2026 (interview); pairs with the Hedgehog |
+| **Support: anti-stalling** | **Cicada Shrieker** | 3 | joined Dec 2026 (interview) |
 
-**Also in the Canopy pools (not the focus):** Termite Soldier (1), Sniper Crow, Bat Roost, Harvestman (2), Weaver Spider,
+**Also in the Canopy pools (not the focus):** Spore Puff (left the focus roster, Dec 2026 interview), Acorn Weevil (2), Termite Soldier (1), Sniper Crow, Bat Roost, Harvestman (2), Weaver Spider,
 Wasp Nest, Flying Squirrel (3). Room sets may still use them for variety. **Anti-ground** stays the Roots' and Trunk's
 theme (Cave Cricket, Earthworm, Amber Slug).
 
+**New job enemies (Dec 2026, built, 🧪; not in the focus roster yet):** **Vine Viper** (1, spacing / anti-air),
+**Dustwing Moth** (2, must pogo; the Hedgehog's opposite), **Cicada Shrieker** (3, anti-stalling support). They're in
+the floor pools; the user decides which (if any) replace a focus-roster enemy (Spore Puff is the weakest job there).
+
 **Contents:** Caterpillar Crawler · Crow Bomber · Spore Puff · Ronin Rat · Weaver Spider · Bark Beetle ·
 Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp) · Sniper Crow · Bat Roost (+ Bat) ·
-Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · **Roots (Nov 30): Rat King · Cave Cricket · Giant Earthworm** · **Trunk (Dec 2): Heartwood Borer · Amber Slug · Shellback Snail** ·
+Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · **Vine Viper · Dustwing Moth · Cicada Shrieker · Acorn Weevil · Toad Shaman (Dec 2026)** · **Roots (Nov 30): Rat King · Cave Cricket · Giant Earthworm** · **Trunk (Dec 2): Heartwood Borer · Amber Slug · Shellback Snail** ·
 **Bosses: The Nest Mother · The Termite Queen · Old Brock**
 
 ---
@@ -124,6 +148,10 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
   2.25 to either side; only drops when nothing is in between). You under a platform: it waits beside it.
 - **Acorn bomb:** red blink 0.45 s, drops a bomb every 1.8 s. It explodes on ground or contact (radius 1.3).
   Unparryable, but you can pogo off it, which pops it harmlessly.
+- **Dive (Dec 2026, from the enemy review):** after every **2–3 bombs** (rolled each time), with a clear line to you
+  and a free melee slot: rears up with a **yellow** blink (0.45 s), then swoops in a straight line at where you were
+  (12/s, up to 0.6 s, 1.5 past you; passes through planks, stops at solids). 1 mask, knockback 10. **Parryable** →
+  stunned 1.3 s, sinking (in reach), ×2 damage. Then it climbs back to its bombing height (0.8 s).
 - **Teaches:** dash.
 - **Hits to kill:** 2 · 2 · 2 · 2 · 1 · 1 · staggered 1 · elite 36 HP: 4 hits
 
@@ -146,7 +174,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
-| 40 | 0.15 | 2 | 3 | Anywhere (leans toward platforms) | Drops; jumps 4 up, 6 gaps |
+| 40 | 0.15 | 2 | 3 | Anywhere (leans toward platforms) | Drops; jumps **5** up (Dec 2026, was 4; you: 3.8 + 0.9 mantle), 6 gaps |
 
 - **Behavior:** patrols at 2, chases at 4.5 (detect range 9). **Duelist (Nov 30):** without a free melee slot it holds
   3.2–5 away on your level, on your side with fewer enemies, and feints (a quick step in, every 1.5–3 s). It closes in
@@ -158,7 +186,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
   Needs a melee slot.
 - **Backstep + thrust (Dec 2026, Ronin Rat only; `backsteps` off on its clones):** it hops back out of reach (9 back,
   5 up; cooldown 2 s; only with floor and no wall behind it), then, if you're on its level within 6.5 and a melee slot
-  is free, dashes in with a **thrust**: yellow tell 0.4 s → lunge at 17 for 0.22 s (≈3.7 reach) → recovers 0.55 s.
+  is free, dashes in with a **thrust**: **amber** tell 0.4 s (Dec 2026: its own colour, apart from the slash's yellow) → lunge at 17 for 0.22 s (≈3.7 reach) → recovers 0.55 s.
   **Parryable** like the slash. When it hops:
   - **after you hit it** (50%; from chasing or recovering, never while staggered, so parry punishes are safe);
   - **when you walk into its reach** (30%, rolled once per approach), instead of slashing;
@@ -222,6 +250,10 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
   - Rising chance +6% per 0.5 s roll, 2 s cooldown (Dec 2026: was 3).
   - Yellow tell 0.45 s (head down) → rams 9 units at 12. **Parryable** → 1.2 s stagger. Wall → 0.8 s stun.
   - Needs a melee slot.
+- **Mortar (Dec 2026, anti-air; from the enemy review):** when you're **standing** more than 2 above it (on a platform)
+  and within 10 sideways, it plants its feet, blinks **orange** for 0.55 s and lobs a shell on a high arc that comes
+  down where you were (flight 0.7–1.3 s, longer when you're further: step aside). 1 mask, knockback 8; the parry blocks
+  it; Arrow Cutter slashes it. One every 2.4 s (uses the ranged budget). `canMortar` turns it off.
 - **Teaches:** using cover and height, closing the gap, parrying the charge.
 - **Hits to kill:** 6 · 5 · 4 · 4 · 3 · 3 · staggered 3 · elite 108 HP: 11 hits
 
@@ -244,6 +276,11 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
   - **Parryable** → 2 s stun. **Ramming a wall or a low ledge** → 1.6 s stun.
 - **Bristle (anti-hug):** after 0.7 s within 2.6 units of it (or on its back): red tell 0.5 s → 7 quills in a fan over
   its back (speed 10, short arcs). Unparryable; slashable. 3 s cooldown. Waits while it's skidding, panting or stunned.
+- **Quill barrage (Dec 2026, the user's call):** when it **can't reach you** (you're on a platform its pathing can't
+  get to, not on its level), it plants itself, blinks **orange** for 0.6 s (bristle pose), then fires a wave of **3
+  homing quills**, **0.5 s apart**, from its back: they launch upward and home in (6.5/s, 70°/s turn, 3.5 s life,
+  1 mask, knockback 8; the parry blocks them, Arrow Cutter slashes them). **3.5 s** between waves; uses the ranged
+  budget. `canBarrage` turns it off. (It also no longer forgets you after 4 s out of sight once alerted.)
 - **Teaches:** parrying a big attack, baiting into walls, not face-tanking.
 - **Hits to kill:** 16 · 13 · 11 · 9 · 8 · 7 · staggered 8 · elite 288 HP: 29 hits
 - **Balance question:** is 160 HP too much? It's meant to be cracked with parries and wall stuns.
@@ -323,7 +360,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 - **Behavior:** flies to a perch (a surface top 5–13 from you, higher than you, that can see you) and lands.
 - **Shot:** a thin **red aim line** from its beak follows you for **1.0 s** (turning at 65°/s, slower than you), then
   **locks** (stops, flashes white, a click) for **0.35 s** and fires a very fast bolt (32/s, **2 masks**) along it.
-  After 2 shots, or if it loses sight of you, it moves to a new perch.
+  Then it waits **1.4 s** before aiming again (Dec 2026: was 0.6), so about 2.75 s from shot to shot. After 2 shots, or if it loses sight of you, it moves to a new perch.
 - **Counterplay:** hit it while it aims: the shot is cancelled and it leaves its perch. Cover: loses sight for 0.5 s
   and it gives up; it never fires into a wall. Mirror Shell sends the bolt back. Only one sniper aims at a time.
 - **Teaches:** reading a locked shot, stepping off a line.
@@ -472,6 +509,169 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 
 ---
 
+## Dustwing Moth
+**Canopy floor 2+ · Melee · 🧪 new (Dec 2026)** · `EnemyDustwingMoth`
+**Job (Dec 2026):** **must pogo** (side and up slashes glance off; only a down-slash hurts it). The Burr Hedgehog's
+opposite: together they make "which one do I pogo?" a real choice.
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 30 | 0.3 | 2 | 3 | Air | Flies 2.4, hovers 2.6 over your feet, 0.6 to its side of you; passes through planks |
+
+- **Size:** hitbox 1.1 × 0.9 (wings drawn bigger).
+- **Powder:** while it isn't stunned, **side and up slashes clank** (no damage, small recoil). **Down-slashes hit** (and
+  pogo you, as usual). Items' non-slash damage still hits.
+- **Dust:** you're under it (within 1.1 to either side, 0.8+ below): **red** tell 0.45 s, then a 1.8 × 3.6 column under
+  it for 0.5 s (unparryable, 1 mask, knockback 8). 2.2 s cooldown. Uses the ranged budget.
+- **Swoop:** 1.2–4.5 away with a clear line and you're not under it: **yellow** tell 0.5 s (rears up), then dives at
+  where you were (8.5 for 0.35 s), 1 mask, knockback 10. **Parryable** → stunned 1.4 s (sinks; **any slash hurts it**,
+  ×2). Recovers 0.6 s, 3 s cooldown. Takes an attack slot.
+- **Counterplay:** jump past it and down-slash onto its back from the side; don't stand under it; parry the swoop.
+- **Teaches:** some enemies are pogo targets only.
+- **Hits to kill:** 3 · 3 · 2 · 2 · 2 · 2 (down-slashes) · stunned 2
+
+---
+
+## Vine Viper
+**Canopy floor 1+ · Melee · 🧪 new (Dec 2026)** · `EnemyVineViper`
+**Job (Dec 2026):** **spacing / anti-air** (bait the strike, step back, punish). A static piece of the room: put it
+over a jump, a ledge or a doorway.
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 30 | 1 | 2 | 2 | Hangs under a ceiling (≤ 6 above; head 0.85 below it) | None: its head shoots out and pulls back |
+
+- **Size:** head hitbox 0.8 × 0.7; the coils above it are art only. Max 3 per room.
+- **Strike:** your body within **3.4** of its head, not above it (≤ 0.5 over), clear line: **yellow** tell 0.4 s, then
+  the head shoots out (32/s) at where you were, up to **3.8** (stops short of walls). 1 mask, knockback 11.
+  **Parryable** → stunned 1.3 s at full stretch (×2 damage).
+- **Whiff:** it stays stretched **0.8 s** (hit the head), then pulls back (7/s) and coils; 0.6 s until it can strike again.
+- **Counterplay:** step to the edge of its range, back off when it tells, hit the stretched head; or parry.
+- **Teaches:** spacing and baiting; don't jump carelessly through a vertical room.
+- **Hits to kill:** 3 · 3 · 2 · 2 · 2 · 2 · stunned 2
+
+---
+
+## Cicada Shrieker
+**Canopy floor 3+ · Ranged (support) · 🧪 new (Dec 2026)** · `EnemyCicadaShrieker`
+**Job (Dec 2026):** **support: anti-stalling**. Harmless alone; next to enemies you'd rather wait out (Shellback
+Snail, Leaf Mantis) it forces you to act, and it punishes Focusing in a lull.
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 35 | 1 | 2 | 2 | Platform (≥ 2 wide) | Creeps 1.2 along its platform; dashes 11 along it before a shriek |
+
+- **Size:** hitbox 0.9 × 0.8. Max 1 per room.
+- **Shriek:** first one 2 s after it notices you, then every **4.5 s**: charges **1.3 s** (**red** blink, shakes, a
+  faint ring shows the reach), then a red ring grows to radius **4.5** in 0.45 s (unparryable, through walls, 1 mask,
+  knockback 12 outward). Uses the ranged budget.
+- **Moving in (Dec 2026, the user's calls):** it stays on **its own platform** (never drops off or goes through planks).
+  Between shrieks it **creeps** toward you sideways at 1.2. When its shriek is ready and you're more than **3.8** away,
+  it blinks **orange** for 0.3 s and **dashes along the platform** at 11 (up to 0.8 s), stopping **2.5** from you
+  sideways, at the platform's edge or at a wall, then charges. One dash per shriek. Contact still hurts.
+- **No interrupt (Dec 2026, the user's call):** hits don't stop the shriek; it keeps charging and goes off. (Switch:
+  `hitsInterrupt`, which brings back the old 0.8 s daze at ×1.5 damage.)
+- **Counterplay:** kill it between shrieks (4 hits), or get 4.5 away when it charges.
+- **Hits to kill:** 4 · 3 · 3 · 2 · 2 · 2
+
+---
+
+## Acorn Weevil
+**Canopy floor 2+ · Ranged · 🧪 new (Dec 2026)** · `EnemyAcornWeevil` (built on `EnemyCrawler`)
+**Job (Dec 2026):** **support: ranged pressure from odd angles.** A slow-moving turret, asked for by the user.
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 30 | 0.2 | 2 | 2 | Platform (≥ 2 wide) | Crawls along any surface (floors, walls, ceilings, around corners) at 0.8 (Caterpillar: 1.6) |
+
+- **Size:** hitbox 1.0 × 0.6.
+- **Spit:** alerted, on screen, can shoot you: every **2.2 s** (the first after 1.1 s) it stops, turns its snout your way
+  and blinks **yellow** for 0.6 s, then spits **1 seed** straight at you (6.5/s, 1 mask, knockback 7). The parry blocks
+  it; slashable with Arrow Cutter. Holds still 0.3 s after. Uses the ranged budget. On a ceiling it shoots down, on a
+  wall sideways, on the floor up: shots come from every direction. `shotsPerVolley` (1) makes it a burst turret later.
+- **Hits** knock it off its surface (it re-grabs where it lands), which cancels a shot. No ceiling drop.
+- **Counterplay:** parry the seed, or close in and knock it loose; pogo it.
+- **Hits to kill:** 3 · 3 · 2 · 2 · 2 · 2
+- **No mock-up letter** (all 26 are taken): place it in hand rooms with a marker.
+
+---
+
+## Toad Shaman
+**Canopy floor 2+ · Support · 🧪 new (Dec 2026)** · `EnemyToadShaman` + `BarkShield`
+**Job (Dec 2026):** **support: kill me first** (the enemy-review comparison found no enemy that helps the others).
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 25 | 0.3 | 2 | 3 | Anywhere | Walks 2, keeps ~6.5 from you; hops 3 up, 4.5 gaps |
+
+- **Size:** hitbox 1.1 × 0.8. Max 1 per room.
+- **Bark shield:** alerted, grounded, no shield of its own out: croaks for **0.8 s** (**green** blink, throat glows), then
+  puts a shield on the ally **nearest you** (in its room, within 11; not bats, wasps, workers, bosses or other toads).
+  An amber ring around the ally and a line back to the toad show it. The shield **blocks the next hit from you
+  completely** (no damage, no knockback), then breaks; **4 s** later the toad casts again. One shield at a time.
+- **Hit it while it croaks** and the cast stops (it tries again 2 s later). **Kill it** and its shield drops.
+- **Keeping away:** holds ~6.5 from you; if you get within 2.6 on its level it **hops away** (6.5 out, 9 up; every 2.2 s;
+  over you if it's cornered). Contact damage only: it never attacks.
+- **Teaches:** priorities in a fight (chase the toad, or break the shield with a cheap hit first).
+- **Hits to kill:** 3 · 2 · 2 · 2 · 2 · 2
+
+---
+
+## Duelists (Dec 2026): the enemy by itself is a fight
+Five Silksong-minded enemies (a full moveset that reacts to where you are, readable openings), designed with the user.
+All 🧪 new, placeholder art (`Tools/Art/Enemies/duelists.py`), built by *Raccooninja ▸ Build Duelist Enemies*.
+Yellow = parryable, red = not, as everywhere.
+
+### Shrike Duelist
+**Canopy floor 3+ · Melee · `EnemyShrike`** · 60 HP · KB resist 0.3 · threat 4 · max 1 · runs 4.2, jumps 4.5 up
+- Holds ~3.2 from you on your level, then (0.7 s between attacks, a melee slot each):
+- **Hop-slash** (yellow 0.4 s): hop forward (7.5, 5) slashing. **Cross-up** (yellow 0.45 s, 45%): jumps over you, lands
+  1.3 past you and slashes back. Both parryable → stunned 1.3 s, ×2. Recover 0.35–0.4 s.
+- **Dive kick** (red 0.35 s): you're above it (1.5+ up, within 3.5 sideways): springs up past you and kicks down at you
+  (15/s, always downward). Unparryable. Missing leaves it open **0.7 s**. 2.5 s cooldown.
+- **Perch + dive** (below half health, every 6 s): flutters up out of reach for 1.3 s, then dives at you (yellow 0.4 s,
+  parryable).
+- **Teaches:** turning, parry direction, not hovering above a duelist.
+
+### Woodpecker Sentinel
+**Canopy floor 2+ · `EnemyWoodpecker`** · 50 HP · threat 4 · max 1 · flies 7; clings to walls
+- Always on a wall between moves (0.9–1.4 s: the window to hit or pogo it). Then (ranged budget):
+- **Splinter burst** (red 0.6 s, shaking): a fan of 5 splinters at you (8.5/s). Unblockable.
+- **Swoop** (yellow 0.45 s, 45%): straight through where you were until a wall. Parryable → stunned 1.4 s, falling, ×2.
+- **Drill-down** (red 0.5 s; you're below it with a clear column, every 4 s): flies 4.5 above you and drills straight
+  down through planks, **smashing Crumbling Bark and flipping Flip-Leaves** on the way. Beak stuck in the floor for
+  **1.2 s**: the big opening.
+
+### Assassin Bug
+**Canopy floor 3+, Trunk 2+ · `EnemyAssassinBug`** · **22 HP** (2–3 hits) · threat 3 · max 2 · walks 3.2
+- Stalks ~3.6 from you on your level. Every 1.1–1.9 s (a melee slot):
+- **Feint** (40%): a yellow tell, then a hop back instead of a stab; the **next stab's tell is only 0.2 s**.
+- **Stab** (yellow 0.45 s): a long thrust (15/s for 0.2 s, ~1.8 reach). Parryable → stunned 1.1 s, ×2.
+- **Vanish:** hit it (every 3 s at most) and it puffs into dust (untouchable 0.6 s), then blinks back in **behind
+  you** (0.35 s shimmer before it's solid).
+- **Teaches:** don't panic-parry; wait for the real stab.
+
+### Stag Gladiator
+**Trunk floor 2+ · `EnemyStagGladiator`** · 100 HP · KB resist 0.8 · threat 5 · max 1 · 2 melee slots · walks 1.6
+- **Front guard:** slashes from in front clank off (you're pushed back); its **back and top are open**. Turning takes
+  0.55 s.
+- **Horn sweep** (yellow 0.55 s, within 3.2): a wide arc. Parryable → stunned 1.8 s, guard down, ×2.
+- **Grab and throw** (red 0.45 s, within 1.9): catches you, holds 0.4 s, throws you (15 out, 7 up, 1 mask) **toward
+  the nearest thorns** within 9 (else forward). Hit it while it holds you and it drops you. A miss overreaches: open
+  **0.9 s**.
+- **Ground stomp** (red 0.4 s): you've been behind it or on its back for 0.6 s: a hop and a floor shockwave out to
+  3.2 each side. Jump it.
+
+### Mole Cricket Drummer
+**Roots floor 2+ · `EnemyMoleCricket`** · 80 HP · threat 5 · max 1 · moves only by burrowing
+- Fights to a **beat** (0.6 s; 0.45 s below half health), a drum thump on every beat. One bar of 8 beats:
+  drum, drum, drum (blinks **red**) → **ground wave** both ways along the floor (unblockable; doubled below half
+  health) → drum, drum → **burrows** (untouchable; a ripple follows you) → **bursts up** under the ripple (yellow,
+  parryable → stunned 1.6 s) → **dazed** for 2 beats (the opening).
+- **Three hits while it drums break the rhythm**: stunned 1.4 s (×1.5).
+
+---
+
 ## Roots enemies (Nov 30)
 **Roots unlocks:** Roots 1 = Cave Cricket, Giant Earthworm, Ronin Rat, Caterpillar, Bat Roost, Harvestman · Roots 2 =
 + Rat King, Weaver Spider, Termite, Pillbug · Roots 3 = + Quill Brute, Shellback Snail, Tongue Frog. 🧪 all new.
@@ -613,8 +813,6 @@ middle (name card, 2.6 s, invulnerable), rises, then rotates his moves (never th
   thread to drop free, pogo off it).
 - **Acorn Hoarder** (squirrel, peek-a-boo ranged): lives in a tree-hollow prop in a wall; pops out, lobs 2 acorns in
   arcs, ducks back in (invulnerable while hidden). Hit it in the short pop-out window.
-- **Toad Shaman** (support): hangs back and puts a bark shield (blocks one hit, with a visible link line) on one
-  nearby enemy at a time. Kill it first.
 - **Tongue Frog:** slashing the tongue mid-lash cuts it short.
 
 ## Open balance questions
@@ -628,6 +826,29 @@ middle (name card, 2.6 s, invulnerable), rises, then rotates his moves (never th
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Dec 2026:** five **duelists** (section above): Shrike Duelist, Woodpecker Sentinel, Assassin Bug, Stag Gladiator,
+  Mole Cricket Drummer. Jump audit with the new walkers: 3777 jumps, 0 bad.
+- **Dec 2026:** Quill Brute **homing quill barrage** (3 quills 0.5 s apart, 3.5 s between waves) when it can't reach
+  you.
+- **Dec 2026:** Cicada Shrieker moves **along its own platform** only: creeps toward you between shrieks and dashes
+  along the platform (was a short flight that could leave it).
+- **Dec 2026:** **Toad Shaman** (floor 2+, support): bark shields one ally at a time (blocks one hit). **Crow Bomber
+  dive** after every 2–3 bombs (parryable). **Termite fix:** the mortar fires over cover (a plank between you used to
+  block it: the shot code needed sight), and an alerted Termite no longer drifts back to patrolling after 4 s unseen.
+- **Dec 2026:** Termite Soldier **mortar lob** (orange tell) when you stand on a platform above it.
+- **Dec 2026:** Sniper Crow waits **1.4 s** after a shot before aiming again (was 0.6): ~2.75 s between shots.
+- **Dec 2026:** Ronin Rat jumps **5 up** (was 4) and its **thrust has an amber tell** (the slash stays yellow). **All
+  walkers can now jump up through jump-through planks** (`NavGraph.BuildJumpThroughEdges`): a ledge running wall to
+  wall with plank gaps used to have no way up for enemies. Jump audit: 2623 jumps, 0 bad.
+- **Dec 2026:** Cicada Shrieker **dashes into range** before shrieking instead of waiting for you to come close.
+- **Dec 2026:** Cicada Shrieker tankier (20 → **35 HP**) and hits **no longer stop its shriek** (`hitsInterrupt` off).
+- **Dec 2026:** **Acorn Weevil** (floor 2+): a slow crawling turret (the Caterpillar's crawl) that stops and spits an
+  aimed seed every 2.2 s, from whatever surface it's on.
+- **Dec 2026:** Caterpillar Crawler crawls on **solid ramps** (it used to not see them: knocked or spawned onto one, it
+  slid into the ramp/wall corner and stayed stuck). It turns back at a ramp's sharp end; stair ramps it still ignores.
+- **Dec 2026:** three new job enemies (sections above): **Vine Viper** (floor 1+, spacing; hangs from a ceiling,
+  strikes, stays stretched after a whiff), **Dustwing Moth** (floor 2+, must pogo), **Cicada Shrieker** (floor 3+,
+  anti-stalling support). Mock-up letters l / d / a. In the pools, not in the focus roster yet.
 - **Dec 2026:** Ronin Rat waits 0.9 s after each slash/thrust before attacking again (`EnemyMelee.attackCooldown`).
 - **Dec 2026:** Flying Squirrel glides through walls; the whole glide blinks yellow (parryable).
 - **Dec 2026:** **Canopy roster decided** (focus roster of 10; nothing removed from the pools). **Shellback Snail** joins

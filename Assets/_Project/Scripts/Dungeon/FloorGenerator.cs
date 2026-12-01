@@ -296,8 +296,8 @@ namespace Raccooninja
         {
             cellSize = DoorGeometry.CellSize;
             // V2 only uses rooms that fit its grid (custom-size / free-door rooms are V3-only)
-            var inside = config.v2Templates.Where(t => t && t.IsGridRoom).Select(t => t.ToInfo()).ToList();
-            var outside = config.v2OutsideTemplates.Where(t => t && t.IsGridRoom).Select(t => t.ToInfo()).ToList();
+            var inside = config.v2Templates.Where(t => InPool(t) && t.IsGridRoom).Select(t => t.ToInfo()).ToList();
+            var outside = config.v2OutsideTemplates.Where(t => InPool(t) && t.IsGridRoom).Select(t => t.ToInfo()).ToList();
             if (inside.Count == 0)
                 throw new InvalidOperationException($"FloorConfig '{config.name}' uses V2 but has no V2 templates. " +
                                                     "Run Raccooninja ▸ Build Generation V2 Content.");
@@ -411,10 +411,16 @@ namespace Raccooninja
 
         // ================================================================== V3: free rooms + corridors
 
+        /// <summary>
+        /// In the room pool: not shelved (HandRoom ▸ Shelved, or the Room Pool window). Checked here too, so a shelved room
+        /// stays off the floors even if a floor's list wasn't updated (e.g. shelved in prefab mode without a re-bake).
+        /// </summary>
+        private static bool InPool(RoomTemplate2 t) => t && !(t.TryGetComponent(out HandRoom h) && h.shelved);
+
         /// <summary>A floor's rooms for V3, plus mirrored copies of the asymmetric ones (if the floor allows mirroring).</summary>
         private List<TemplateV3> TemplatesV3(IEnumerable<RoomTemplate2> rooms)
         {
-            var list = rooms.Where(t => t).Select(t => t.ToInfoV3()).Where(t => t.Exits.Count > 0).ToList();
+            var list = rooms.Where(InPool).Select(t => t.ToInfoV3()).Where(t => t.Exits.Count > 0).ToList();
             if (config.mirrorRooms)
                 FloorLayoutGeneratorV3.AddMirrors(list, t => ((RoomTemplate2)t.Source).ToInfoV3(mirrored: true));
             return list;

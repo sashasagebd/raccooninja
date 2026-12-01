@@ -21,7 +21,7 @@ namespace Raccooninja
         public override int ThreatCost => 5;
         public override int MaxPerRoom => 1;
 
-        private enum State { Patrol, Engage, Windup, Charge, Skid, Tired, Stunned, Bristle }
+        private enum State { Patrol, Engage, Windup, Charge, Skid, Tired, Stunned, Bristle, Barrage }
 
         [Header("Movement")]
         [SerializeField] private float patrolSpeed = 1f;
@@ -62,6 +62,22 @@ namespace Raccooninja
         [SerializeField] private int quillCount = 7;
         [SerializeField] private ProjectileSettings quill = ProjectileSettings.Quill;
 
+        [Header("Quill barrage (Dec 2026: when it can't reach you)")]
+        [SerializeField] private bool canBarrage = true;
+        [Tooltip("Rears up this long (orange blink) before the first quill of a wave.")]
+        [SerializeField] private float barrageWindup = 0.6f;
+        [SerializeField] private int barrageShots = 3;
+        [Tooltip("Seconds between the quills of one wave.")]
+        [SerializeField] private float barrageShotGap = 0.5f;
+        [Tooltip("Seconds from the end of one wave to the start of the next.")]
+        [SerializeField] private float barrageCooldown = 3.5f;
+        [SerializeField] private ProjectileSettings homingQuill = new()
+        {
+            damage = 1, knockback = 8f, speed = 6.5f, gravity = 0f, lifetime = 3.5f, radius = 0.22f, homing = 70f, health = 1,
+            length = 2.2f, color = new Color(0.85f, 0.78f, 0.62f),
+        };
+        [SerializeField] private Color barrageTell = new(1f, 0.55f, 0.15f);
+
         [Header("Colors")]
         [SerializeField] private Color chargeTell = new(1f, 0.95f, 0.6f);
         [SerializeField] private Color bristleTell = new(1f, 0.15f, 0.15f);
@@ -70,6 +86,8 @@ namespace Raccooninja
         private State state = State.Patrol;
         private float stateUntil, chargeStartX, nextRushAt, nextBristleAt, crowdTime;
         private int chargesLeft;
+        private int barrageLeft;
+        private float nextBarrageAt, nextBarrageShotAt;
         private EnemyHitbox chargeHitbox;
 
         protected override float DetectRange => detectRange;
@@ -129,7 +147,17 @@ namespace Raccooninja
                     break;
 
                 case State.Engage:
-                    if (!Sees && !RemembersPlayer) { ResetNav(); state = State.Patrol; break; }
+                    // alerted enemies never lose you (AI v3)
+                    if (!Sees && !RemembersPlayer && !IsAlerted) { ResetNav(); state = State.Patrol; break; }
+                    if (CanBarrage(now))
+                    {
+                        barrageLeft = barrageShots;
+                        FacePlayer();
+                        Enter(State.Barrage, barrageWindup * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f));
+                        nextBarrageShotAt = stateUntil;
+                        v.x = 0f;
+                        break;
+                    }
                     if (CanRush(now) && TryTakeMeleeToken())
                     {
                         chargesLeft = chargesPerRush;
@@ -196,6 +224,22 @@ namespace Raccooninja
                     }
                     break;
 
+                case State.Barrage:
+                    v.x = Mathf.MoveTowards(v.x, 0f, 60f * Dt);
+                    if (player && Mathf.Abs(ToPlayer.x) > 0.3f) FacePlayer();
+                    if (now >= nextBarrageShotAt)
+                    {
+                        FireHomingQuill();
+                        barrageLeft--;
+                        nextBarrageShotAt = now + barrageShotGap;
+                        if (barrageLeft <= 0)
+                        {
+                            nextBarrageAt = now + barrageCooldown;
+                            Enter(State.Engage, 0f);
+                        }
+                    }
+                    break;
+
                 case State.Bristle:
                     v.x = Mathf.MoveTowards(v.x, 0f, 60f * Dt);
                     if (now >= stateUntil && stateUntil > 0f)
@@ -219,6 +263,27 @@ namespace Raccooninja
 
         private bool PlayerAtMyLevel() =>
             player && Mathf.Abs(player.position.y - Feet.y - 0.75f) < chargeHeight && CanSeePlayer();
+
+        /// <summary>You're somewhere it can't walk to (a platform it can't climb): shoot instead (Dec 2026).</summary>
+        private bool CanBarrage(float now)
+        {
+            if (!canBarrage || !player || now < nextBarrageAt || !IsGrounded || IsNavBusy) return false;
+            if (PlayerAtMyLevel() || CanReach(PlayerFeet)) return false;
+            if (!CanShootPlayer()) return false;
+            if (!AttackTokens.TryRanged(this)) { nextBarrageAt = now + 0.3f; return false; }
+            return true;
+        }
+
+        /// <summary>One homing quill from its back, launched up toward you.</summary>
+        private void FireHomingQuill()
+        {
+            Vector2 from = bodyCollider ? new Vector2(bodyCollider.bounds.center.x, bodyCollider.bounds.max.y - 0.2f)
+                                        : (Vector2)transform.position + Vector2.up;
+            Vector2 to = PlayerCenter - from;
+            Vector2 dir = (to.normalized + Vector2.up * 0.6f).normalized; // starts upward, homes in
+            EnemyProjectile.Spawn(from, dir, homingQuill, by: name);
+            Sound("shoot", 0.8f, 0.8f);
+        }
 
         private bool CanRush(float now)
         {
@@ -310,6 +375,7 @@ namespace Raccooninja
                 case State.Windup: PlayAnim("windup", 0f); Sound("telegraph_heavy", 1f, 0.8f); break;
                 case State.Charge: PlayAnim("charge"); Sound("charge", 1f, 0.75f); break;
                 case State.Bristle: PlayAnim("bristle", 0f); Sound("telegraph", 1f, 0.7f); break;
+                case State.Barrage: PlayAnim("bristle", 0f); Sound("telegraph_heavy", 0.9f, 1.1f); break;
                 case State.Skid: PlayAnim("idle", 0f); break;
                 default: PlayAnim("idle"); break;
             }
@@ -350,6 +416,7 @@ namespace Raccooninja
             State.Windup => Blink(now, chargeTell),
             State.Charge => chargeTell,
             State.Bristle => stateUntil > 0f ? Blink(now, bristleTell) : bristleTell,
+            State.Barrage => now < stateUntil ? Blink(now, barrageTell) : barrageTell,
             State.Stunned => staggerTint,
             State.Tired => Mathf.Repeat(now * 2f, 1f) > 0.5f ? tiredColor : baseColor, // slow "panting" pulse
             _ => baseColor,

@@ -6,13 +6,15 @@ namespace Raccooninja
     /// CROW BOMBER (Canopy, Trunk outcrops). Flies above the player and drops acorn bombs after a
     /// red-blink telegraph. Bombs explode on the ground or on contact (unparryable): dash out of the
     /// blast. You can also pogo off a bomb to pop it. No gravity, so knockback pushes it in any direction.
+    /// <para>Dive (Dec 2026, from the enemy review): after every 2–3 bombs it swoops down at you once (<b>yellow</b> tell,
+    /// parryable → stunned and sinking, ×2 damage), then climbs back up. It's in reach for a moment each cycle.</para>
     /// </summary>
-    public class EnemyCrow : EnemyBase
+    public class EnemyCrow : EnemyBase, IParryable
     {
         public override SpawnSpot PreferredSpawn => SpawnSpot.Air;
         public override EnemyRole Role => EnemyRole.Ranged;
 
-        private enum State { Patrol, Track, Windup }
+        private enum State { Patrol, Track, Windup, DiveTell, Dive, Climb, Stunned }
 
         [Header("Flight")]
         [SerializeField] private float flySpeed = 5f;
@@ -32,6 +34,20 @@ namespace Raccooninja
         [SerializeField] private float dropAlignTolerance = 0.8f;
         [SerializeField] private ProjectileSettings bomb = ProjectileSettings.AcornBomb;
 
+        [Header("Dive (Dec 2026)")]
+        [Tooltip("Dives after this many bombs (random in the range, rolled again after each dive).")]
+        [SerializeField] private Vector2Int bombsBeforeDive = new(2, 3);
+        [SerializeField] private float diveTell = 0.45f;
+        [SerializeField] private float diveSpeed = 12f;
+        [SerializeField] private float diveMaxTime = 0.6f;
+        [Tooltip("Flies on this far past where you were, so a dodge is a dodge.")]
+        [SerializeField] private float diveOvershoot = 1.5f;
+        [SerializeField] private float climbTime = 0.8f;
+        [SerializeField] private int diveDamage = 1;
+        [SerializeField] private float diveKnockback = 10f;
+        [SerializeField] private float parryStun = 1.3f;
+        [SerializeField] private Color diveTellColor = new(1f, 0.95f, 0.5f);
+
         [Header("Colors")]
         [SerializeField] private Color dropTell = new(1f, 0.15f, 0.15f);
 
@@ -43,13 +59,37 @@ namespace Raccooninja
         private Vector2 hoverSpot;
         private float hoverRepickAt;
         private bool hasHoverSpot;
+        private int bombsLeftBeforeDive = -1;
+        private Vector2 diveFrom, diveDir;
+        private float diveLength;
+        private EnemyHitbox diveHitbox;
+
+        protected override bool IsAttackHitbox(EnemyHitbox hitbox) => hitbox == diveHitbox;
+        // while diving the (parryable) dive hitbox replaces the unparryable body contact
+        protected override bool ContactDamageActive => base.ContactDamageActive && state != State.Dive;
+        public override bool IsImmobilized => state == State.Stunned || base.IsImmobilized;
+        public override bool IsStaggered => state == State.Stunned || base.IsStaggered;
 
         protected override void Awake()
         {
             base.Awake();
-            ignoresAttackLimit = true; // projectile attacker: not limited by the melee attack slots
+            ignoresAttackLimit = true; // projectile attacker: not limited by the melee attack slots (the dive takes one)
             rb.gravityScale = 0f;
+            var go = new GameObject("DiveHitbox");
+            int layer = LayerMask.NameToLayer("EnemyAttack");
+            if (layer >= 0) go.layer = layer;
+            go.transform.SetParent(transform, false);
+            Vector2 size = GetComponent<BoxCollider2D>() is BoxCollider2D b ? b.size : new Vector2(0.9f, 0.6f);
+            go.AddComponent<BoxCollider2D>().size = size + Vector2.one * 0.3f;
+            diveHitbox = go.AddComponent<EnemyHitbox>();
+            diveHitbox.Parryable = true;
+            diveHitbox.Damage = diveDamage;
+            diveHitbox.Knockback = diveKnockback;
+            diveHitbox.SetActive(false);
         }
+
+        private void RollBombsBeforeDive() =>
+            bombsLeftBeforeDive = Random.Range(bombsBeforeDive.x, Mathf.Max(bombsBeforeDive.x, bombsBeforeDive.y) + 1);
 
         protected override void Start()
         {
@@ -75,6 +115,15 @@ namespace Raccooninja
 
                 case State.Track:
                     if (!player || (!IsAlerted && DistanceToPlayer > detectRange * 1.5f)) { state = State.Patrol; goal = pos; break; }
+                    if (bombsLeftBeforeDive < 0) RollBombsBeforeDive();
+                    if (bombsLeftBeforeDive == 0 && now >= nextDrop && FlyLineClear(pos, PlayerCenter) && TryTakeAttackToken())
+                    {
+                        state = State.DiveTell;
+                        stateUntil = now + diveTell * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f);
+                        Sound("telegraph", 0.8f, 1.3f);
+                        goal = pos;
+                        break;
+                    }
                     goal = HoverSpot(now);
                     if (now >= nextDrop && Mathf.Abs(player.position.x - pos.x) < dropAlignTolerance && DropClear(pos) &&
                         AttackTokens.TryRanged(this))
@@ -92,8 +141,45 @@ namespace Raccooninja
                         DropBomb(v);
                         nextDrop = now + dropInterval;
                         state = State.Track;
+                        if (bombsLeftBeforeDive > 0) bombsLeftBeforeDive--;
                     }
                     break;
+
+                case State.DiveTell:
+                    goal = pos + Vector2.up * 0.6f; // rears up
+                    if (player) FaceDir(PlayerCenter.x - pos.x);
+                    if (now >= stateUntil)
+                    {
+                        Vector2 to = PlayerCenter - pos;
+                        diveDir = to.sqrMagnitude > 0.01f ? to.normalized : Vector2.down;
+                        diveFrom = pos;
+                        diveLength = to.magnitude + diveOvershoot;
+                        diveHitbox.SetActive(true);
+                        state = State.Dive;
+                        stateUntil = now + diveMaxTime;
+                        Sound("dash", 0.8f, 1.2f);
+                    }
+                    break;
+
+                case State.Dive:
+                {
+                    // straight line at the spot you were in; stops at a solid, when it's gone far enough, or timed out
+                    bool done = now >= stateUntil || Vector2.Distance(diveFrom, pos) >= diveLength || SolidAhead(pos, diveDir, 0.6f);
+                    if (done) { EndDive(now); goal = pos; v = Vector2.zero; break; }
+                    PlayAnim("drop");
+                    if (Mathf.Abs(diveDir.x) > 0.05f) Face(diveDir.x > 0 ? 1 : -1);
+                    return diveDir * diveSpeed;
+                }
+
+                case State.Climb:
+                    goal = player ? HoverSpot(now) : pos;
+                    if (now >= stateUntil) state = State.Track;
+                    break;
+
+                case State.Stunned:
+                    PlayAnim("idle");
+                    if (now >= stateUntil) { health.IncomingDamageMultiplier = 1f; state = State.Climb; stateUntil = now + climbTime; }
+                    return Vector2.MoveTowards(v, new Vector2(0f, -1.5f), 10f * Dt); // sinks: in reach
 
                 default:
                     goal = pos;
@@ -152,6 +238,39 @@ namespace Raccooninja
             return new Vector2(p.x, Mathf.Max(y, p.y + 2f));
         }
 
+        /// <summary>A wall, floor or platform within <paramref name="dist"/> (jump-through planks don't count: it flies through them).</summary>
+        private bool SolidAhead(Vector2 from, Vector2 dir, float dist)
+        {
+            foreach (var h in Physics2D.RaycastAll(from, dir, dist, groundMask))
+                if (h.collider && !h.collider.usedByEffector) return true;
+            return false;
+        }
+
+        private void FaceDir(float x) { if (Mathf.Abs(x) > 0.05f) Face(x > 0 ? 1 : -1); }
+
+        private void EndDive(float now)
+        {
+            diveHitbox.SetActive(false);
+            ReleaseAttackToken();
+            RollBombsBeforeDive();
+            nextDrop = Mathf.Max(nextDrop, now + dropInterval);
+            state = State.Climb;
+            stateUntil = now + climbTime;
+        }
+
+        public void OnParried(GameObject parrier)
+        {
+            if (IsDead) return;
+            diveHitbox.SetActive(false);
+            ReleaseAttackToken();
+            RollBombsBeforeDive();
+            state = State.Stunned;
+            stateUntil = Time.time + parryStun;
+            health.IncomingDamageMultiplier = Mathf.Max(health.IncomingDamageMultiplier, 2f);
+            Vector2 away = ((Vector2)transform.position - (Vector2)parrier.transform.position).normalized;
+            rb.linearVelocity = away * 4f;
+        }
+
         private void DropBomb(Vector2 v)
         {
             Vector2 spawn = (Vector2)transform.position + Vector2.down * 0.5f;
@@ -172,17 +291,30 @@ namespace Raccooninja
         protected override Vector2 KnockbackDecel(Vector2 v) => Vector2.MoveTowards(v, Vector2.zero, knockbackDrag * Dt);
         protected override Vector2 IdleDecel(Vector2 v) => Vector2.MoveTowards(v, Vector2.zero, 20f * Dt);
 
-        protected override void OnAIDisabled()
+        protected override void OnAIDisabled() => CancelAttacks();
+
+        protected override void OnStaggered() => CancelAttacks(); // cancel the drop or the dive
+
+        private void CancelAttacks()
         {
             if (state == State.Windup) state = State.Track;
+            if (state == State.DiveTell || state == State.Dive)
+            {
+                diveHitbox.SetActive(false);
+                ReleaseAttackToken();
+                RollBombsBeforeDive();
+                state = State.Track;
+            }
         }
 
-        protected override void OnStaggered()
+        protected override Color TintColor(float now) => state switch
         {
-            if (state == State.Windup) state = State.Track; // cancel the drop
-        }
-
-        protected override Color TintColor(float now) => state == State.Windup ? Blink(now, dropTell) : baseColor;
+            State.Windup => Blink(now, dropTell),
+            State.DiveTell => Blink(now, diveTellColor),
+            State.Dive => diveTellColor,
+            State.Stunned => staggerTint,
+            _ => baseColor,
+        };
 
         private void OnDrawGizmosSelected()
         {

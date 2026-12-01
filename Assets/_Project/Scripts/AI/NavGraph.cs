@@ -237,6 +237,7 @@ namespace Raccooninja
         private void BuildEdges(IList<NavBox> solids)
         {
             BuildDropThroughEdges();
+            BuildJumpThroughEdges(solids);
             foreach (var A in Surfaces)
             foreach (var B in Surfaces)
             {
@@ -318,6 +319,36 @@ namespace Raccooninja
                                       Rise = rise, Gap = gap, Climb = Math.Max(rise, over - A.y),
                                       ObstacleY = over, ObstacleX0 = ox0, ObstacleX1 = ox1 });
                 }
+            }
+        }
+
+        /// <summary>
+        /// Jump UP through a jump-through plank onto it (Dec 2026: a ledge running wall to wall with plank gaps, the
+        /// "Ronin_Rat" room, had no way up for enemies: ordinary jumps only take off from floor not under the target).
+        /// One edge per plank span over each lower surface: a straight-up jump from under the span's middle, if nothing
+        /// solid (or another surface) is in the way. The flight check (NavJump) already passes up through planks.
+        /// </summary>
+        private void BuildJumpThroughEdges(IList<NavBox> solids)
+        {
+            foreach (var B in Surfaces)
+            foreach (var (pa, pb) in B.OneWaySpans)
+            foreach (var A in Surfaces)
+            {
+                float rise = B.y - A.y;
+                if (A == B || rise <= 0.3f) continue;
+                float lo = Math.Max(pa + 0.5f, A.xMin + 0.3f), hi = Math.Min(pb - 0.5f, A.xMax - 0.3f);
+                if (hi < lo) continue;
+                float x = (lo + hi) * 0.5f;
+                bool blocked = false;
+                foreach (var sb in solids)
+                    if (!sb.oneWay && x > sb.xMin - 0.3f && x < sb.xMax + 0.3f && sb.yMax > A.y + 0.01f && sb.yMin < B.y + 1.5f)
+                    { blocked = true; break; }
+                if (blocked) continue;
+                foreach (var C in Surfaces)
+                    if (C != A && C != B && C.y > A.y + 0.01f && C.y < B.y - 0.01f && C.ContainsX(x, 0.4f)) { blocked = true; break; }
+                if (blocked) continue;
+                Add(new NavEdge { From = A.Id, To = B.Id, Kind = NavEdgeKind.Jump, TakeoffX = x, LandingX = x,
+                                  Rise = rise, Gap = 0f, Climb = rise });
             }
         }
 

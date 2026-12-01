@@ -293,6 +293,7 @@ r.put(4, 1, 'P'); r.put(24, 1, 'R')
 # Snail; Trunk 3 = + Brute, Wasp Nest. Snail rooms carry a set C without snails so they still fight on Trunk 1.
 ENEMY.update({'h': (200, 170, 120), 'g': (240, 160, 40), 's': (150, 170, 140)})
 ENEMY.update({'o': (120, 85, 60)})  # Burr Hedgehog (Canopy, Dec 2026)
+ENEMY.update({'d': (225, 210, 170), 'l': (80, 140, 60), 'a': (130, 160, 90)})  # Moth, Viper, Cicada (Canopy, Dec 2026)
 
 # Borer Burrow (1x1): a hollow floor; borers bore under it and pop out beside you; wood ledges to get off the floor
 r = room('Mock_BorerBurrow', (1, 1), 'TrunkInside',

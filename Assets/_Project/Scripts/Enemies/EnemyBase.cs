@@ -121,6 +121,8 @@ namespace Raccooninja
 
         // ---- AI v2 state
         protected Room room;
+        /// <summary>The room it belongs to (null outside one). The Toad Shaman only shields enemies in its own room.</summary>
+        public Room HomeRoom => room;
         protected NavArea navArea;
         protected Collider2D bodyCollider;
         protected Vector3 bodyBaseScale = Vector3.one;
@@ -313,6 +315,27 @@ namespace Raccooninja
             anim.Play(hash, 0, 0f);
         }
 
+        /// <summary>
+        /// A trigger attack box made at runtime (Dec 2026 enemies), off until the subclass turns it on. Offset is local, so it
+        /// flips with the root. Return it from <see cref="IsAttackHitbox"/> so it isn't treated as contact damage.
+        /// </summary>
+        protected EnemyHitbox NewAttackHitbox(string name, Vector2 size, Vector2 offset, bool parryable, int damage, float knockback)
+        {
+            var go = new GameObject(name);
+            int layer = LayerMask.NameToLayer("EnemyAttack");
+            if (layer >= 0) go.layer = layer;
+            go.transform.SetParent(transform, false);
+            var box = go.AddComponent<BoxCollider2D>();
+            box.size = size;
+            box.offset = offset;
+            var hb = go.AddComponent<EnemyHitbox>();
+            hb.Parryable = parryable;
+            hb.Damage = damage;
+            hb.Knockback = knockback;
+            hb.SetActive(false);
+            return hb;
+        }
+
         /// <summary>Hitboxes the subclass turns on/off itself (attacks). Everything else is contact damage.</summary>
         protected virtual bool IsAttackHitbox(EnemyHitbox hitbox) => false;
 
@@ -347,6 +370,14 @@ namespace Raccooninja
             if (navArea == null) navArea = NavArea.Find(transform.position);
         }
 
+        private float conveyorX, conveyorPushed;
+
+        /// <summary>Called each physics step by a Sap Conveyor this enemy stands on: its belt speed.</summary>
+        public void ApplyConveyor(float speed)
+        {
+            if (Mathf.Abs(speed) > Mathf.Abs(conveyorX)) conveyorX = speed;
+        }
+
         protected virtual void FixedUpdate()
         {
             if (IsDead) return;
@@ -355,6 +386,7 @@ namespace Raccooninja
             UpdatePerception();
             float now = Time.time;
             Vector2 v = rb.linearVelocity;
+            v.x -= conveyorPushed; // last step's conveyor carry isn't the AI's own speed
 
             if (genericStaggerActive && !IsGenericStaggered) EndGenericStagger();
 
@@ -382,6 +414,10 @@ namespace Raccooninja
                 }
             }
 
+            // Sap Conveyor (Dec 2026): grounded walkers are carried along on top of whatever they're doing
+            conveyorPushed = IsGrounded && rb.bodyType == RigidbodyType2D.Dynamic && rb.gravityScale > 0f ? conveyorX : 0f;
+            conveyorX = 0f;
+            v.x += conveyorPushed;
             v = FollowSlope(v, now);
             rb.linearVelocity = v;
             UpdateTint(now);

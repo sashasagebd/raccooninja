@@ -34,6 +34,9 @@ ENEMIES = {
     'Earthworm':          ('z', 'Floor', 6, 1.0, 0, False),   # under the floor; needs a long floor strip
     'Harvestman':         ('t', 'Air', 0, 0.5, 0, True),      # crawls through solids on the back wall
     'BurrHedgehog':       ('o', 'Any', 3, 1.0, 2.5, False),   # anti-pogo walker, small hops (Canopy, Dec 2026)
+    'DustwingMoth':       ('d', 'Air', 0, 1.0, 0, True),      # must pogo: hovers over your head (Canopy, Dec 2026)
+    'VineViper':          ('l', 'Air', 0, 1.0, 0, True),      # hangs under a ceiling, strikes ~3.5 (Canopy, Dec 2026)
+    'CicadaShrieker':     ('a', 'Platform', 2, 1.0, 0, False), # rooted; shriek ring 4.5 (Canopy, Dec 2026)
 }
 BY_LETTER = {v[0]: k for k, v in ENEMIES.items()}
 TRUNK_ONLY = {'PillbugRoller', 'HeartwoodBorer', 'AmberSlug'}
@@ -41,7 +44,8 @@ TRUNK_ONLY = {'PillbugRoller', 'HeartwoodBorer', 'AmberSlug'}
 CANOPY_UNLOCK = {'RoninRat': 1, 'CaterpillarCrawler': 1, 'CrowBomber': 1, 'TermiteSoldier': 1, 'SporePuff': 1,
                  'LeafMantis': 2, 'BarkBeetle': 2, 'SniperCrow': 2, 'BatRoost': 2, 'TongueFrog': 2,
                  'Harvestman': 2, 'ShellbackSnail': 2,
-                 'WeaverSpider': 3, 'QuillBrute': 3, 'WaspNest': 3, 'FlyingSquirrel': 3, 'BurrHedgehog': 3}
+                 'WeaverSpider': 3, 'QuillBrute': 3, 'WaspNest': 3, 'FlyingSquirrel': 3, 'BurrHedgehog': 3,
+                 'VineViper': 1, 'DustwingMoth': 2, 'CicadaShrieker': 3}
 
 
 # Roots floor unlocks (Nov 30; GreyboxSetup.AssignEnemyPools): Floor_7 = Roots 1 … Floor_9 = Roots 3

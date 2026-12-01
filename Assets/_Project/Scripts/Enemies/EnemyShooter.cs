@@ -13,6 +13,9 @@ namespace Raccooninja
     /// toward you. How often uses a rising chance (pseudo-random distribution): every roll that fails makes the next
     /// one likelier, a charge resets it. Same average as a flat chance, without long droughts or back-to-back charges.
     /// The charge is parryable (yellow tell, like the Ronin Rat) and takes a melee attack slot. Ramming a wall stuns it.
+    ///
+    /// Mortar (Dec 2026, anti-air): when you're above its level shots (on a platform over it), it plants its feet,
+    /// blinks <b>orange</b> and lobs a shell on a high arc that comes down where you are. Standing above it isn't safe.
     /// </summary>
     public class EnemyShooter : EnemyBase, IParryable
     {
@@ -42,6 +45,22 @@ namespace Raccooninja
         [SerializeField] private float windupTime = 0.3f;
         [SerializeField] private Vector2 muzzleOffset = new(0.7f, 0.25f);
         [SerializeField] private ProjectileSettings shot = ProjectileSettings.Bolt;
+
+        [Header("Mortar (anti-air, Dec 2026)")]
+        [SerializeField] private bool canMortar = true;
+        [Tooltip("Lobs when you're further than levelShotHeight above it and within this distance sideways.")]
+        [SerializeField] private float mortarRange = 10f;
+        [SerializeField] private float mortarWindup = 0.55f;
+        [Tooltip("Seconds between lobs (instead of fireInterval).")]
+        [SerializeField] private float mortarInterval = 2.4f;
+        [Tooltip("Flight time per unit sideways (clamped to 0.7–1.3 s): the time you have to step aside.")]
+        [SerializeField] private float mortarTimePerUnit = 0.16f;
+        [SerializeField] private ProjectileSettings mortar = new()
+        {
+            damage = 1, knockback = 8f, speed = 8f, gravity = 16f, lifetime = 3f, radius = 0.32f, health = 1,
+            color = new Color(0.75f, 0.45f, 0.2f),
+        };
+        [SerializeField] private Color mortarTell = new(1f, 0.55f, 0.15f);
 
         [Header("Charge")]
         [SerializeField] private bool canCharge = true;
@@ -74,6 +93,7 @@ namespace Raccooninja
         private State state = State.Patrol;
         private float stateUntil;
         private float windupUntil;      // > 0 while telegraphing a shot
+        private bool windupIsMortar;    // the shot being telegraphed is a mortar lob
         private float nextWindupAt;
 
         private Charge charge;
@@ -148,7 +168,8 @@ namespace Raccooninja
         private Vector2 Engage(Vector2 v, float now)
         {
             if (charge != Charge.None) return UpdateCharge(v, now);
-            if (!Sees && !RemembersPlayer) { state = State.Patrol; ResetNav(); windupUntil = 0f; return v; }
+            // alerted enemies never lose you (AI v3); only an unalerted one forgets and goes back to patrolling
+            if (!Sees && !RemembersPlayer && !IsAlerted) { state = State.Patrol; ResetNav(); windupUntil = 0f; return v; }
 
             // ---- telegraphing a shot: plant feet, then fire
             if (windupUntil > 0f)
@@ -156,9 +177,18 @@ namespace Raccooninja
                 v.x = Mathf.MoveTowards(v.x, 0f, 60f * Dt);
                 if (now >= windupUntil)
                 {
-                    Fire();
+                    if (windupIsMortar)
+                    {
+                        Lob();
+                        nextWindupAt = now + mortarInterval;
+                    }
+                    else
+                    {
+                        Fire();
+                        nextWindupAt = now + Mathf.Max(0.05f, fireInterval - windupTime); // shots are fireInterval apart
+                    }
                     windupUntil = 0f;
-                    nextWindupAt = now + Mathf.Max(0.05f, fireInterval - windupTime); // shots are fireInterval apart
+                    windupIsMortar = false;
                 }
                 return v;
             }
@@ -180,20 +210,34 @@ namespace Raccooninja
                     return v;
                 }
 
-                bool inLine = aimAtPlayer || Mathf.Abs(player.position.y - transform.position.y) < levelShotHeight;
-                if (grounded && inLine && now >= nextWindupAt && CanShootPlayer())
+                float dy = player.position.y - transform.position.y;
+                bool inLine = aimAtPlayer || Mathf.Abs(dy) < levelShotHeight;
+                bool above = MortarTarget(dist);
+                if (grounded && (inLine || above) && now >= nextWindupAt && CanShootPlayer())
                 {
                     if (!AttackTokens.TryRanged(this)) { nextWindupAt = now + 0.2f; return v; } // too many shots in the air
                     FacePlayer();
-                    windupUntil = now + windupTime;
+                    windupIsMortar = !inLine;
+                    windupUntil = now + (windupIsMortar ? mortarWindup : windupTime);
                     v.x = 0f;
-                    Sound("telegraph");
+                    Sound(windupIsMortar ? "telegraph_heavy" : "telegraph");
                 }
             }
             else
             {
                 // lost sight: head for a spot with a clear shot (it still knows where you are once alerted)
                 v = MoveToSpot(v, prefs, moveSpeed);
+                // the mortar goes over cover: a plank or ledge between you doesn't stop it (Dec 2026 fix)
+                if (player && IsAlerted && grounded && MortarTarget(Mathf.Abs(player.position.x - transform.position.x)) &&
+                    now >= nextWindupAt)
+                {
+                    if (!AttackTokens.TryRanged(this)) { nextWindupAt = now + 0.2f; return v; }
+                    FacePlayer();
+                    windupIsMortar = true;
+                    windupUntil = now + mortarWindup;
+                    v.x = 0f;
+                    Sound("telegraph_heavy");
+                }
             }
             return v;
         }
@@ -301,6 +345,26 @@ namespace Raccooninja
             Sound("shoot");
         }
 
+        /// <summary>You're standing (not mid-jump) above its level shots, within mortar range.</summary>
+        private bool MortarTarget(float dist) =>
+            canMortar && !aimAtPlayer && player && player.position.y - transform.position.y >= levelShotHeight &&
+            dist <= mortarRange && (!playerController || playerController.IsGrounded);
+
+        /// <summary>Mortar: a shell on a high arc that comes down on where you are now.</summary>
+        private void Lob()
+        {
+            if (!player) return;
+            Vector2 muzzle = (Vector2)transform.position + new Vector2(muzzleOffset.x * facing, muzzleOffset.y + 0.2f);
+            Vector2 d = PlayerCenter - muzzle;
+            float t = Mathf.Clamp(Mathf.Abs(d.x) * mortarTimePerUnit + 0.55f, 0.7f, 1.3f);
+            float g = Mathf.Max(1f, mortar.gravity);
+            var vel = new Vector2(d.x / t, (d.y + 0.5f * g * t * t) / t);
+            var s = mortar;
+            s.speed = vel.magnitude;
+            EnemyProjectile.Spawn(muzzle, vel.normalized, s, by: name);
+            Sound("shoot", 0.9f, 0.7f);
+        }
+
         protected override void OnStaggered()   // stagger cancels the shot and the charge
         {
             windupUntil = 0f;
@@ -324,7 +388,7 @@ namespace Raccooninja
         {
             Charge.Windup => Blink(now, chargeTell),
             Charge.Charging => chargeTell,
-            _ => windupUntil > 0f ? Blink(now, shotTell) : baseColor,
+            _ => windupUntil > 0f ? Blink(now, windupIsMortar ? mortarTell : shotTell) : baseColor,
         };
 
         private void OnDrawGizmosSelected()

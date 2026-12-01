@@ -55,6 +55,10 @@ namespace Raccooninja
         [SerializeField] private float sprintSkidDecel = 90f;
         [SerializeField] private float dashBuffer = 0.1f;
 
+        [Header("Wall jump (base kit, Dec 2026)")]
+        [Tooltip("Wall jumps you get without an item, per airtime (reset when you land or grab a rope). Wall Runner's Wraps / Wall Cling Claws: unlimited.")]
+        [SerializeField] private int baseWallJumps = 1;
+
         [Header("Wall Runner's Wraps (item: wall slide + wall jump)")]
         [SerializeField] private float wallSlideSpeed = 3f;
         [Tooltip("Kick-off speed: x away from the wall, y up.")]
@@ -158,6 +162,13 @@ namespace Raccooninja
         // consumed and reset by FixedUpdate.
         private float surfaceSpeedMultiplier = 1f;
         private float surfaceJumpMultiplier = 1f;
+        private float conveyorX; // Sap Conveyor (Dec 2026): carried along while standing on one (set each step)
+
+        /// <summary>Called each physics step by a conveyor you're standing on: its belt speed (the strongest wins).</summary>
+        public void ApplyConveyor(float speed)
+        {
+            if (Mathf.Abs(speed) > Mathf.Abs(conveyorX)) conveyorX = speed;
+        }
 
         /// <summary>Called each physics step by a surface the player is touching. The strongest effect wins.</summary>
         public void ApplySurface(float speedMultiplier, float jumpMultiplier)
@@ -195,6 +206,7 @@ namespace Raccooninja
         private float lastFallSpeed;
         private float nextDashMultiplier = 1f;
         private int lastWallTouch;
+        private int wallJumpsUsed; // base-kit wall jumps used this airtime
         private float wallJumpLockUntil;
         private readonly Collider2D[] wallHits = new Collider2D[4];
         private float nextDashBonusUntil;
@@ -273,6 +285,7 @@ namespace Raccooninja
                 jumpWasCut = false;
                 airJumpsUsed = 0;
                 airDashesUsed = 0;
+                wallJumpsUsed = 0;
                 clingTimeLeft = maxClingTime;
             }
 
@@ -334,7 +347,7 @@ namespace Raccooninja
             {
                 float speedBonus = stats ? Mathf.Min(stats.Get(StatType.MoveSpeed), maxMoveSpeedBonus) : 0f;
                 float top = IsSprinting ? sprintSpeed : maxSpeed;
-                float target = moveX * top * (1f + speedBonus) * surfaceSpeedMultiplier + wind.x;
+                float target = moveX * top * (1f + speedBonus) * surfaceSpeedMultiplier + wind.x + (IsGrounded ? conveyorX : 0f);
                 bool accelerating = Mathf.Abs(target) > 0.01f;
                 bool turning = accelerating && v.x * target < 0f;
                 float rate;
@@ -363,8 +376,9 @@ namespace Raccooninja
                     input.ClearJump();
                     Jumped?.Invoke(false);
                 }
-                else if (WallSide != 0)
+                else if (WallSide != 0 && CanWallJump)
                 {
+                    if (!WallItemOwned) wallJumpsUsed++;
                     // wall jump: kick away from the wall; refreshes the double jump
                     v = new Vector2(-WallSide * wallJumpVelocity.x, wallJumpVelocity.y);
                     SetFacing(-WallSide);
@@ -467,6 +481,7 @@ namespace Raccooninja
             rb.linearVelocity = v;
             UpdateState(v);
             surfaceSpeedMultiplier = surfaceJumpMultiplier = 1f;
+            conveyorX = 0f;
         }
 
         /// <summary>
@@ -589,6 +604,7 @@ namespace Raccooninja
                 isJumping = false;
                 airJumpsUsed = 0;
                 airDashesUsed = 0;
+                wallJumpsUsed = 0;
             }
             if (rope == null || !rope.isActiveAndEnabled) { LeaveRope(now); return false; }
 
@@ -831,18 +847,27 @@ namespace Raccooninja
         /// Wall Runner's Wraps: in the air next to a wall (not a jump-through plank, not an enemy) you can wall jump;
         /// holding toward it while falling slides you down slowly; touching a new wall refreshes the dash.
         /// </summary>
+        /// <summary>Wall Runner's Wraps or Wall Cling Claws: unlimited wall jumps (and their extras).</summary>
+        private bool WallItemOwned => stats && (stats.Get(StatType.WallRunner) > 0f || stats.Get(StatType.WallCling) > 0f);
+        /// <summary>A wall jump is available: an item, or a base-kit one left this airtime (Dec 2026).</summary>
+        private bool CanWallJump => WallItemOwned || wallJumpsUsed < baseWallJumps;
+        /// <summary>Base-kit wall jumps left before you land (for UI and effects).</summary>
+        public int WallJumpsLeft => WallItemOwned ? int.MaxValue : Mathf.Max(0, baseWallJumps - wallJumpsUsed);
+
         private void UpdateWall(float moveX)
         {
             IsWallSliding = false;
             WallSide = 0;
-            bool owned = stats && (stats.Get(StatType.WallRunner) > 0f || stats.Get(StatType.WallCling) > 0f);
-            if (!owned || IsGrounded || IsClimbing || IsDashing) { lastWallTouch = 0; return; }
+            bool owned = WallItemOwned;
+            // Dec 2026: walls are detected in the base kit too (one wall jump per airtime); sliding, the dash refresh and
+            // clinging still need the items
+            if ((!owned && baseWallJumps <= 0) || IsGrounded || IsClimbing || IsDashing) { lastWallTouch = 0; return; }
             if (TouchingWall(1)) WallSide = 1;
             else if (TouchingWall(-1)) WallSide = -1;
-            if (WallSide != 0 && WallSide != lastWallTouch && stats.Get(StatType.WallRunner) > 0f) RefreshDash();
+            if (WallSide != 0 && WallSide != lastWallTouch && stats && stats.Get(StatType.WallRunner) > 0f) RefreshDash();
             lastWallTouch = WallSide;
             bool pressing = moveX != 0f && (int)Mathf.Sign(moveX) == WallSide;
-            IsWallSliding = WallSide != 0 && pressing && rb.linearVelocity.y < 0f && !Rooted && stats.Get(StatType.WallRunner) > 0f;
+            IsWallSliding = WallSide != 0 && pressing && rb.linearVelocity.y < 0f && !Rooted && stats && stats.Get(StatType.WallRunner) > 0f;
         }
 
         /// <summary>

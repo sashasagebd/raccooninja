@@ -1288,6 +1288,8 @@ namespace Raccooninja.EditorTools
             CreateAmberSlug(sq);
             CreateShellbackSnail(sq);
             CreateBurrHedgehog(sq); // Canopy anti-pogo (Dec 2026)
+            CreateCanopyJobEnemies(sq); // Dustwing Moth, Vine Viper, Cicada Shrieker (Dec 2026)
+            CreateDuelists(sq);         // Shrike, Woodpecker, Assassin Bug, Stag Gladiator, Mole Cricket (Dec 2026)
             CreateHarvestman(sq); // Nov 30
             CreateRootsEnemies(sq); // Roots (Nov 30): Rat King (+ King Rats), Cave Cricket, Giant Earthworm
             AssignEnemyPools();
@@ -1653,6 +1655,112 @@ namespace Raccooninja.EditorTools
                       "Rebuild the Dev Sandbox to get a pen for it.");
         }
 
+        /// <summary>
+        /// Canopy job enemies (Dec 2026): Dustwing Moth (must pogo), Vine Viper (spacing, hangs from a ceiling) and Cicada
+        /// Shrieker (anti-stalling support). Their attack hitboxes are made at runtime.
+        /// </summary>
+        private static void CreateCanopyJobEnemies(Sprite sq)
+        {
+            var mothSize = new Vector2(1.1f, 0.9f); // tall enough that a down-slash over the wings reaches it
+            GameObject moth = NewEnemy("DustwingMoth", mothSize, new Color(0.78f, 0.72f, 0.6f), 0f, 30, sq,
+                out EnemyDustwingMoth mothBrain, out Transform _);
+            Box("Wing", moth.transform, new Vector2(-0.45f, 0.0f), new Vector2(0.6f, 0.35f), sq, new Color(0.9f, 0.85f, 0.72f), enemyLayer, false, 6);
+            Box("Eye", moth.transform, new Vector2(0.3f, 0.0f), new Vector2(0.12f, 0.12f), sq, new Color(0.15f, 0.1f, 0.1f), enemyLayer, false, 6);
+            Set(mothBrain, "hitKnockbackResist", p => p.floatValue = 0.3f);
+            Set(mothBrain, "shinyDrop", p => p.intValue = 3);
+            SavePrefab(moth, PrefabDir + "/Enemy_DustwingMoth.prefab");
+
+            var viperSize = new Vector2(0.8f, 0.7f);
+            GameObject viper = NewEnemy("VineViper", viperSize, new Color(0.35f, 0.58f, 0.25f), 0f, 30, sq,
+                out EnemyVineViper viperBrain, out Transform _);
+            Box("Eye", viper.transform, new Vector2(0.15f, 0.05f), new Vector2(0.12f, 0.12f), sq, new Color(1f, 0.85f, 0.2f), enemyLayer, false, 6);
+            Set(viperBrain, "hitKnockbackResist", p => p.floatValue = 1f);
+            Set(viperBrain, "shinyDrop", p => p.intValue = 2);
+            SavePrefab(viper, PrefabDir + "/Enemy_VineViper.prefab");
+
+            var cicadaSize = new Vector2(0.9f, 0.8f);
+            GameObject cicada = NewEnemy("CicadaShrieker", cicadaSize, new Color(0.45f, 0.55f, 0.3f), 3f, 35, sq,
+                out EnemyCicadaShrieker cicadaBrain, out Transform _);
+            Box("Wing", cicada.transform, new Vector2(-0.45f, 0.0f), new Vector2(0.7f, 0.3f), sq, new Color(0.75f, 0.85f, 0.8f), enemyLayer, false, 6);
+            Set(cicadaBrain, "bodyMass", p => p.floatValue = 50f);
+            Set(cicadaBrain, "hitKnockbackResist", p => p.floatValue = 1f);
+            Set(cicadaBrain, "shinyDrop", p => p.intValue = 2);
+            SavePrefab(cicada, PrefabDir + "/Enemy_CicadaShrieker.prefab");
+
+            // Acorn Weevil (Dec 2026): a slow crawling turret (the Caterpillar's crawl, plus aimed seed shots)
+            var weevilSize = new Vector2(1.0f, 0.6f);
+            GameObject weevil = NewEnemy("AcornWeevil", weevilSize, new Color(0.55f, 0.38f, 0.2f), 3f, 30, sq,
+                out EnemyAcornWeevil weevilBrain, out Transform _);
+            Box("Snout", weevil.transform, new Vector2(0.45f, -0.1f), new Vector2(0.35f, 0.12f), sq, new Color(0.3f, 0.2f, 0.1f), enemyLayer, false, 6);
+            Set(weevilBrain, "speed", p => p.floatValue = 0.8f);
+            Set(weevilBrain, "hitKnockbackResist", p => p.floatValue = 0.2f);
+            Set(weevilBrain, "shinyDrop", p => p.intValue = 2);
+            SavePrefab(weevil, PrefabDir + "/Enemy_AcornWeevil.prefab");
+
+            // Toad Shaman (Dec 2026): support, puts a bark shield on one ally at a time
+            var toadSize = new Vector2(1.1f, 0.8f);
+            GameObject toad = NewEnemy("ToadShaman", toadSize, new Color(0.45f, 0.55f, 0.35f), 3f, 25, sq,
+                out EnemyToadShaman toadBrain, out Transform _);
+            Box("Throat", toad.transform, new Vector2(0.15f, -0.35f), new Vector2(0.35f, 0.25f), sq, new Color(0.9f, 0.85f, 0.55f), enemyLayer, false, 6);
+            Set(toadBrain, "hitKnockbackResist", p => p.floatValue = 0.3f);
+            Set(toadBrain, "shinyDrop", p => p.intValue = 3);
+            SavePrefab(toad, PrefabDir + "/Enemy_ToadShaman.prefab");
+        }
+
+        /// <summary>
+        /// Builds only the Dustwing Moth, Vine Viper, Cicada Shrieker, Acorn Weevil and Toad Shaman (plus floor pools, enemy art and AI profiles), so
+        /// the other enemy prefabs keep their Inspector values.
+        /// </summary>
+        [MenuItem("Raccooninja/Build Canopy Job Enemies")]
+        public static void BuildCanopyJobEnemies()
+        {
+            EnsureLayers();
+            EnsureFolders();
+            CreateCanopyJobEnemies(CreateSquareSprite());
+            AssignEnemyPools();
+            AssetDatabase.SaveAssets();
+            ApplyEnemyArt();
+            ApplyAIProfiles();
+            Debug.Log("Dustwing Moth (Canopy floor 2+), Vine Viper (floor 1+), Cicada Shrieker (floor 3+), Acorn Weevil and Toad Shaman (floor 2+) built. " +
+                      "Rebuild the Dev Sandbox to get a pen for each.");
+        }
+
+        /// <summary>
+        /// Duelists (Dec 2026, "the enemy by itself is a fight"): Shrike Duelist, Woodpecker Sentinel, Assassin Bug (Canopy),
+        /// Stag Gladiator (Trunk), Mole Cricket Drummer (Roots). Attack hitboxes are made at runtime.
+        /// </summary>
+        private static void CreateDuelists(Sprite sq)
+        {
+            void Make<T>(string id, Vector2 size, Color c, float gravity, int hp, float kbResist, int shinies) where T : EnemyBase
+            {
+                GameObject root = NewEnemy(id, size, c, gravity, hp, sq, out T brain, out Transform _);
+                Box("Eye", root.transform, new Vector2(size.x * 0.3f, size.y * 0.15f), new Vector2(0.12f, 0.12f), sq, Color.white, enemyLayer, false, 6);
+                Set(brain, "hitKnockbackResist", p => p.floatValue = kbResist);
+                Set(brain, "shinyDrop", p => p.intValue = shinies);
+                SavePrefab(root, PrefabDir + $"/Enemy_{id}.prefab");
+            }
+            Make<EnemyShrike>("ShrikeDuelist", new Vector2(0.9f, 1.0f), new Color(0.55f, 0.55f, 0.6f), 3f, 60, 0.3f, 5);
+            Make<EnemyWoodpecker>("WoodpeckerSentinel", new Vector2(0.8f, 1.0f), new Color(0.2f, 0.2f, 0.22f), 0f, 50, 0.3f, 5);
+            Make<EnemyAssassinBug>("AssassinBug", new Vector2(0.8f, 0.9f), new Color(0.45f, 0.25f, 0.2f), 3f, 22, 0.2f, 4);
+            Make<EnemyStagGladiator>("StagGladiator", new Vector2(1.6f, 1.4f), new Color(0.3f, 0.2f, 0.14f), 3f, 100, 0.8f, 8);
+            Make<EnemyMoleCricket>("MoleCricket", new Vector2(1.3f, 0.9f), new Color(0.5f, 0.38f, 0.26f), 3f, 80, 0.7f, 7);
+        }
+
+        /// <summary>Builds only the five duelists (plus floor pools, enemy art and AI profiles).</summary>
+        [MenuItem("Raccooninja/Build Duelist Enemies")]
+        public static void BuildDuelistEnemies()
+        {
+            EnsureLayers();
+            EnsureFolders();
+            CreateDuelists(CreateSquareSprite());
+            AssignEnemyPools();
+            AssetDatabase.SaveAssets();
+            ApplyEnemyArt();
+            ApplyAIProfiles();
+            Debug.Log("Duelists built: Shrike Duelist (Canopy 3+), Woodpecker Sentinel (Canopy 2+), Assassin Bug (Canopy 3+, " +
+                      "Trunk 2+), Stag Gladiator (Trunk 2+), Mole Cricket Drummer (Roots 2+). Rebuild the Dev Sandbox for their pens.");
+        }
+
         /// <summary>Shellback Snail (Dec 2): shell blocks hits from behind and above; face is the weak spot. Jab made at runtime.</summary>
         private static void CreateShellbackSnail(Sprite sq)
         {
@@ -1669,7 +1777,8 @@ namespace Raccooninja.EditorTools
         /// <summary>
         /// Canopy floors (unlocked floor by floor): 1 = Ronin Rat, Caterpillar, Crow, Termite Soldier, Spore Puff (Pillbug is
         /// Trunk only); 2 = + Leaf Mantis, Bark Beetle, Sniper Crow, Bat Roost, Tongue Frog, Harvestman, Shellback Snail;
-        /// 3 = + Weaver Spider, Quill Brute, Wasp Nest, Flying Squirrel, Burr Hedgehog. Rooms only use unlocked types.
+        /// 3 = + Weaver Spider, Quill Brute, Wasp Nest, Flying Squirrel, Burr Hedgehog. Dec 2026: + Vine Viper (1), Dustwing
+        /// Moth (2), Cicada Shrieker (3). Rooms only use unlocked types.
         /// Trunk floors (Dec 2: unlocked floor by floor): inside 1 = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat,
         ///               Amber Slug, Heartwood Borer; 2 = + Leaf Mantis, Weaver Spider, Pillbug, Shellback Snail;
         ///               3 = + Quill Brute, Wasp Nest; outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider,
@@ -1686,6 +1795,9 @@ namespace Raccooninja.EditorTools
                        sniper = E("SniperCrow"), roost = E("BatRoost"), frog = E("TongueFrog"), squirrel = E("FlyingSquirrel"),
                        borer = E("HeartwoodBorer"), slug = E("AmberSlug"), snail = E("ShellbackSnail"),
                        harvestman = E("Harvestman"), hedgehog = E("BurrHedgehog"),
+                       moth = E("DustwingMoth"), viper = E("VineViper"), cicada = E("CicadaShrieker"), weevil = E("AcornWeevil"), toad = E("ToadShaman"),
+                       shrike = E("ShrikeDuelist"), woodpecker = E("WoodpeckerSentinel"), assassin = E("AssassinBug"),
+                       stag = E("StagGladiator"), moleCricket = E("MoleCricket"),
                        ratKing = E("RatKing"), cricket = E("CaveCricket"), worm = E("Earthworm");
             List<GameObject> L(params GameObject[] g) => g.Where(x => x != null).ToList();
 
@@ -1700,7 +1812,7 @@ namespace Raccooninja.EditorTools
                     var rm = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
                     int r = rm.Success ? int.Parse(rm.Groups[1].Value) - 6 : 3;
                     var pool = L(cricket, worm, ronin, crawler, roost, harvestman);
-                    if (r >= 2) pool.AddRange(L(ratKing, spider, termite, pillbug));
+                    if (r >= 2) pool.AddRange(L(ratKing, spider, termite, pillbug, moleCricket)); // + Mole Cricket Drummer (Dec 2026)
                     if (r >= 3) pool.AddRange(L(brute, snail, frog));
                     f.enemyPrefabs = pool;
                     f.outsideEnemyPrefabs = new List<GameObject>();
@@ -1711,7 +1823,7 @@ namespace Raccooninja.EditorTools
                     var tm = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
                     int t = tm.Success ? int.Parse(tm.Groups[1].Value) - 3 : 3;
                     var inside = L(termite, beetle, puff, ronin, slug, borer, harvestman);
-                    if (t >= 2) inside.AddRange(L(mantis, spider, pillbug, snail));
+                    if (t >= 2) inside.AddRange(L(mantis, spider, pillbug, snail, stag, assassin)); // + Stag Gladiator, Assassin Bug (Dec 2026)
                     if (t >= 3) inside.AddRange(L(brute, nest));
                     f.enemyPrefabs = inside;
                     f.outsideEnemyPrefabs = L(ronin, crow, crawler, spider, mantis, sniper, squirrel);
@@ -1721,9 +1833,9 @@ namespace Raccooninja.EditorTools
                     // Canopy: enemies unlock floor by floor (spiders last: the hardest so far)
                     var m = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
                     int n = m.Success ? int.Parse(m.Groups[1].Value) : 3;
-                    var pool = L(ronin, crawler, crow, termite, puff);                 // floor 1 (Pillbug: Trunk only; Termite + Puff moved here Nov 29)
-                    if (n >= 2) pool.AddRange(L(mantis, beetle, sniper, roost, frog, harvestman, snail)); // floor 2 (+ Sniper Crow, Bat Roost, Tongue Frog Nov 29; Harvestman Nov 30; Shellback Snail Dec 2026: must parry)
-                    if (n >= 3) pool.AddRange(L(spider, brute, nest, squirrel, hedgehog)); // floor 3 (+ Flying Squirrel Nov 29; Burr Hedgehog Dec 2026: anti-pogo)
+                    var pool = L(ronin, crawler, crow, termite, puff, viper);          // floor 1 (Pillbug: Trunk only; Termite + Puff moved here Nov 29; Vine Viper Dec 2026)
+                    if (n >= 2) pool.AddRange(L(mantis, beetle, sniper, roost, frog, harvestman, snail, moth, weevil, toad, woodpecker)); // floor 2 (Woodpecker Sentinel Dec 2026; Toad Shaman Dec 2026: shield support; Acorn Weevil Dec 2026: crawling turret; Dustwing Moth Dec 2026: must pogo; + Sniper Crow, Bat Roost, Tongue Frog Nov 29; Harvestman Nov 30; Shellback Snail Dec 2026: must parry)
+                    if (n >= 3) pool.AddRange(L(spider, brute, nest, squirrel, hedgehog, cicada, shrike, assassin)); // floor 3 (Shrike Duelist, Assassin Bug Dec 2026; + Flying Squirrel Nov 29; Burr Hedgehog Dec 2026: anti-pogo; Cicada Shrieker Dec 2026: anti-stalling)
                     f.enemyPrefabs = pool;
                 }
                 EditorUtility.SetDirty(f);
@@ -2568,7 +2680,7 @@ namespace Raccooninja.EditorTools
         {
             // Nov 28: walkers jump close to what the player can (≈4 up, ≈6 across) so they can follow you;
             // jumps also have to clear whatever stands in the way (NavEdge.Climb).
-            ["RoninRat"] = new NavProfile { canDrop = true, maxJumpUp = 4.0f, maxJumpGap = 6.0f }, // agile duelist: follows you anywhere you can jump
+            ["RoninRat"] = new NavProfile { canDrop = true, maxJumpUp = 5.0f, maxJumpGap = 6.0f }, // agile duelist: follows you anywhere you can jump (Dec 2026: 4 → 5, your jump + mantle is 4.7)
             ["TermiteSoldier"] = new NavProfile { canDrop = true, maxJumpUp = 3.2f, maxJumpGap = 4.5f }, // hops cover, gaps and 3-tall stalks (Nov 29: got trapped between reeds); still mostly a moving turret
             ["BarkBeetle"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.5f }, // hops low obstacles between charges
             ["QuillBrute"] = new NavProfile { canDrop = true, maxJumpUp = 2.0f, maxJumpGap = 4.0f }, // heavy hop: clears low posts, not the 3-tall stumps it slams into
@@ -2581,6 +2693,14 @@ namespace Raccooninja.EditorTools
             ["ShellbackSnail"] = new NavProfile(),  // patrols its own ledge
             ["BurrHedgehog"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.0f }, // small hops (Dec 2026)
             ["Harvestman"] = new NavProfile(),      // crawls through solids (no pathing)
+            ["VineViper"] = new NavProfile(),       // hangs from its ceiling (Dec 2026)
+            ["CicadaShrieker"] = new NavProfile(),  // rooted on its ledge (Dec 2026)
+            ["AcornWeevil"] = new NavProfile(),     // crawls along surfaces like the Caterpillar (Dec 2026)
+            ["ToadShaman"] = new NavProfile { canDrop = true, maxJumpUp = 3.0f, maxJumpGap = 4.5f }, // hops (Dec 2026)
+            ["ShrikeDuelist"] = new NavProfile { canDrop = true, maxJumpUp = 4.5f, maxJumpGap = 6.0f }, // agile duelist (Dec 2026)
+            ["AssassinBug"] = new NavProfile { canDrop = true, maxJumpUp = 4.0f, maxJumpGap = 6.0f },   // stalker (Dec 2026)
+            ["StagGladiator"] = new NavProfile { canDrop = true, maxJumpUp = 2.0f, maxJumpGap = 4.0f }, // heavy hops (Dec 2026)
+            ["MoleCricket"] = new NavProfile(),     // stays put; moves by burrowing (Dec 2026)
             ["RatKing"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4f },   // heavy: low hops (Roots)
             ["KingRat"] = new NavProfile { canDrop = true, maxJumpUp = 4.0f, maxJumpGap = 6.0f },  // like the Ronin Rat
             ["CaveCricket"] = new NavProfile(),     // leaps at you on its own arcs

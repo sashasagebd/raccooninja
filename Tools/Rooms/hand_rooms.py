@@ -14,7 +14,10 @@ LETTER = {'Wall': '#', 'Floor': '=', 'Ceiling': '^', 'Bark': 'B', 'Wood': 'W', '
           'Platform': '-', 'Mushroom': 'M', 'Plank': '_', 'Rope': '|', 'PogoOrb': 'O', 'Thorns': 'X', 'Sap': '~',
           'WindUp': 'A', 'StairUp': '/', 'StairDown': '\\',
           # solid ramps (Dec 2026): a wedge you walk up; the checker treats each ramp cell as a one-tile step
-          'LeafRampUp': '#', 'LeafRampDown': '#', 'BarkRampUp': '#', 'BarkRampDown': '#'}
+          'LeafRampUp': '#', 'LeafRampDown': '#', 'BarkRampUp': '#', 'BarkRampDown': '#',
+          # live blocks (Dec 2026): crumble = solid (it grows back), flip-leaf = platform, conveyors = floor,
+          # thorn bud = a pogo target (like an orb, but down-slash only)
+          'CrumbleBark': '#', 'FlipLeaf': '-', 'ConveyorLeft': '=', 'ConveyorRight': '=', 'ThornBud': 'O'}
 LAYERS = ('Solid', 'Hazards', 'Ropes')
 
 
