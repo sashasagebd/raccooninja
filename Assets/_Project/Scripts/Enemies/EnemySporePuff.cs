@@ -80,7 +80,7 @@ namespace Raccooninja
                 float t = sporeCount == 1 ? 0.5f : i / (float)(sporeCount - 1);
                 float angle = Mathf.Lerp(-spreadAngle * 0.5f, spreadAngle * 0.5f, t);
                 Vector2 dir = Quaternion.Euler(0, 0, angle) * aim;
-                EnemyProjectile.Spawn(origin, dir, spore);
+                EnemyProjectile.Spawn(origin, dir, spore, by: name);
             }
             Sound("spore");
         }

@@ -274,7 +274,7 @@ namespace Raccooninja
             // aim a little high to make up for the web's slight drop
             float t = to.magnitude / Mathf.Max(0.1f, web.speed);
             to.y += 0.5f * web.gravity * t * t;
-            EnemyProjectile.Spawn(muzzle, to, web);
+            EnemyProjectile.Spawn(muzzle, to, web, by: name);
             Sound("shoot", 0.8f, 1.3f);
         }
 

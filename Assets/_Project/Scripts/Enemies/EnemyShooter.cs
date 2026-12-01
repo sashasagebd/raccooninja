@@ -297,7 +297,7 @@ namespace Raccooninja
             if (!player) return;
             Vector2 muzzle = (Vector2)transform.position + new Vector2(muzzleOffset.x * facing, muzzleOffset.y);
             Vector2 dir = aimAtPlayer ? (Vector2)player.position - muzzle : new Vector2(facing, 0f);
-            EnemyProjectile.Spawn(muzzle, dir, shot);
+            EnemyProjectile.Spawn(muzzle, dir, shot, by: name);
             Sound("shoot");
         }
 

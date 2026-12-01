@@ -86,6 +86,15 @@ on the sheet), `settings.json` (the controller's and combat's tuning values) and
 / pogo (airtime, rise, how long Jump was held, coyote and buffered jumps), dashes, run start/stop times, input latency
 and presses that did nothing, and the events, and writes `report.txt` + `plot.png` (how to read it: top of the script).
 
+## Run logs: `RunLog/summary.py` (Dec 2026)
+Every run in the editor or a development build writes `RunLogs/<date_time>_<seed>.jsonl` (project folder, gitignored;
+`persistentDataPath/RunLogs` in builds) via `Scripts/Dev/RunLog.cs`, no setup. One JSON object per line: floors, rooms
+entered, fights (encounter set) and clears, every hit taken (source, masks left, Ki), deaths, dev revives, heals and
+Focus, parries, kills, card offers / picks / skips / rerolls, items gained, shinies, and masks + Ki once a second.
+`python3 Tools/RunLog/summary.py [logs or folders]` (newest log by default; `--last N` for the N newest) prints per
+floor and per room: time, damage and who dealt it, deaths, fight times, then healing (time hurt with Ki for a Focus),
+kills and items. Several logs at once give totals (stranger playtests). `RunLog/fixture.jsonl` is a fake log to test it.
+
 ## Flyer pathing test: `Tests/FlyNav/`
 `cd Tools/Tests/FlyNav && DOTNET_ROLL_FORWARD=Major dotnet run -c Release`. Builds the flyer grid (`AI/FlyGrid.cs`) of every
 mock-up room from `Tools/Rooms/rooms*.json` for a crow-sized body and checks open air isn't split up, A* agrees with the

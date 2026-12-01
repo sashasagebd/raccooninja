@@ -93,6 +93,7 @@ namespace Raccooninja
             p.onRerolled = onRerolled;
             p.deniedIndex = -1;
             p.open = true;
+            RunLog.Offer(heading, p.offer);
             HitStop.SetPaused(true);
             SetPlayerInput(false);
         }
@@ -144,6 +145,7 @@ namespace Raccooninja
             deniedIndex = -1;
             selected = Mathf.Min(1, offer.Count - 1);
             Sfx.Play("card_pick", 0.8f, 0f, 1.3f);
+            RunLog.Reroll(offer);
             onRerolled?.Invoke(new List<Upgrade>(offer));
         }
 
@@ -152,6 +154,7 @@ namespace Raccooninja
             if (closingAt >= 0f) return;
             Sfx.Play("ui_close", 1f, 0f);
             Close();
+            RunLog.Skipped(offer);
             onSkip?.Invoke();
         }
 
@@ -175,6 +178,7 @@ namespace Raccooninja
                 {
                     Upgrade item = offer[chosen];
                     Close();
+                    RunLog.Picked(item);
                     onPick?.Invoke(item);
                 }
                 return;

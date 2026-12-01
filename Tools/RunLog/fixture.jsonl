@@ -1,0 +1,33 @@
+{"t":0.00,"ev":"run_start","seed":1234,"floors":4,"date":"2026-12-01T10:00:00","version":"0.1","editor":true,"masks":5,"ki_max":99,"focus_cost":66}
+{"t":0.00,"ev":"floor","index":0,"name":"Floor_Canopy1"}
+{"t":0.00,"ev":"item","item":"Upg_ThickFur","rarity":"Common"}
+{"t":0.10,"ev":"room","room":"Start #0 (Canopy_Start)","type":"Start","cleared":true}
+{"t":1.00,"ev":"sample","masks":5,"max":5,"ki":0,"room":"Start #0 (Canopy_Start)"}
+{"t":4.00,"ev":"room","room":"Corridor #1 (Corridor)","type":"Corridor","cleared":true}
+{"t":8.00,"ev":"room","room":"Combat #2 (Canopy_Ledges, mirrored)","type":"Combat","cleared":false}
+{"t":9.00,"ev":"fight","room":"Combat #2 (Canopy_Ledges, mirrored)","set":"rats","enemies":2}
+{"t":12.00,"ev":"hurt","src":"Enemy_RoninRat/SlashHitbox","n":1,"masks":4,"ki":22,"parryable":true,"room":"Combat #2 (Canopy_Ledges, mirrored)"}
+{"t":13.00,"ev":"sample","masks":4,"max":5,"ki":44,"room":"x"}
+{"t":14.00,"ev":"sample","masks":4,"max":5,"ki":70,"room":"x"}
+{"t":14.50,"ev":"parry","src":"Enemy_RoninRat/SlashHitbox","room":"x"}
+{"t":15.00,"ev":"kill","enemy":"Enemy_RoninRat","elite":false,"boss":false,"room":"x"}
+{"t":15.00,"ev":"sample","masks":4,"max":5,"ki":99,"room":"x"}
+{"t":16.00,"ev":"hurt","src":"Enemy_Crow/shot","n":1,"masks":3,"ki":99,"parryable":false,"room":"x"}
+{"t":16.00,"ev":"sample","masks":3,"max":5,"ki":99,"room":"x"}
+{"t":17.00,"ev":"kill","enemy":"Enemy_Crow","elite":true,"boss":false,"room":"x"}
+{"t":17.00,"ev":"clear","room":"Combat #2 (Canopy_Ledges, mirrored)","fight_time":8}
+{"t":17.50,"ev":"offer","source":"Choose an item","items":["Upg_A","Upg_B","Upg_C"]}
+{"t":17.50,"ev":"pick","item":"Upg_B"}
+{"t":17.50,"ev":"item","item":"Upg_B","rarity":"Rare"}
+{"t":18.00,"ev":"heal","n":1,"masks":4,"focus":true,"room":"x"}
+{"t":18.00,"ev":"focus","ki":33,"room":"x"}
+{"t":18.50,"ev":"shiny","n":5,"total":5}
+{"t":19.00,"ev":"floor","index":1,"name":"Floor_Canopy2"}
+{"t":19.10,"ev":"room","room":"Combat #3 (Canopy_Pit)","type":"Combat","cleared":false}
+{"t":20.00,"ev":"fight","room":"Combat #3 (Canopy_Pit)","set":"","enemies":3}
+{"t":22.00,"ev":"hurt","src":"Spikes","n":4,"masks":0,"ki":10,"parryable":false,"room":"x"}
+{"t":22.00,"ev":"death","src":"Spikes","room":"x"}
+{"t":30.00,"ev":"revive"}
+{"t":31.00,"ev":"offer","source":"The firefly's wares","items":["Upg_D"]}
+{"t":31.00,"ev":"skip","items":["Upg_D"]}
+{"t":35.00,"ev":"run_end","result":"abandoned","time":35,"floor":1,"kills":2,"revives":1,"shinies":5}

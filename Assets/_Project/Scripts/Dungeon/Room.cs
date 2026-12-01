@@ -56,6 +56,8 @@ namespace Raccooninja
         public bool AllSetsUsable { get; set; }
         /// <summary>The encounter set this fight uses (null: no markers or no usable set, so the random fill ran).</summary>
         public string CurrentSet { get; private set; }
+        /// <summary>Seconds since this room's fight started (0 if it never had one). For the run log.</summary>
+        public float FightTime => fightStartedAt > 0f ? Time.time - fightStartedAt : 0f;
         /// <summary>Secret rooms stay off the minimap until found.</summary>
         public bool Hidden { get; set; }
 
@@ -211,6 +213,7 @@ namespace Raccooninja
                 return;
             }
             State = RoomState.Locked;
+            RunLog.FightStarted(this, alive.Count);
             ApplyBlockers(sealAll: true);
             Sfx.Play("door_lock", 1f, 0.03f);
         }

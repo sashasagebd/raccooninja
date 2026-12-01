@@ -295,7 +295,7 @@ namespace Raccooninja
                 // a fan over its back, from low-front to low-behind (both sides)
                 float a = Mathf.Lerp(15f, 165f, quillCount == 1 ? 0.5f : i / (float)(quillCount - 1)) * Mathf.Deg2Rad;
                 var dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
-                EnemyProjectile.Spawn(center + dir * 1.1f, dir, quill);
+                EnemyProjectile.Spawn(center + dir * 1.1f, dir, quill, by: name);
             }
         }
 

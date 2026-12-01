@@ -138,6 +138,8 @@ namespace Raccooninja
         private int bouncesLeft;      // Rubber Band: a parried shot bounces off walls
         private static readonly Collider2D[] enemyHits = new Collider2D[8];
         private GameObject shooter;
+        /// <summary>The shooter's name (run log: who hit you).</summary>
+        public string FiredBy { get; private set; }
         private float visualBase;
         private Rect arena;
         private bool hasArena;
@@ -167,7 +169,9 @@ namespace Raccooninja
         public const float ReflectDamage = 2f;
 
         /// <param name="from">Who fired it: a parried shot flies back at them (else at the nearest enemy).</param>
-        public static EnemyProjectile Spawn(Vector2 position, Vector2 direction, ProjectileSettings settings, GameObject from = null)
+        /// <param name="by">Who fired it, for the run log only (when <paramref name="from"/> isn't passed).</param>
+        public static EnemyProjectile Spawn(Vector2 position, Vector2 direction, ProjectileSettings settings, GameObject from = null,
+                                            string by = null)
         {
             if (groundMask < 0) groundMask = LayerMask.GetMask("Ground");
             if (playerMask < 0) playerMask = LayerMask.GetMask("Player");
@@ -199,6 +203,7 @@ namespace Raccooninja
             p.rb = rb;
             p.visual = sr;
             p.shooter = from;
+            p.FiredBy = from ? from.name : by;
             p.visualBase = settings.radius * 2.4f;
             p.velocity = direction.sqrMagnitude > 0f ? direction.normalized * settings.speed : Vector2.zero;
             var player = FindAnyObjectByType<PlayerController>();

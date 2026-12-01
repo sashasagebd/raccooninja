@@ -104,6 +104,8 @@ namespace Raccooninja
 
         public float Ki { get; private set; }
         public float MaxKi => maxKi;
+        /// <summary>Ki one Focus heal costs (the run log uses it).</summary>
+        public float FocusCost => focusCost;
         public bool IsAttacking => Time.time < attackActiveUntil;
         public bool IsParrying => Time.time < parryActiveUntil;
         public bool IsFocusing { get; private set; }

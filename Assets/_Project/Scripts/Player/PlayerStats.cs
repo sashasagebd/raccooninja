@@ -93,6 +93,7 @@ namespace Raccooninja
             int copyIndex = Count(upgrade);
             foreach (var mod in upgrade.ModifiersForCopy(copyIndex)) values[mod.Stat] = Get(mod.Stat) + mod.Amount;
             owned.Add(upgrade);
+            RunLog.ItemGained(upgrade);
             NotifyChanged();
         }
 

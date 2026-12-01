@@ -105,6 +105,7 @@ namespace Raccooninja
         private void OnDestroy()
         {
             EnemyBase.AnyKilled -= OnEnemyKilled;
+            RunLog.RunClosed("abandoned");
             if (Instance == this) Instance = null;
         }
 
@@ -250,6 +251,7 @@ namespace Raccooninja
             Seed = pendingSeed != 0 ? pendingSeed : seed != 0 ? seed : Random.Range(1, int.MaxValue);
             pendingSeed = 0;
             startTime = Time.time;
+            RunLog.RunStarted(this);
             Kills = ShiniesEarned = bossesThisRun = TokensThisRun = 0;
             PickBathFloors();
             roomsSeenThisRun.Clear(); // each floor avoids rooms used earlier in the run
@@ -289,6 +291,7 @@ namespace Raccooninja
                 Won = true;
                 endTime = Time.time;
                 RecordRunEnd(won: true);
+                RunLog.Won();
                 GameMenus.ShowRunEnd(victory: true);
                 return;
             }
@@ -304,6 +307,7 @@ namespace Raccooninja
             }
             FloorConfig config = floors[FloorIndex];
             AIDifficulty.Level = FloorIndex;
+            RunLog.Floor(FloorIndex, config);
             int floorSeed = unchecked(Seed + FloorIndex * 7919);
             Vector2 spawn = generator.Build(config, floorSeed, player.transform, upgradePool, pickupPrefab,
                                             includeBath: bathFloors.Contains(FloorIndex), roomsSeenThisRun: roomsSeenThisRun);
@@ -344,12 +348,14 @@ namespace Raccooninja
         {
             Shinies += Mathf.Max(0, amount);
             ShiniesEarned += Mathf.Max(0, amount);
+            if (amount > 0) RunLog.Shinies(amount, Shinies);
         }
 
         public bool TrySpendShinies(int amount)
         {
             if (Shinies < amount) return false;
             Shinies -= amount;
+            RunLog.Spent(amount, Shinies);
             return true;
         }
 
@@ -379,6 +385,7 @@ namespace Raccooninja
             if (!RunOver || Won) return;
             RunOver = false;
             Revives++;
+            RunLog.Revived();
             playerHealth.Revive();
             playerHealth.GrantInvulnerability(2.5f);
             player.GetComponent<PlayerInputReader>().enabled = true;

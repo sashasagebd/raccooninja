@@ -213,7 +213,7 @@ namespace Raccooninja
 
         private void Fire()
         {
-            EnemyProjectile.Spawn(Beak + aimDir * 0.3f, aimDir, shot);
+            EnemyProjectile.Spawn(Beak + aimDir * 0.3f, aimDir, shot, by: name);
             Sound("shoot", 1f, 1.4f);
             FxSprite.Ring(Beak, 0.5f, lockColor, 0.12f);
             rb.linearVelocity = -aimDir * 2.5f; // recoil

@@ -156,7 +156,7 @@ namespace Raccooninja
         {
             Vector2 spawn = (Vector2)transform.position + Vector2.down * 0.5f;
             var dir = new Vector2(v.x * 0.15f, -1f);
-            EnemyProjectile.Spawn(spawn, dir, bomb);
+            EnemyProjectile.Spawn(spawn, dir, bomb, by: name);
             Sound("bomb_drop");
         }
 
