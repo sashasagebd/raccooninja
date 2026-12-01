@@ -994,6 +994,14 @@ namespace Raccooninja
             State = MoveState.Hurt;
         }
 
+        /// <summary>Teleport, keeping a downward speed (a floor change: you're still falling, now down the new floor's chute).</summary>
+        public void TeleportFalling(Vector2 position, float minFallSpeed)
+        {
+            float vy = Mathf.Min(rb.linearVelocity.y, -minFallSpeed);
+            Teleport(position);
+            rb.linearVelocity = new Vector2(0f, vy);
+        }
+
         public void Teleport(Vector2 position)
         {
             CancelDash();

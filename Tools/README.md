@@ -131,6 +131,13 @@ root) writes that file from the floor asset's room list and the prefabs (size, w
 symmetric get an `M 0` line (not mirrored); every other room is also used flipped, as in the game (`MIRROR=0` turns
 that off).
 
+**Fixed-path runs (Dec 2026):** export each Canopy floor (`Floor_1`, `Floor_2`, `Floor_3`), then
+`PATHRUNS=<f1>,<f2>,<f3> dotnet run -c Release` plays 3,000 runs the way the game builds them now (3/4/5 fights,
+`PATHFIGHTS=` to change; finished rooms first; only rooms whose encounter sets can spawn on that floor fight; In/Out
+doors). It prints how often each room is used per run, per floor and in which role (`*` = finished). The export
+carries `F 1` (finished), `X 0` (can't fight on this floor) and each door's role as a 7th `E` field; rooms the floor
+list points at that no longer exist are skipped.
+
 **Whole runs:** `RUNS=<file> dotnet run -c Release` plays 3,000 runs (floors of 6/8/10 rooms; `ROOMCOUNTS=6,8,10` to
 change, e.g. for a longer Canopy) and reports distinct rooms per run, repeats per run, the share of mirrored rooms and
 how often each room shows up. `HISTORY=0` turns off the run-wide repeat avoidance for comparison. REPRO also replays

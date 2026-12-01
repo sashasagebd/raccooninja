@@ -36,7 +36,9 @@ class P {
         if (p.Length > 6) t.Idea = string.Join(" ", p.Skip(6));
         Names[t] = p[1]; list.Add(t); d=0; }
       else if (p[0]=="M") t.CanMirror = p[1]=="1"; // "M 0": symmetric, the game doesn't mirror it
-      else if (p[0]=="E") t.Exits.Add(new ExitV3{ Side=(Side)int.Parse(p[1]), A=int.Parse(p[2]), Len=int.Parse(p[3]), Reachable=p[4]=="1", Needs=p.Length>5?(MoveNeed)int.Parse(p[5]):MoveNeed.None, Door=d++ });
+      else if (p[0]=="F") t.Finished = true;        // one of the user's finished rooms
+      else if (p[0]=="X") t.FightsHere = false;     // no encounter set can spawn on this floor
+      else if (p[0]=="E") t.Exits.Add(new ExitV3{ Side=(Side)int.Parse(p[1]), A=int.Parse(p[2]), Len=int.Parse(p[3]), Reachable=p[4]=="1", Needs=p.Length>5?(MoveNeed)int.Parse(p[5]):MoveNeed.None, Role=p.Length>6?(DoorRole)int.Parse(p[6]):DoorRole.Any, Door=d++ });
     }
     // the game also uses asymmetric rooms flipped (MIRROR=0 to turn off, like FloorConfig.mirrorRooms)
     if (Environment.GetEnvironmentVariable("MIRROR") != "0") {
@@ -49,7 +51,7 @@ class P {
   static int[] RoomCounts() => (Environment.GetEnvironmentVariable("ROOMCOUNTS") ?? "6,8,10").Split(',').Select(int.Parse).ToArray();
   static LayoutSettingsV3 FloorSettings(int[] counts, int floorIndex, int bathFloor, HashSet<object> seen) {
     var s = LayoutSettingsV3.Default(counts[floorIndex]);
-    s.IncludeShop = floorIndex > 0; s.UseZones = false; s.OutsideChance = 0.5f; s.ShinyChance = 0.3f; s.EnemyChance = 0.2f; s.LongCorridorChance = 0.15f;
+    s.IncludeShop = floorIndex > 0; s.UseZones = false; s.OutsideChance = 0.5f; s.ShinyChance = 0.3f; s.EnemyChance = 0.2f;
     s.IncludeBath = bathFloor == floorIndex;
     s.SeenThisRun = Environment.GetEnvironmentVariable("HISTORY") == "0" ? null : seen;
     return s;
@@ -83,6 +85,41 @@ class P {
       Dump(L, "repro.txt");
       foreach (var r in L.Rooms) Console.WriteLine($"room {r.Id} {(Names.TryGetValue(r.T, out var nm) ? nm : r.T.Idea)} {r.Type} at {r.X},{r.Y} size {r.T.W}x{r.T.H}");
       foreach (var c in L.Corridors) Console.WriteLine($"corridor {c.Kind} {c.A.Id}->{c.B.Id} bounds {c.Bounds.x},{c.Bounds.y} {c.Bounds.w}x{c.Bounds.h} twoWay {c.TwoWay} ropes {c.Ropes.Count}");
+      return;
+    }
+    string pathRuns = Environment.GetEnvironmentVariable("PATHRUNS");
+    if (pathRuns != null) {
+      // Fixed-path runs (Dec 2026): PATHRUNS=<floor 1 file>,<floor 2 file>,... (one export per FloorConfig, so finished
+      // rooms, per-floor encounter sets and In/Out doors match). Fights per floor 3,4,5… (PATHFIGHTS=), shop from floor 2,
+      // the bath on one floor after the first, run-wide repeat avoidance. Reports how often each room is used, by role.
+      var files = pathRuns.Split(','); var floors = files.Select(FromFile).ToList();
+      var fightsPer = (Environment.GetEnvironmentVariable("PATHFIGHTS") ?? "3,4,5").Split(',').Select(int.Parse).ToArray();
+      int N=3000, nulls=0, ignored=0; var use = new Dictionary<string, Dictionary<RoomType,int>>(); var perFloor = new Dictionary<string,int[]>();
+      for (int run=0; run<N; run++) {
+        var rng0 = new Random(run * 31 + 7); int bathFloor = floors.Count > 1 ? rng0.Next(1, floors.Count) : -1;
+        var seen = new HashSet<object>();
+        for (int f=0; f<floors.Count; f++) {
+          var s = LayoutSettingsV3.Default(6 + 2 * f); s.PathFights = fightsPer[Math.Min(f, fightsPer.Length - 1)];
+          s.IncludeShop = f > 0; s.IncludeBath = f == bathFloor; s.SeenThisRun = seen;
+          var L = FloorLayoutGeneratorV3.Generate(s, floors[f], floors[f], new Random(unchecked(run * 7 + f * 7919)));
+          if (L==null) { nulls++; continue; } if (L.DoorRolesIgnored) ignored++;
+          foreach (var r in L.Rooms) {
+            seen.Add(r.T.Key); string nm = Names[r.T.Original ?? r.T];
+            if (!use.TryGetValue(nm, out var byRole)) use[nm] = byRole = new Dictionary<RoomType,int>();
+            byRole.TryGetValue(r.Type, out int k); byRole[r.Type] = k + 1;
+            if (!perFloor.TryGetValue(nm, out var pf)) perFloor[nm] = pf = new int[floors.Count]; pf[f]++;
+          }
+        }
+      }
+      Console.WriteLine($"Fixed-path runs ({N}, {floors.Count} floors, fights {string.Join("/", fightsPer.Take(floors.Count))}): unsolvable floors {nulls}, floors ignoring In/Out {ignored}");
+      Console.WriteLine($"  {"room",-24} {"per run",7}  {string.Join(" ", Enumerable.Range(1, floors.Count).Select(i => $"F{i}".PadLeft(5)))}   roles");
+      var allNames = floors.SelectMany(fl => fl.Where(t => !t.Mirrored).Select(t => Names[t])).Distinct();
+      foreach (var nm in allNames.OrderByDescending(n => use.TryGetValue(n, out var b) ? b.Values.Sum() : 0)) {
+        use.TryGetValue(nm, out var b); perFloor.TryGetValue(nm, out var pf); int tot = b?.Values.Sum() ?? 0;
+        string fin = floors.Any(fl => fl.Any(t => Names[t] == nm && t.Finished)) ? "*" : " ";
+        Console.WriteLine($"  {fin}{nm,-23} {tot/(double)N,7:F2}  {string.Join(" ", Enumerable.Range(0, floors.Count).Select(i => ((pf?[i] ?? 0)/(double)N).ToString("F2").PadLeft(5)))}   " +
+                          (b == null ? "never" : string.Join(", ", b.OrderByDescending(k => k.Value).Select(k => $"{k.Key} {k.Value/(double)N:F2}"))));
+      }
       return;
     }
     string runsFile = Environment.GetEnvironmentVariable("RUNS");
@@ -157,7 +194,15 @@ class P {
         foreach (var r in L.Rooms) { roleCount.TryGetValue(r.Type, out int n); roleCount[r.Type]=n+1; }
         // rooms don't overlap
         for (int i=0;i<L.Rooms.Count;i++) for (int j=i+1;j<L.Rooms.Count;j++) if (L.Rooms[i].Rect.Grow(1).Overlaps(L.Rooms[j].Rect)) err="rooms touch/overlap";
+        if (L.Entry != null) {
+          // the entry chute (Dec 2026): straight up from the start room's ceiling door, clear of every room and corridor
+          var e = L.Entry;
+          if (e.A != L.Start || e.ExitA.Side != Side.Up || !L.Start.Used.Contains(e.ExitA)) err = "entry chute not on the start's ceiling door";
+          foreach (var r in L.Rooms) if (e.Bounds.Overlaps(r.Rect) && r != L.Start) err = "entry chute inside a room";
+          foreach (var o in L.Corridors) if (o != e) foreach (var it in o.Interior) if (e.Bounds.Overlaps(it)) err = "entry chute overlaps a corridor";
+        }
         foreach (var c in L.Corridors) {
+          if (c == L.Entry) continue;
           // gated doors only ever lead to a secret room (never the path, never a required room)
           if (c.Gated) { gatedSecrets++; if (!c.ExitA.Gated || c.B.Type!=RoomType.Secret || c.B.OnPath) err="gated link not into a secret room"; }
           else if (c.ExitA.Gated) err="gated door used for a non-secret link";
@@ -173,7 +218,6 @@ class P {
             return c.Interior.Any(it=>it.Contains(x0,y0));
           }
           if (!Meets(c.A,c.ExitA) || !Meets(c.B,c.ExitB)) err="corridor doesn't meet its exits";
-          if (c.Kind==CorridorKind.Hazard) { var it=c.Interior[0]; foreach (var t in c.Thorns) if (t.x-it.x<FloorLayoutGeneratorV3.HazardSafeTiles || it.xMax-t.xMax<FloorLayoutGeneratorV3.HazardSafeTiles) err="thorns too close to a door"; }
           // every side-to-side corridor must work both ways (Nov 28): shafts have a rope from the low floor up to a plank
           // at the high floor; stepped tunnels step at most 3 (a jump + mantle); hazard tunnels are flat
           if (c.Kind!=CorridorKind.Drop) {
@@ -187,7 +231,6 @@ class P {
               }
             }
             if (c.Kind==CorridorKind.Tunnel && hi-lo>3) err=$"tunnel step {hi-lo} too tall to climb back";
-            if (c.Kind==CorridorKind.Hazard && hi!=lo) err="hazard tunnel not flat";
           }
           if (c.B.OnPath && c.A.OnPath) {
             if (c.Kind!=CorridorKind.Drop) { int fa=c.A.Y+c.ExitA.A, fb=c.B.Y+c.ExitB.A; if (fb>fa) err="main path goes up"; }
@@ -217,6 +260,7 @@ class P {
           // door roles: the path leaves through Out and enters through In; branches never use an Out door
           if (L.DoorRolesIgnored) rolesIgnored++;
           else foreach (var c in L.Corridors) {
+            if (c == L.Entry) continue;
             bool pathLink = c.A.OnPath && c.B.OnPath;
             if (pathLink && c.A.T.HasOut && c.ExitA.Role != DoorRole.Out) err = "path left a room through a non-Out door";
             if (!pathLink && c.ExitA.Role == DoorRole.Out) err = "branch took an Out door";

@@ -268,6 +268,7 @@ namespace Raccooninja.EditorTools
             Set(melee, "groundMask", p => p.intValue = 1 << groundLayer);
             Set(melee, "backsteps", p => p.boolValue = true); // Ronin Rat only: clones turn it off
             Set(melee, "recoverTime", p => p.floatValue = 0.4f); // Dec 2026: shorter gaps between attacks
+            Set(melee, "attackCooldown", p => p.floatValue = 0.9f); // Dec 2026: more time between attacks (Ronin Rat only)
 
             return SavePrefab(root, PrefabDir + "/Enemy_RoninRat.prefab");
         }
@@ -1146,6 +1147,7 @@ namespace Raccooninja.EditorTools
             Set(go.GetComponent<Health>(), "maxHealth", p => p.intValue = 60);
             var melee = go.GetComponent<EnemyMelee>();
             Set(melee, "backsteps", p => p.boolValue = false);
+            Set(melee, "attackCooldown", p => p.floatValue = 0f);
             Set(melee, "hitKnockbackResist", p => p.floatValue = 0.6f);
             Set(melee, "chaseSpeed", p => p.floatValue = 3.5f);
             Set(melee, "windupTime", p => p.floatValue = 0.55f);
@@ -1548,6 +1550,7 @@ namespace Raccooninja.EditorTools
                 Set(small.GetComponent<Health>(), "maxHealth", p => p.intValue = 14);
                 var sm = small.GetComponent<EnemyMelee>();
                 Set(sm, "backsteps", p => p.boolValue = false);
+                Set(sm, "attackCooldown", p => p.floatValue = 0f);
                 Set(sm, "recoverTime", p => p.floatValue = 0.6f);
                 Set(sm, "chaseSpeed", p => p.floatValue = 6f);
                 Set(sm, "windupTime", p => p.floatValue = 0.35f);
@@ -1561,6 +1564,7 @@ namespace Raccooninja.EditorTools
                 Set(king.GetComponent<Health>(), "maxHealth", p => p.intValue = 72);
                 var km = king.GetComponent<EnemyMelee>();
                 Set(km, "backsteps", p => p.boolValue = false);
+                Set(km, "attackCooldown", p => p.floatValue = 0f);
                 Set(km, "recoverTime", p => p.floatValue = 0.6f);
                 Set(km, "chaseSpeed", p => p.floatValue = 2.8f);
                 Set(km, "windupTime", p => p.floatValue = 0.6f);

@@ -100,6 +100,7 @@ namespace Raccooninja
         }
     }
 
+    /// <summary>Hazard (thorn tunnels) is no longer generated (Dec 2026: hallways stay plain, no traps).</summary>
     public enum CorridorKind { Tunnel, Shaft, Drop, Hazard }
 
     public class CorridorV3
@@ -151,6 +152,11 @@ namespace Raccooninja
         public readonly List<CorridorV3> Corridors = new();
         public readonly List<RoomV3> Path = new();
         public RoomV3 Start, Exit;
+        /// <summary>The chute above the start room's ceiling door you fall in through from the floor above (null if the
+        /// start room has no ceiling door). Also in <see cref="Corridors"/> (A = B = the start room).</summary>
+        public CorridorV3 Entry;
+        /// <summary>Where the player appears: the top of the entry chute (world tiles; only set with <see cref="Entry"/>).</summary>
+        public (float x, float y) EntrySpawn;
         public IRect Bounds;
         /// <summary>The rooms' In/Out doors made the floor impossible, so it was built ignoring them.</summary>
         public bool DoorRolesIgnored;
@@ -170,11 +176,8 @@ namespace Raccooninja
         public bool UseZones;
         public float OutsideChance;
         public int MinCorridor, MaxCorridor;
-        public float LongCorridorChance;
-        /// <summary>Chance a side link is a shaft (rolled after LongCorridorChance; the rest are tunnels).</summary>
+        /// <summary>Chance a side link is a shaft (the rest are tunnels).</summary>
         public float ShaftChance;
-        /// <summary>Chance a hazard corridor is crossed on pogo orbs instead of stepping stones (0 on floor 1).</summary>
-        public float HazardOrbChance;
         public float ShinyChance, EnemyChance;
         /// <summary>Rooms (<see cref="TemplateV3.Key"/>) used on earlier floors of this run: picked much less often.</summary>
         public HashSet<object> SeenThisRun;
@@ -182,8 +185,7 @@ namespace Raccooninja
         public static LayoutSettingsV3 Default(int roomCount) => new()
         {
             RoomCount = roomCount, ChallengeChance = 0.5f, SecretChance = 0.45f, TraversalChance = 0.6f,
-            OutsideChance = 0.5f, MinCorridor = 2, MaxCorridor = 10, LongCorridorChance = 0.15f, ShaftChance = 0.25f,
-            HazardOrbChance = 0.5f,
+            OutsideChance = 0.5f, MinCorridor = 2, MaxCorridor = 10, ShaftChance = 0.25f,
             ShinyChance = 0.3f, EnemyChance = 0.2f,
         };
     }
@@ -192,8 +194,8 @@ namespace Raccooninja
     {
         public const int TunnelHeight = 4;   // corridor headroom (exits are 3–3.5 tall)
         public const int ShaftWidth = 4;
-        /// <summary>Hazard corridors: thorn-free floor next to each doorway.</summary>
-        public const int HazardSafeTiles = 5;
+        /// <summary>How tall the entry chute above the start room is (you fall down it from the floor above).</summary>
+        public const int EntryChuteLength = 30;
 
         /// <summary>Builds a floor (retrying with fresh randomness). Null if it never succeeds.</summary>
         public static LayoutV3 Generate(LayoutSettingsV3 s, IList<TemplateV3> inside, IList<TemplateV3> outside, Random rng,
@@ -274,12 +276,16 @@ namespace Raccooninja
             int pathLen = fixedPath ? s.PathFights + 2 : Math.Min(total - 1, Math.Max(4, (int)Math.Round(total * 0.55)));
 
             // ---- main path: start → fights → exit, always sideways or down
-            var startT = Pick(c, inside.Where(t => t.Allows(RoomType.Start) && t.Exits.Count > 0).ToList());
+            // a room made just for the start (e.g. the Canopy's Start Clearing) always wins over rooms that merely allow it
+            var starts = inside.Where(t => t.Allows(RoomType.Start) && t.Exits.Count > 0).ToList();
+            var startOnly = starts.Where(t => t.DedicatedTo(RoomType.Start)).ToList();
+            var startT = Pick(c, startOnly.Count > 0 ? startOnly : starts);
             if (startT == null) return null;
             var start = AddRoom(c, startT, 0, 0, RoomType.Start, null);
             start.OnPath = true;
             c.L.Start = start;
             c.L.Path.Add(start);
+            AddEntryChute(c, start);
             int traversal = fixedPath ? -1
                 : s.TraversalChance > 0 && pathLen >= 5 && rng.NextDouble() < s.TraversalChance ? rng.Next(2, pathLen - 2) : -1;
             for (int i = 1; i < pathLen; i++)
@@ -332,6 +338,31 @@ namespace Raccooninja
             foreach (var cor in c.L.Corridors) b = IRect.Union(b, cor.Bounds);
             c.L.Bounds = b;
             return c.L;
+        }
+
+        /// <summary>
+        /// Floor transitions (Dec 2026): a tall chute down into the start room's ceiling door, so changing floors is a long
+        /// fall instead of a teleport. Uses the ceiling door nearest the middle; none = no chute (you appear at the spawn).
+        /// </summary>
+        private static void AddEntryChute(Ctx c, RoomV3 start)
+        {
+            var up = start.T.Exits.Where(e => e.Side == Side.Up).OrderBy(e => Math.Abs(e.A + e.Len / 2f - start.T.W / 2f)).FirstOrDefault();
+            if (up == null) return;
+            int x0 = start.X + up.A, y0 = start.Y + start.T.H;
+            var cor = new CorridorV3 { Kind = CorridorKind.Drop, A = start, B = start, ExitA = up, ExitB = up,
+                                       Length = EntryChuteLength, TwoWay = false };
+            cor.Interior.Add(new IRect(x0, y0, up.Len, EntryChuteLength));
+            var cells = new HashSet<(int, int)>();
+            for (int x = x0 - 1; x <= x0 + up.Len; x++)
+            for (int y = y0; y <= y0 + EntryChuteLength; y++)
+                if (x < x0 || x >= x0 + up.Len || y == y0 + EntryChuteLength) cells.Add((x, y));
+            cor.Solids.AddRange(MergeCells(cells));
+            cor.Bounds = cor.Interior[0].Grow(1);
+            start.Used.Add(up);
+            c.L.Corridors.Add(cor);
+            c.Blocked.Add(cor.Bounds);
+            c.L.Entry = cor;
+            c.L.EntrySpawn = (x0 + up.Len / 2f, y0 + EntryChuteLength - 2.5f);
         }
 
         private static RoomV3 AddRoom(Ctx c, TemplateV3 t, int x, int y, RoomType type, RoomV3 parent)
@@ -482,20 +513,9 @@ namespace Raccooninja
             return result;
         }
 
-        /// <summary>Deterministic 0..1 from a position (for chances that mustn't draw from the layout rng).</summary>
-        private static double Hash01(int x, int y)
-        {
-            unchecked
-            {
-                uint h = (uint)x * 73856093u ^ (uint)y * 19349663u;
-                h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
-                return (h & 0xFFFFFF) / (double)0x1000000;
-            }
-        }
-
         private static bool HasFreeGatedExit(RoomV3 r) => r.T.Exits.Any(e => e.Gated && !r.Used.Contains(e));
 
-        /// <summary>A side-to-side link: flat or stepped tunnel, a long hazard tunnel, or a shaft (big height change).</summary>
+        /// <summary>A side-to-side link: flat or stepped tunnel, or a shaft (big height change). No traps (Dec 2026).</summary>
         private static (int, int, CorridorV3)? SideLink(Ctx c, RoomV3 parent, ExitV3 pe, TemplateV3 t, ExitV3 ce, bool pathMode, RoomType role)
         {
             var rng = c.Rng;
@@ -507,13 +527,7 @@ namespace Raccooninja
             CorridorKind kind;
             int dy, len, run1 = 0;
             double roll = rng.NextDouble();
-            if (roll < s.LongCorridorChance)
-            {
-                kind = CorridorKind.Hazard;
-                dy = 0;
-                len = rng.Next(16, 25);
-            }
-            else if (roll < s.LongCorridorChance + s.ShaftChance)
+            if (roll < s.ShaftChance)
             {
                 // shaft: big height change. Main path only goes down; branches can go up (a rope gets you back)
                 kind = CorridorKind.Shaft;
@@ -543,27 +557,6 @@ namespace Raccooninja
             int top = Math.Max(fl, fr) + TunnelHeight;
             switch (kind)
             {
-                case CorridorKind.Hazard:
-                {
-                    int h = 6;
-                    cor.Interior.Add(new IRect(xl, fl, xr - xl, h));
-                    // thorns along the floor, starting a few tiles in from each doorway (so you don't run straight into
-                    // them), crossed on stepping stones or pogo orbs
-                    const int safe = HazardSafeTiles;
-                    cor.Thorns.Add(new IRect(xl + safe, fl, xr - xl - 2 * safe, 1));
-                    // Keep the coin flip either way, so seeds make the same layouts whatever the orb chance.
-                    bool coin = rng.Next(2) == 0;
-                    bool orbs = s.HazardOrbChance <= 0f ? false
-                              : s.HazardOrbChance >= 1f ? true
-                              : Math.Abs(s.HazardOrbChance - 0.5f) < 0.001f ? coin
-                              : Hash01(xl, fl) < s.HazardOrbChance;
-                    for (int sx = xl + safe + 1; sx + 2 <= xr - safe; sx += 4)
-                    {
-                        if (orbs) cor.PogoOrbs.Add(new IRect(sx, fl + 2, 1, 1));
-                        else cor.Solids.Add(new IRect(sx, fl + 1, 2, 1));
-                    }
-                    break;
-                }
                 case CorridorKind.Shaft:
                 {
                     int sxL = right ? xl + run1 : xr - run1 - ShaftWidth; // shaft starts this far from the parent
@@ -645,7 +638,7 @@ namespace Raccooninja
 
         private static void DecideContents(Ctx c, CorridorV3 cor)
         {
-            if (cor.Kind == CorridorKind.Hazard || cor.FloorSpots.Count < 3) return;
+            if (cor.FloorSpots.Count < 3) return;
             cor.HasShinies = c.Rng.NextDouble() < c.S.ShinyChance;
             cor.HasEnemy = !cor.HasShinies && cor.Kind == CorridorKind.Tunnel && cor.Length >= 6 && c.Rng.NextDouble() < c.S.EnemyChance;
         }

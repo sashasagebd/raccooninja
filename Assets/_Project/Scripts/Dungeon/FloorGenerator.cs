@@ -40,6 +40,8 @@ namespace Raccooninja
         private FloorConfig config;
         private Transform player;
         private bool justBuilt;
+        /// <summary>The last <see cref="Build"/> put the player at the top of an entry chute (keep them falling).</summary>
+        public bool ArrivesFalling { get; private set; }
         private bool includeBath;
         private readonly Dictionary<GenRoom, Room> genToRoom = new();
         private readonly List<(Room room, GameObject blocker, Room other, GameObject otherBlocker)> secretDoors = new();
@@ -138,6 +140,9 @@ namespace Raccooninja
             CurrentRoom = null;
             portalOpened = false;
             justBuilt = true;
+            // V3 (Dec 2026): you arrive falling down the entry chute into the start room's ceiling door
+            if (v3 && LayoutV3 != null && LayoutV3.Entry != null) { ArrivesFalling = true; return new Vector2(LayoutV3.EntrySpawn.x, LayoutV3.EntrySpawn.y); }
+            ArrivesFalling = false;
             return start.PlayerSpawn ? (Vector2)start.PlayerSpawn.position : start.Bounds.center;
         }
 

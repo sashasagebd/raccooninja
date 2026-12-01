@@ -76,6 +76,7 @@ namespace Raccooninja.EditorTools
             ("LeafRampDown", "Room_LeafRampDown", TileKind.RampDown, 0f), // ... and to the left
             ("BarkRampUp", "Room_BarkRampUp", TileKind.RampUp, 0f),
             ("BarkRampDown", "Room_BarkRampDown", TileKind.RampDown, 0f),
+            ("Lantern", "Room_Lantern", TileKind.Solid, 0f), // Dec 2026: hanging firefly lantern. Paint it on Decor (no collision)
         };
 
         [MenuItem("Raccooninja/Room Tools/Create Tiles && Palette")]

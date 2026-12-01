@@ -103,9 +103,13 @@ namespace Raccooninja
         private EnemySpawnMarker eliteMarker;             // the set's rolled elite (if any)
         private Vector2 lastPlayerPos;
 
-        /// <summary>Seconds an enemy takes to appear (with a warning effect) before it can act.</summary>
-        public const float SpawnTelegraph = 0.6f;
-        private const float InnerMargin = 2f; // must be this far inside before the room locks
+        /// <summary>Seconds an enemy takes to appear (with a warning effect) before it can act. Dec 2026: 1.2 (was 0.6),
+        /// so you have time to read where enemies will be and move.</summary>
+        public const float SpawnTelegraph = 1.2f;
+        private const float InnerMargin = 2f; // must be this far inside before the room locks (sides, top)
+        /// <summary>Bottom margin: just above the floor row. Dec 2026 fix: with 2 here, standing on the floor (body center
+        /// 1.75 up) never counted, so the doors only shut once you jumped or climbed.</summary>
+        private const float FloorMargin = 1.25f;
         /// <summary>Elites are sidelined (Direction, Dec 2026): only challenge rooms (<see cref="ForceElite"/>) get one.</summary>
         public const bool RandomElites = false;
 
@@ -166,7 +170,7 @@ namespace Raccooninja
             Rect r = Bounds;
             if (Type == RoomType.Boss) return r.Contains(p); // you start in the arena (the floor is just it)
             return p.x > r.xMin + InnerMargin && p.x < r.xMax - InnerMargin &&
-                   p.y > r.yMin + InnerMargin && p.y < r.yMax - InnerMargin;
+                   p.y > r.yMin + FloorMargin && p.y < r.yMax - InnerMargin;
         }
 
         /// <summary>Called every frame by FloorGenerator while the player is in this room.</summary>
@@ -225,7 +229,7 @@ namespace Raccooninja
         /// <summary>
         /// <b>Encounter sets first</b> (decided Nov 29, Gungeon-style): the room's <see cref="EnemySpawnMarker"/>s are
         /// grouped into sets (A, B, C…); the fight picks one set whose enemies this floor has unlocked and spawns exactly
-        /// that, wave by wave (the next wave when the current one is down to one enemy). Nothing random on top.
+        /// that, wave by wave (the next wave once the current one is all dead). Nothing random on top.
         /// <para><b>Fallback</b> (no markers, or no set fits this floor): the old THREAT BUDGET fill: each enemy costs
         /// 1–3, the budget grows with room size and pacing (<see cref="BudgetScale"/>), the group mixes roles, and big
         /// rooms (2×2+) hold back ~40% as a second wave. Every enemy appears with a short warning
@@ -611,7 +615,7 @@ namespace Raccooninja
         public void LeaveFight(GameObject enemy)
         {
             if (enemy && enemy.TryGetComponent(out Health h)) alive.Remove(h);
-            if (alive.Count == 0 && State == RoomState.Locked && (setWaves == null || setWaves.Count == 0)) Clear();
+            NextWaveOrClear();
         }
 
         private void Track(GameObject enemy)
@@ -625,12 +629,18 @@ namespace Raccooninja
         private void OnEnemyDied(Health h)
         {
             alive.Remove(h);
-            // Encounter sets: the next wave when the current one is down to one enemy (decided Nov 29).
-            if (setWaves != null && setWaves.Count > 0 && alive.Count <= 1 && State == RoomState.Locked &&
+            NextWaveOrClear();
+        }
+
+        /// <summary>After an enemy is gone: the next wave if the current one is all dead, or clear the room.</summary>
+        private void NextWaveOrClear()
+        {
+            // Encounter sets: the next wave once the current one is all dead (Dec 2026; was "down to one", Nov 29).
+            if (setWaves != null && setWaves.Count > 0 && alive.Count == 0 && State == RoomState.Locked &&
                 SpawnNextSetWave(announce: true))
                 return;
-            // Fallback fill: the second wave when the first is nearly gone.
-            if (pendingWave.Count > 0 && alive.Count <= 1 && State == RoomState.Locked)
+            // Fallback fill: the second wave once the first is all dead.
+            if (pendingWave.Count > 0 && alive.Count == 0 && State == RoomState.Locked)
             {
                 var wave = pendingWave;
                 pendingWave = new List<GameObject>();

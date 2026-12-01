@@ -841,6 +841,62 @@ namespace Raccooninja.EditorTools
             },
             new Spec
             {
+                Name = "Mock_ShopNook", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Canopy,
+                Idea = "shop nook: a lantern-lit hollow where the firefly shopkeep trades over a wood counter",
+                EnemyTypes = System.Array.Empty<string>(),
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Left, 0, 0, 1), (Side.Right, 0, 0, 1) },
+                Types = RoomTypeMask.Shop,
+                Chances = System.Array.Empty<(char, float, string, int)>(),
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#  *  B          B  *  #",
+                    "#     B  *    *  B     #",
+                    "#     B          B     #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#WWW                WWW#",
+                    "# *                  * #",
+                    "#                      #",
+                    "#    L  L  R   L  L    #",
+                    "# P  L  WWWWWWWW  L    #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_StartClearing", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Canopy,
+                Idea = "start clearing: a quiet leafy clearing where the run begins; a few perches to warm up your jumps",
+                EnemyTypes = System.Array.Empty<string>(),
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Down, 0, 0, 1), (Side.Up, 0, 0, 1) },
+                Types = RoomTypeMask.Start,
+                Chances = System.Array.Empty<(char, float, string, int)>(),
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#     B          B     #",
+                    "#     B          B     #",
+                    "#     B                #",
+                    "#                      #",
+                    "#          R           #",
+                    "#        ------        #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#  -----        -----  #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#   LL             P   #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
                 Name = "Mock_BossNest", Cells = new Vector2Int(2, 2), Biome = RoomBiome.Canopy,
                 Idea = "boss arena: the Nest Mother's nest floor, wide open so you can read her feathers, pounces and orbs",
                 EnemyTypes = System.Array.Empty<string>(),
@@ -2094,6 +2150,7 @@ namespace Raccooninja.EditorTools
                     case '<': Paint(hand.hazards, "WindLeft"); break;
                     case '>': Paint(hand.hazards, "WindRight"); break;
                     case '!': Paint(hand.lockSpikes, "LockSpikes"); break;
+                    case '*': Paint(hand.decor, "Lantern"); break; // decor: a picture only
                     case 'P': if (template.playerSpawn) template.playerSpawn.localPosition = new Vector3(x + 0.5f, y + 1f, 0f); break;
                     case 'R': if (template.rewardSpawn) template.rewardSpawn.localPosition = new Vector3(x + 0.5f, y + 1.2f, 0f); break;
                     default:

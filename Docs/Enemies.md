@@ -153,6 +153,8 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
   with a free slot or when you're open (slash/parry recovery, Focus, just landed: at ×1.25 speed), and never lines up
   behind another enemy on the same side. If you're on a ledge it can't reach, it waits at the best spot it can.
 - **Slash:** at range 2.4: yellow tell 0.45 s → lunge at 11 for 0.2 s → recovers 0.4 s (Dec 2026: was 0.6). **Parryable** → 1.2 s stagger.
+- **Attack cooldown (Dec 2026):** 0.9 s after a slash or thrust recovers before it may start another (it holds its
+  spot and feints meanwhile; a backstep in that time doesn't thrust). About 2 s from one slash to the next.
   Needs a melee slot.
 - **Backstep + thrust (Dec 2026, Ronin Rat only; `backsteps` off on its clones):** it hops back out of reach (9 back,
   5 up; cooldown 2 s; only with floor and no wall behind it), then, if you're on its level within 6.5 and a melee slot
@@ -626,6 +628,7 @@ middle (name card, 2.6 s, invulnerable), rises, then rotates his moves (never th
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Dec 2026:** Ronin Rat waits 0.9 s after each slash/thrust before attacking again (`EnemyMelee.attackCooldown`).
 - **Dec 2026:** Flying Squirrel glides through walls; the whole glide blinks yellow (parryable).
 - **Dec 2026:** **Canopy roster decided** (focus roster of 10; nothing removed from the pools). **Shellback Snail** joins
   the Canopy from floor 2 (must parry). **Burr Hedgehog** (new, anti-pogo) from floor 3. **Random elites off.**

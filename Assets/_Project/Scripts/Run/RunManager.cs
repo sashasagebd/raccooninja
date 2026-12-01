@@ -311,7 +311,14 @@ namespace Raccooninja
             int floorSeed = unchecked(Seed + FloorIndex * 7919);
             Vector2 spawn = generator.Build(config, floorSeed, player.transform, upgradePool, pickupPrefab,
                                             includeBath: bathFloors.Contains(FloorIndex), roomsSeenThisRun: roomsSeenThisRun);
-            player.Teleport(spawn);
+            if (generator.ArrivesFalling)
+            {
+                // Floor change (Dec 2026): no teleport feel. You fell through the exit hole; a quick blink hides the swap and
+                // you're still falling, now down the new floor's long chute into the start room.
+                player.TeleportFalling(spawn, 6f);
+                if (FloorIndex > 0) ScreenFade.FlashIn(0.3f);
+            }
+            else player.Teleport(spawn);
             if (Camera.main)
             {
                 Camera.main.backgroundColor = config.backgroundTint;

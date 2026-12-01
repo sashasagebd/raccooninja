@@ -132,3 +132,28 @@ PAL.update({'h': ('#f3dca8', 255), 'b': ('#d9b47a', 255), 'B': ('#a07a46', 255),
 STAIR = stair()
 png(os.path.join(out, 'Room_StairUp.png'), build(STAIR), 16, 16)
 png(os.path.join(out, 'Room_StairDown.png'), build([r[::-1] for r in STAIR]), 16, 16)
+
+# Lantern (Dec 2026, the Shop Nook): a firefly paper lantern hanging on a string. Decor only (paint it on the Decor
+# layer: no collision). A soft amber halo (low alpha) around a glowing body, firefly specks inside.
+LANTERN = [
+"................",
+".......s........",
+".......s........",
+".......s........",
+"......kKKk......",
+"....gGyyyyGg....",
+"...gGyYwwYyGg...",
+"...gyYwhwwYyg...",
+"...gyYwwwhYyg...",
+"...gyYwwwwYyg...",
+"...gGyYwwYyGg...",
+"....gGyyyyGg....",
+"......kKKk......",
+".......t........",
+"................",
+"................",
+]
+PAL.update({'s': ('#3a2618', 255), 'k': ('#4a3020', 255), 'K': ('#7d5634', 255), 't': ('#c98a2c', 255),
+            'g': ('#ffc860', 45), 'G': ('#ffb040', 120), 'y': ('#f0a030', 255), 'Y': ('#ffd060', 255),
+            'w': ('#fff0b0', 255), 'h': ('#ffffff', 255)})
+png(os.path.join(out, 'Room_Lantern.png'), build(LANTERN), 16, 16)

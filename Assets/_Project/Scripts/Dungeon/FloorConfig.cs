@@ -40,13 +40,9 @@ namespace Raccooninja
         public Color corridorBackdrop = new(0.08f, 0.1f, 0.09f);
         [Range(0f, 1f)] public float corridorShinyChance = 0.3f;
         [Range(0f, 1f)] public float corridorEnemyChance = 0.2f;
-        [Range(0f, 1f)] public float longCorridorChance = 0.15f;
         [Tooltip("Chance a side-to-side corridor is a shaft (a big drop on the main path; a climb with a rope on branches). " +
-                 "Rolled after the long hazard chance; the rest are ordinary tunnels.")]
+                 "The rest are ordinary tunnels (no trap corridors since Dec 2026).")]
         [Range(0f, 1f)] public float shaftChance = 0.25f;
-        [Tooltip("Chance a long hazard corridor is crossed on pogo orbs instead of stepping stones (0 on floor 1: the " +
-                 "first orbs a player meets shouldn't be over thorns).")]
-        [Range(0f, 1f)] public float hazardOrbChance = 0.5f;
 
         [Header("Layout")]
         public int gridWidth = 5;
@@ -131,9 +127,7 @@ namespace Raccooninja
             s.OutsideChance = outsideBranchChance;
             s.ShinyChance = corridorShinyChance;
             s.EnemyChance = corridorEnemyChance;
-            s.LongCorridorChance = longCorridorChance;
             s.ShaftChance = shaftChance;
-            s.HazardOrbChance = hazardOrbChance;
             s.PathFights = pathFights;
             return s;
         }

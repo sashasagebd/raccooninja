@@ -979,8 +979,8 @@ fallback.
   swapped-in enemy) and spawns exactly that. Nothing random is added on top.
 - **Floors:** one room can carry a floor-1 set and a floor-3 set built around the same layout. The room inspector
   lists which floors each set can appear on; `enemy_fit.py` prints the same ("A: qkc floor 3+").
-- **Waves:** wave 1 when the fight starts; the next wave (horn, "Another wave!") when the current one is **down to one
-  enemy** (decided Nov 29; a timer or "all dead" trigger can come later per set). The room stays locked until the
+- **Waves:** wave 1 when the fight starts; the next wave (horn, "Another wave!") once the current one is **all
+  dead** (Dec 2026; was "down to one enemy", Nov 29). The room stays locked until the
   last wave is down. A hand-placed spawn waits while you stand on it.
 - **Elites:** same odds as before, rolled once per fight; a non-filler in wave 1 gets it (or a marker's Elite box).
 - **Fallback:** a room with no markers, or no set for this floor, uses the random threat-budget fill (below).
@@ -2318,6 +2318,27 @@ straight into the project. Hand-made files with the same names replace them.
   to it: walls, floors and solid ramps block; planks and stair ramps (drop-through) don't. Any of 3 points on the target
   counts (nearest you, nearest the slash, its middle), so enemies on ledge corners or half in a wall still get hit.
   `PlayerCombat.BehindSolid`. Item AoEs (Ki Burst etc.) are unchanged. No Unity step; untested in play.
+- **Fight lock fix (Dec 2026):** rooms only locked once you jumped or climbed: the "fully inside" check wanted the
+  body's center 2 tiles above the room's bottom edge, but standing on the floor it's 1.75. Bottom margin is now 1.25
+  (`Room.FloorMargin`); sides and top stay 2. Doors now shut about a step past the doorway.
+- **Falling between floors (Dec 2026):** no more teleport. V3 floors hang a 30-tile entry chute (`LayoutV3.Entry`,
+  `FloorLayoutGeneratorV3.EntryChuteLength`) over the start room's ceiling door; you drop through the exit hole, a
+  0.3 s blink hides the swap, and you arrive at the top of the new chute still falling (`PlayerController.TeleportFalling`).
+  Start Clearing got a ceiling door (its middle perch catches you above the floor hole). Start rooms without a ceiling
+  door (Trunk/Roots for now) and boss floors keep the old spawn.
+- **Shop Nook (Dec 2026):** the shop is its own 1×1 room (`Mock_ShopNook`, Shop-only), so it no longer uses up a fight
+  room. Lantern-lit: a new **Lantern** decor tile (`Room_Lantern`, paint it on Decor; `*` in the mock-up layouts) from
+  `Tools/Art/Props/room_tiles.py`.
+- **Unity step for both + Start Clearing:** delete `Rooms/Canopy/Mockups/Mock_StartClearing.prefab`, then *Room Tools ▸
+  Build Mockup Rooms* (builds it with the ceiling door, plus the new Shop Nook).
+- **Waves + spawn warning (Dec 2026):** the next wave comes once the current one is all dead (was: down to one
+  enemy), for set waves and the fallback fill. Enemies take 1.2 s to appear (`Room.SpawnTelegraph`, was 0.6), so the
+  leaf/bark swirl gives you time to read where they'll be. No Unity step; untested in play.
+- **Start room + no hallway traps (Dec 2026):** the Canopy start is its own 1×1 room, **Start Clearing**
+  (`Mock_StartClearing`, Start-only, no enemies; doors left, right and a floor hole). A start-only room always wins the
+  start slot, so no fight room is spent as the start (Trunk/Roots have none yet and keep the old pick). Hallways have
+  no traps: thorn corridors (`CorridorKind.Hazard`) are no longer generated, and `longCorridorChance` /
+  `hazardOrbChance` are gone from `FloorConfig`. **Unity step:** *Room Tools ▸ Build Mockup Rooms*.
   - Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**

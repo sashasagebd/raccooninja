@@ -239,6 +239,36 @@ r.fill(8, 8, 13, 14, 'B'); r.fill(15, 15, 13, 14, 'B')    # bark stalactites fra
 r.fill(11, 12, 14, 14, 'B')
 r.put(2, 1, 'P'); r.put(11, 2, 'R')
 
+# Shop Nook (1x1): the shop room (Dec 2026). Shop-only, so the shop never uses up a fight room. A cosy hollow lit by
+# firefly paper lanterns (* = the Lantern decor tile, no collision); the firefly shopkeep hovers over a wood counter (R).
+# Doors like the Treasure Nook's (floor level and one step up, both sides), so it can hang off either side as a dead end.
+r = room('Mock_ShopNook', (1, 1), 'Canopy',
+         'shop nook: a lantern-lit hollow where the firefly shopkeep trades over a wood counter',
+         [], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Left', 0, 0, 1), ('Right', 0, 0, 1)])
+r.allowed = ['Shop']
+r.fill(8, 15, 1, 1, 'W')                                   # the counter (the shopkeep hovers over it)
+r.fill(8, 8, 2, 2, 'L'); r.fill(15, 15, 2, 2, 'L')         # log-end posts at the counter's ends
+r.fill(5, 5, 1, 2, 'L'); r.fill(18, 18, 1, 2, 'L')         # stumps: step up toward the ledges
+r.fill(1, 3, 5, 5, 'W'); r.fill(20, 22, 5, 5, 'W')         # ledges under the higher doors
+r.fill(6, 6, 12, 14, 'B'); r.fill(17, 17, 12, 14, 'B')     # bark drips framing the counter
+for x, y in ((3, 14), (9, 13), (14, 13), (20, 14), (2, 4), (21, 4)): r.put(x, y, '*')  # lanterns
+r.put(2, 1, 'P'); r.put(11, 2, 'R')
+
+# Start Clearing (1x1): the Canopy start room (Dec 2026). Start-only, so every Canopy floor begins here and no fight
+# room is used up as the start. A calm clearing: you land on the floor, leaf perches to hop around on, no enemies.
+# Floor-level doors on both sides plus a floor hole, so the path can leave sideways or drop down, and a treasure or
+# challenge branch can hang off the other side. The ceiling door (Dec 2026) is where you fall in from the floor above,
+# down a long chute; the middle perch catches you so you don't drop straight through the floor hole.
+r = room('Mock_StartClearing', (1, 1), 'Canopy',
+         'start clearing: a quiet leafy clearing where the run begins; a few perches to warm up your jumps',
+         [], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Down', 0, 0, 1), ('Up', 0, 0, 1)])
+r.allowed = ['Start']
+r.fill(3, 7, 5, 5, '-'); r.fill(16, 20, 5, 5, '-')       # low leaf perches over the side doors
+r.fill(9, 14, 9, 9, '-')                                   # a higher perch in the middle
+r.fill(4, 5, 1, 1, 'L')                                    # a stump to hop
+r.fill(6, 6, 12, 14, 'B'); r.fill(17, 17, 13, 14, 'B')     # bark drips from the ceiling
+r.put(19, 1, 'P'); r.put(11, 10, 'R')
+
 # ============================================================== Boss 1 arena (Nov 30)
 # The Nest Mother's arena: a plain 2x2 box, no platforms or hazards (decided: start plain, add structure later).
 # No doors: the boss floor is just this room. You drop in at P; she drops in at R (the middle), and her Legendary

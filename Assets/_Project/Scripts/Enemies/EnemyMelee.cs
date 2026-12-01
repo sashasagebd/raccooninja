@@ -44,6 +44,8 @@ namespace Raccooninja
         [SerializeField] private Vector2 holdRange = new(3.2f, 5f);
         [Tooltip("Seconds between feints while holding (random in range).")]
         [SerializeField] private Vector2 feintEvery = new(1.5f, 3f);
+        [Tooltip("After a slash or thrust recovers, this long before it may start another (it spaces and feints meanwhile).")]
+        [SerializeField] private float attackCooldown = 0f;
 
         [Header("Backstep + thrust (Ronin Rat, Dec 2026)")]
         [Tooltip("Hops back out of reach now and then, then dashes in with a thrust. On for the Ronin Rat only.")]
@@ -69,8 +71,8 @@ namespace Raccooninja
         private float stateUntil;
         private float lookAroundAt;
         private float nextFeintAt, feintUntil;
-        private float nextBackstepAt, backstepStartedAt;
-        private bool backstepQueued, closeRolled, recoveringFromSlash;
+        private float nextBackstepAt, backstepStartedAt, nextAttackAt;
+        private bool backstepQueued, closeRolled, recoveringFromSlash, attackedThisCycle;
 
         protected override float DetectRange => detectRange;
         protected override bool IsHunting => state == State.Chase || state == State.Notice;
@@ -126,6 +128,7 @@ namespace Raccooninja
                     if (distance > attackRange + 1.5f) closeRolled = false;
                     if (Sees && grounded && sameLevel && distance < attackRange)
                     {
+                        if (now < nextAttackAt) { v = Hold(v, now); break; } // just attacked: give you a breather
                         // you came into its reach: sometimes it hops back (and thrusts) instead of slashing
                         if (!closeRolled)
                         {
@@ -178,6 +181,7 @@ namespace Raccooninja
                     if (now >= stateUntil)
                     {
                         if (attackHitbox) attackHitbox.SetActive(false);
+                        attackedThisCycle = true;
                         Enter(State.Recover, recoverTime);
                     }
                     break;
@@ -187,6 +191,8 @@ namespace Raccooninja
                     if (now >= stateUntil)
                     {
                         ReleaseAttackToken();
+                        if (attackedThisCycle) nextAttackAt = now + attackCooldown;
+                        attackedThisCycle = false;
                         state = State.Chase;
                         bool afterSlash = recoveringFromSlash;
                         recoveringFromSlash = false;
@@ -203,7 +209,7 @@ namespace Raccooninja
                     state = State.Chase; // (lets it turn to face you)
                     FacePlayer();
                     bool sameLevel = player && Mathf.Abs(player.position.y - transform.position.y) < 1.4f;
-                    if (Sees && sameLevel && distance <= thrustRange && TryTakeAttackToken())
+                    if (Sees && sameLevel && distance <= thrustRange && now >= nextAttackAt && TryTakeAttackToken())
                         Enter(State.ThrustWindup, thrustWindup);
                     break;
                 }
@@ -223,6 +229,7 @@ namespace Raccooninja
                     if (now >= stateUntil)
                     {
                         if (attackHitbox) attackHitbox.SetActive(false);
+                        attackedThisCycle = true;
                         Enter(State.Recover, thrustRecover);
                     }
                     break;
