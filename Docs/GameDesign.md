@@ -2266,7 +2266,22 @@ straight into the project. Hand-made files with the same names replace them.
   `FloorConfig.hazardOrbChance` (default 0.5, **0 on Floor 1**: stepping stones; the layout coin flip is kept, so seeds
   don't change). Challenge rooms get orange banners at their doors and a one-time "Challenge: a harder fight for a
   better reward" message on approach. No Unity menu step needed.
-- **Next:** build-order step 2 ("Direction (Dec 2026)"). Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
+- **Next: build-order step 2, the run log** (plan, Dec 2026; approve before building). Goal: numbers for tuning the
+  Canopy (healing, enemy damage, room times, item picks) without reviewing video. Keep it small, no new systems.
+  1. **`Dev/RunLog.cs`**: a static recorder that writes one JSON-lines file per run to `RunLogs/<date time>_<seed>.jsonl`
+     (project folder in the editor, `persistentDataPath` in builds, like `FeelRecorder`; gitignore `/RunLogs/`). Always
+     on in editor/dev builds; a short `run_start` / `run_end` header (seed, floors, build, result, time, revives).
+  2. **Events, hooked from existing code** (no gameplay changes): room enter / clear with time in room and room
+     prefab name + type (`Room` visit, `Room.AnyCleared`); player damage taken with source name, amount, masks left,
+     Ki at the time, parryable or not (`Health.Damaged` on the player); deaths and dev revives; heals and Focus
+     cancels (`PlayerCombat.FocusCompleted/Cancelled`); parries; kills by enemy type; items offered / picked /
+     skipped with source (treasure, spoils, challenge, shop; `CardPicker.Open` callers, `LootTable.RollOffer`);
+     shinies earned/spent; floor times. A 1 s sample of masks + Ki for the healing question (Ki full while hurt).
+  3. **`Tools/RunLog/summary.py`**: reads one or more logs and prints per floor and per room: time, damage taken by
+     source (top killers), deaths, heals vs time spent at full Ki while below max masks, parries, items offered vs
+     picked. Works on several runs at once (for the stranger playtests). Document in Tools/README.
+  4. Verify: compile check; a fake log fixture for `summary.py`; the user plays one Canopy run and we read the summary.
+  - Then step 3 (Canopy roster by job, `Docs/Enemies.md` draft). Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**
 Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cleared" end screen, good enough for the
