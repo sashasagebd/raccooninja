@@ -7,6 +7,9 @@ namespace Raccooninja
     /// <see cref="clingHeight"/> above you, clings there watching you, then flashes YELLOW (parryable) and glides down at
     /// you in a straight diagonal swoop. It lands, shakes off, and heads for a wall again.
     /// <para>Parry the swoop: 1.2 s stun, ×2 damage. A hit knocks it off its wall. No wall nearby: it just chases you.</para>
+    /// <para>Dec 2026: the glide <b>passes through walls</b> (it doesn't need to see you to launch): it ignores solids until
+    /// it has flown past where you were, then stops at the next surface (never outside its room; if it ends inside a
+    /// wall it backs out along its path). The whole glide blinks yellow and is parryable.</para>
     /// </summary>
     public class EnemyFlyingSquirrel : EnemyBase, IParryable
     {
@@ -36,7 +39,8 @@ namespace Raccooninja
         private State state = State.Run;
         private float stateUntil;
         private int wallSide;           // the wall it's heading to / on: -1 left, 1 right, 0 none
-        private Vector2 swoopDir;
+        private Vector2 swoopDir, swoopStart;
+        private float swoopReach;       // distance to where you were at launch: solids are ignored until it's past this
         private EnemyHitbox swoopHitbox;
         private readonly Collider2D[] wallHits = new Collider2D[4];
 
@@ -105,7 +109,7 @@ namespace Raccooninja
                     v = new Vector2(TouchingWall(wallSide) ? wallSide * 0.5f : 0f, 0f);
                     if (player) FacePlayer();
                     PlayAnim("cling");
-                    if (now >= stateUntil && player && Sees && DistanceToPlayer < 14f)
+                    if (now >= stateUntil && player && IsAlerted && DistanceToPlayer < 14f) // walls don't stop the glide
                     {
                         state = State.Windup;
                         stateUntil = now + windupTime * Mathf.Lerp(1f, AIDifficulty.ReactionScale, 0.5f);
@@ -123,9 +127,12 @@ namespace Raccooninja
                         Vector2 to = player ? (Vector2)player.position + Vector2.up * 0.4f - (Vector2)transform.position : new Vector2(facing, -1f);
                         if (to.y > -0.5f) to.y = -0.5f; // always a downward glide
                         swoopDir = to.normalized;
+                        swoopStart = transform.position;
+                        swoopReach = to.magnitude;
                         state = State.Swoop;
                         stateUntil = now + maxSwoopTime;
                         swoopHitbox.SetActive(true);
+                        SetGhost(true);
                         Sound("dash", 0.8f, 1.3f);
                     }
                     break;
@@ -135,12 +142,22 @@ namespace Raccooninja
                     v = swoopDir * swoopSpeed;
                     Face(swoopDir.x >= 0f ? 1 : -1);
                     PlayAnim("glide");
-                    if (now >= stateUntil || IsGrounded || Physics2D.OverlapCircle((Vector2)transform.position + swoopDir * 0.6f, 0.25f, groundMask))
                     {
-                        swoopHitbox.SetActive(false);
-                        state = State.Recover;
-                        stateUntil = now + recoverTime;
-                        v *= 0.2f;
+                        Vector2 pos = transform.position;
+                        bool past = Vector2.Dot(pos - swoopStart, swoopDir) >= swoopReach;
+                        bool inside = InsideSolid();
+                        // after passing you, it stops at the first surface it meets in open air
+                        bool hitSurface = past && !inside &&
+                                          Physics2D.OverlapCircle(pos + swoopDir * 0.6f, 0.25f, SolidMask);
+                        bool leavingRoom = room && !room.Bounds.Contains(pos + swoopDir * 1.2f);
+                        bool timeUp = now >= stateUntil && !inside;
+                        if (hitSurface || leavingRoom || timeUp || now >= stateUntil + 0.8f)
+                        {
+                            EndGlide();
+                            state = State.Recover;
+                            stateUntil = now + recoverTime;
+                            v *= 0.2f;
+                        }
                     }
                     break;
 
@@ -155,6 +172,42 @@ namespace Raccooninja
         }
 
         private void SetFlying(bool flying) => rb.gravityScale = flying ? 0f : gravity;
+
+        private int SolidMask => standMask & ~LayerMask.GetMask("Enemy"); // walls, floors and solid ramps
+
+        /// <summary>Glide through walls: kinematic (no collisions with the level) while gliding.</summary>
+        private void SetGhost(bool on)
+        {
+            rb.bodyType = on ? RigidbodyType2D.Kinematic : RigidbodyType2D.Dynamic;
+            if (!on) rb.gravityScale = 0f; // SetFlying decides next
+        }
+
+        private bool InsideSolid()
+        {
+            if (bodyCollider == null) return false;
+            Bounds b = bodyCollider.bounds;
+            var filter = new ContactFilter2D { useLayerMask = true, layerMask = SolidMask, useTriggers = false };
+            int n = Physics2D.OverlapBox(b.center, b.size * 0.9f, 0f, filter, wallHits);
+            for (int i = 0; i < n; i++) if (wallHits[i] && !wallHits[i].usedByEffector) return true;
+            return false;
+        }
+
+        /// <summary>Stop gliding; if it's inside a wall, back out along the glide (it came through open air at the start).</summary>
+        private void EndGlide()
+        {
+            swoopHitbox.SetActive(false);
+            if (rb.bodyType != RigidbodyType2D.Kinematic) return;
+            Vector2 pos = transform.position;
+            for (int i = 0; i < 40 && InsideSolid() && Vector2.Dot(pos - swoopStart, swoopDir) > 0f; i++)
+            {
+                pos -= swoopDir * 0.25f;
+                transform.position = pos;
+                rb.position = pos;
+                Physics2D.SyncTransforms();
+            }
+            if (InsideSolid()) { transform.position = swoopStart; rb.position = swoopStart; }
+            SetGhost(false);
+        }
 
         /// <summary>The side with the closest climbable wall (not a jump-through plank), or 0.</summary>
         private int NearestWall()
@@ -190,7 +243,7 @@ namespace Raccooninja
         public void OnParried(GameObject parrier)
         {
             if (IsDead) return;
-            swoopHitbox.SetActive(false);
+            EndGlide();
             state = State.Recover;
             stateUntil = Time.time + parryStagger;
             SetFlying(false);
@@ -202,7 +255,7 @@ namespace Raccooninja
         // a hit knocks it off its wall
         protected override void ApplyKnockback(DamageInfo info, float kb)
         {
-            swoopHitbox.SetActive(false);
+            EndGlide();
             SetFlying(false);
             if (state != State.Recover) { state = State.Recover; stateUntil = Time.time + 0.4f; }
             base.ApplyKnockback(info, kb);
@@ -210,18 +263,19 @@ namespace Raccooninja
 
         protected override void OnStaggered()
         {
-            swoopHitbox.SetActive(false);
+            EndGlide();
             SetFlying(false);
         }
 
         protected override void OnAIDisabled()
         {
-            swoopHitbox.SetActive(false);
+            EndGlide();
             SetFlying(false);
             state = State.Run;
             wallSide = 0;
         }
 
-        protected override Color TintColor(float now) => state == State.Windup ? Blink(now, swoopTell) : baseColor;
+        // the wind-up and the whole glide blink yellow: all of it is parryable
+        protected override Color TintColor(float now) => state is State.Windup or State.Swoop ? Blink(now, swoopTell) : baseColor;
     }
 }

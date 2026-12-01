@@ -361,6 +361,10 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 - **Behavior:** runs to the nearest wall at least 2 tall, scampers up to about **4 above you**, clings 0.7–1.3 s
   watching you, then **flashes yellow (0.45 s, parryable)** and **glides down at you** in a straight swoop (13/s,
   always downward, 1 mask). Lands, shakes off for 0.7 s, and heads for a wall again. No wall nearby: it chases on foot.
+- **Through walls (Dec 2026):** the glide ignores walls, floors and ramps until it has flown past where you were, then
+  stops at the next surface (never leaves its room; if it ends inside a wall it backs out along its path). It no longer
+  needs to see you to launch (alerted and within 14 is enough). The **whole glide blinks yellow** and is parryable, not
+  just the wind-up.
 - **Counterplay:** parry the swoop (1.2 s stun, ×2 damage); a hit knocks it off its wall.
 - **Teaches:** parrying an attack from above.
 
@@ -615,6 +619,7 @@ middle (name card, 2.6 s, invulnerable), rises, then rotates his moves (never th
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Dec 2026:** Flying Squirrel glides through walls; the whole glide blinks yellow (parryable).
 - **Dec 2026:** **Canopy roster decided** (focus roster of 10; nothing removed from the pools). **Shellback Snail** joins
   the Canopy from floor 2 (must parry). **Burr Hedgehog** (new, anti-pogo) from floor 3. **Random elites off.**
 - **Dec 2:** **new direction**: a Job line per enemy, the draft Canopy roster by job, elites sidelined.
