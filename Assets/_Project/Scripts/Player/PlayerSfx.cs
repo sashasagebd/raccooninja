@@ -34,8 +34,7 @@ namespace Raccooninja
                 combat.Pogoed += OnPogo;
                 combat.ParryStarted += OnParryStarted;
                 combat.ParrySucceeded += OnParried;
-                combat.FocusStarted += OnFocus;
-                combat.FocusCompleted += OnFocusDone;
+                combat.KiHealed += OnKiHealed;
             }
             if (health)
             {
@@ -60,8 +59,7 @@ namespace Raccooninja
                 combat.Pogoed -= OnPogo;
                 combat.ParryStarted -= OnParryStarted;
                 combat.ParrySucceeded -= OnParried;
-                combat.FocusStarted -= OnFocus;
-                combat.FocusCompleted -= OnFocusDone;
+                combat.KiHealed -= OnKiHealed;
             }
             if (health)
             {
@@ -85,8 +83,7 @@ namespace Raccooninja
         private void OnPogo(Vector2 _) => Sfx.Play("pogo");
         private void OnParryStarted() => Sfx.Play("parry_start", 0.6f);
         private void OnParried(DamageInfo _) => Sfx.Play("parry_success", 1f, 0.02f);
-        private void OnFocus() => Sfx.Play("focus", 0.6f, 0f);
-        private void OnFocusDone() => Sfx.Play("heal");
+        private void OnKiHealed() => Sfx.Play("heal");
         private void OnDamaged(DamageInfo _) { if (health && !health.IsDead) Sfx.Play("hurt"); }
         private void OnDied(DamageInfo _) => Sfx.Play("death", 1f, 0f);
     }

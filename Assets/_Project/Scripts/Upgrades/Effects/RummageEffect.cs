@@ -12,7 +12,7 @@ namespace Raccooninja
     public class RummageEffect : UpgradeEffect
     {
         public float findChance = 0.25f;
-        public float kiFind = 20f;
+        public float kiFind = 10f; // Dec 2026: halved (was 20) with the auto-heal
 
         private class RuntimeState
         {

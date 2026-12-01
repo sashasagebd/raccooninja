@@ -686,6 +686,197 @@ r = room('Mock_BrockDojo', (2, 2), 'Roots',
 r.allowed = ['Boss']
 r.put(4, 1, 'P'); r.put(24, 1, 'R')
 
+# ============================================================== Duel rooms (Dec 2026): 1x1, 1–3 enemies, hard sets
+# Silksong-sized fights (GameDesign "Direction (Dec 2026)"): each room is built around one or two job enemies, with a
+# floor-1 / level-1 set A and harder sets B/C. Digits are the enemies that came after the 26 letters ran out:
+# 1 Shrike Duelist, 2 Woodpecker Sentinel, 3 Assassin Bug, 4 Stag Gladiator, 5 Mole Cricket Drummer, 6 Toad Shaman,
+# 7 Acorn Weevil.
+ENEMY.update({'1': (150, 150, 165), '2': (60, 60, 70), '3': (120, 65, 50), '4': (80, 55, 35), '5': (130, 95, 65),
+              '6': (115, 140, 90), '7': (140, 95, 50)})
+
+# ---- Canopy
+# Duel Branch: an open floor for a straight duel; low perches to reset, a high perch to drop from
+r = room('Mock_DuelBranch', (1, 1), 'Canopy',
+         'duel branch: an open floor for a one-on-one; low perches to reset on, a high perch to drop from',
+         ['RoninRat', 'ShrikeDuelist', 'AssassinBug'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 1)])
+r.fill(3, 6, 4, 4, '-'); r.fill(17, 20, 4, 4, '-')         # low perches (stand on y5)
+r.fill(9, 14, 8, 8, '-')                                   # high perch (stand on y9)
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('r', 15, 1); r.spawn('r', 8, 1, wave=2)
+r.spawn('1', 16, 1, set='B')
+r.spawn('3', 15, 1, set='C'); r.spawn('3', 18, 5, set='C')
+
+# Viper Eaves: vines hang from two low eaves; the plank under the gap is the only high ground, and it's in their reach
+r = room('Mock_ViperEaves', (1, 1), 'Canopy',
+         'viper eaves: vipers hang from low eaves on both sides, so fight on the floor between their strikes',
+         ['VineViper', 'RoninRat', 'TongueFrog', 'BurrHedgehog'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 1)])
+r.fill(1, 7, 11, 14, 'B'); r.fill(16, 22, 11, 14, 'B')    # the eaves (vipers hang under them)
+r.fill(9, 14, 3, 3, '_')                                   # center plank (stand on y4)
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('l', 4, 10); r.spawn('l', 19, 10); r.spawn('r', 11, 4, wave=2)
+r.spawn('l', 4, 10, set='B'); r.spawn('f', 18, 1, set='B')
+r.spawn('l', 19, 10, set='C'); r.spawn('o', 6, 1, set='C')
+
+# Moth Glade: open sky for moths over your head; the hedgehog set makes you pick when to pogo
+r = room('Mock_MothGlade', (1, 1), 'Canopy',
+         'moth glade: open air where moths hover over you; pogo them, but not while the hedgehog is under you',
+         ['CaterpillarCrawler', 'CrowBomber', 'DustwingMoth', 'ShellbackSnail', 'BurrHedgehog'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 1), ('Up', 0, 0, 0)])
+r.fill(18, 22, 5, 5, 'W'); r.fill(14, 16, 3, 3, '-')       # ledge under the right door (y6), a step to it (y4)
+r.fill(6, 10, 7, 7, '-')                                   # high perch (stand on y8)
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('c', 8, 8); r.spawn('k', 12, 12)
+r.spawn('d', 12, 9, set='B'); r.spawn('s', 20, 6, set='B')
+r.spawn('o', 12, 1, set='C'); r.spawn('d', 8, 11, set='C'); r.spawn('d', 16, 11, set='C', wave=2)
+
+# Woodpecker Well: two bark columns hang from the ceiling for the woodpecker to cling to; it drills through the plank
+r = room('Mock_WoodpeckerWell', (1, 1), 'Canopy',
+         'woodpecker well: bark columns hang from the ceiling; the woodpecker clings between moves, so hit it on the wall',
+         ['TermiteSoldier', 'CrowBomber', 'WoodpeckerSentinel', 'RoninRat', 'CicadaShrieker'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 1)])
+r.fill(7, 8, 8, 14, 'B'); r.fill(15, 16, 8, 14, 'B')      # hanging columns
+r.fill(10, 13, 3, 3, '_')                                  # plank (stand on y4); the drill goes through it
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('e', 18, 1); r.spawn('k', 11, 11)
+r.spawn('2', 4, 9, set='B'); r.spawn('r', 18, 1, set='B', wave=2)
+r.spawn('2', 19, 9, set='C'); r.spawn('a', 11, 4, set='C')
+
+# Shield Court: raised doors, logs down to a sunken court; a toad shields whatever is fighting you from a ledge
+r = room('Mock_ShieldCourt', (1, 1), 'Canopy',
+         'shield court: a toad shaman shields the brawler from a ledge; reach the toad, or break the shield first',
+         ['RoninRat', 'TermiteSoldier', 'ToadShaman', 'BarkBeetle', 'QuillBrute'],
+         [('Left', 0, 0, 1), ('Right', 0, 0, 1), ('Up', 0, 0, 1)])
+r.fill(1, 5, 5, 5, 'W'); r.fill(18, 22, 5, 5, 'W')         # ledges under the doors (stand on y6)
+r.fill(6, 7, 1, 2, 'L'); r.fill(16, 17, 1, 2, 'L')         # logs (stand on y3)
+r.fill(9, 14, 8, 8, '-')                                   # high perch (stand on y9)
+r.put(2, 6, 'P'); r.put(11, 1, 'R')
+r.spawn('r', 11, 1); r.spawn('e', 12, 9)
+r.spawn('b', 11, 1, set='B'); r.spawn('6', 20, 6, set='B')
+r.spawn('q', 12, 1, set='C'); r.spawn('6', 3, 6, set='C')
+
+# ---- Trunk
+# Gladiator Pit: thorns under both ledges; the stag throws you toward them
+r = room('Mock_GladiatorPit', (1, 1), 'TrunkInside',
+         'gladiator pit: thorns under both ledges, and the stag throws you toward the nearest thorns; get behind it',
+         ['RoninRat', 'AmberSlug', 'StagGladiator', 'TermiteSoldier'], [('Left', 0, 0, 1), ('Right', 0, 0, 1), ('Up', 0, 0, 1)])
+r.fill(1, 4, 5, 5, 'W'); r.fill(19, 22, 5, 5, 'W')         # ledges under the doors (stand on y6)
+r.fill(1, 4, 1, 1, 'X'); r.fill(19, 22, 1, 1, 'X')         # thorns under them
+r.fill(6, 8, 3, 3, '_'); r.fill(15, 17, 3, 3, '_')         # planks: floor ↔ ledges (stand on y4)
+r.put(2, 6, 'P'); r.put(11, 1, 'R')
+r.spawn('r', 11, 1); r.spawn('g', 14, 1)
+r.spawn('4', 13, 1, set='B')
+r.spawn('4', 13, 1, set='C'); r.spawn('e', 7, 4, set='C', wave=2)
+
+# Assassin Gallery: an upper walkway reached by two ropes; the bug blinks behind you wherever you stand
+r = room('Mock_AssassinGallery', (1, 1), 'TrunkInside',
+         'assassin gallery: an upper walkway on two ropes; borers or assassin bugs, who blink in behind you',
+         ['HeartwoodBorer', 'AssassinBug', 'ShellbackSnail'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 0)])
+r.fill(1, 8, 7, 7, 'W'); r.fill(15, 22, 7, 7, 'W')         # walkway halves (stand on y8)
+r.rope(9, 1, 7); r.rope(14, 1, 7)
+r.fill(11, 12, 11, 14, 'B')                                # a knot hanging over the gap
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('h', 6, 1); r.spawn('h', 17, 1)
+r.spawn('3', 6, 1, set='B'); r.spawn('3', 18, 8, set='B')
+r.spawn('3', 17, 1, set='C'); r.spawn('s', 4, 8, set='C')
+
+# Resin Ring (exit): the hole is in the middle, a plank over it; snails hold the two floor halves
+r = room('Mock_ResinRing', (1, 1), 'TrunkInside',
+         'resin ring: a floor split by the exit hole, a plank over it, perches above; snails or a brute hold the halves',
+         ['AmberSlug', 'TermiteSoldier', 'ShellbackSnail', 'RoninRat', 'QuillBrute'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Down', 0, 0, 1)])
+r.fill(9, 14, 3, 3, '_')                                   # plank over the hole (stand on y4)
+r.fill(3, 6, 7, 7, '-'); r.fill(17, 20, 7, 7, '-')         # perches (stand on y8)
+r.put(2, 1, 'P'); r.put(4, 8, 'R')
+r.spawn('g', 5, 1); r.spawn('e', 18, 8)
+r.spawn('s', 5, 1, set='B'); r.spawn('s', 18, 1, set='B'); r.spawn('r', 11, 4, set='B', wave=2)
+r.spawn('q', 18, 1, set='C'); r.spawn('e', 4, 8, set='C')
+
+# Borer Heart: a bark column splits the room; borers surface on either side of it
+r = room('Mock_BorerHeart', (1, 1), 'TrunkInside',
+         'borer heart: a bark column hangs in the middle; borers tunnel under it and surface on your side',
+         ['HeartwoodBorer', 'LeafMantis', 'AssassinBug', 'SporePuff'], [('Left', 0, 0, 0), ('Right', 0, 0, 1), ('Up', 0, 0, 2)])
+r.fill(17, 22, 5, 5, 'W'); r.fill(13, 15, 3, 3, '_')       # ledge under the right door (y6), plank step (y4)
+r.fill(8, 9, 6, 14, 'B')                                   # the column
+r.fill(2, 6, 4, 4, 'W')                                    # left ledge (stand on y5)
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('h', 11, 1); r.spawn('m', 19, 6)
+r.spawn('h', 11, 1, set='B'); r.spawn('3', 4, 5, set='B')
+r.spawn('h', 6, 1, set='C'); r.spawn('h', 16, 1, set='C'); r.spawn('p', 4, 5, set='C', wave=2)
+
+# Knot Arena: a big knot in the middle to bait chargers into; a knot of bark overhead holds a nest
+r = room('Mock_KnotArena', (1, 1), 'TrunkInside',
+         'knot arena: bait chargers into the center knot; planks either side; a nest hangs from the bark above it',
+         ['BarkBeetle', 'TermiteSoldier', 'PillbugRoller', 'QuillBrute', 'WaspNest'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 0)])
+r.fill(10, 13, 1, 3, 'L')                                  # the knot (stand on y4)
+r.fill(3, 7, 5, 5, '_'); r.fill(16, 20, 5, 5, '_')         # planks (stand on y6)
+r.fill(9, 14, 10, 14, 'B')                                 # bark overhead
+r.put(2, 1, 'P'); r.put(11, 4, 'R')
+r.spawn('b', 5, 1); r.spawn('e', 18, 6)
+r.spawn('b', 5, 1, set='B'); r.spawn('u', 18, 1, set='B')
+r.spawn('q', 18, 1, set='C'); r.spawn('n', 11, 9, set='C')
+
+# ---- Roots
+# Drum Hollow: a flat floor for the drummer's ground waves; ledges and a plank to hop onto on the beat
+r = room('Mock_DrumHollow', (1, 1), 'Roots',
+         'drum hollow: a flat floor carries the drummer\'s ground waves; hop onto the ledges on the beat',
+         ['CaveCricket', 'Harvestman', 'MoleCricket', 'BatRoost'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 1)])
+r.fill(3, 6, 3, 3, 'W'); r.fill(17, 20, 3, 3, 'W')         # low ledges (stand on y4)
+r.fill(9, 14, 6, 6, '_')                                   # plank (stand on y7)
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('i', 11, 7); r.spawn('t', 18, 10)
+r.spawn('5', 11, 1, set='B')
+r.spawn('5', 11, 1, set='C'); r.spawn('v', 11, 13, set='C')
+
+# Cricket Pit (exit): raised doors, roots down into a pit around the exit hole; crickets leap ledge to ledge
+r = room('Mock_CricketPit', (1, 1), 'Roots',
+         'cricket pit: crickets leap between the ledges over a pit around the exit hole; stay off the floor when they stomp',
+         ['CaveCricket', 'RatKing', 'TongueFrog'], [('Left', 0, 0, 1), ('Right', 0, 0, 1), ('Down', 0, 0, 1)])
+r.fill(1, 5, 5, 5, 'W'); r.fill(18, 22, 5, 5, 'W')         # ledges under the doors (stand on y6)
+r.rope(6, 1, 5); r.rope(17, 1, 5)                          # roots back up
+r.fill(9, 14, 8, 8, '_')                                   # plank over the pit (stand on y9)
+r.put(2, 6, 'P'); r.put(20, 6, 'R')
+r.spawn('i', 3, 6); r.spawn('i', 20, 6)
+r.spawn('i', 11, 9, set='B'); r.spawn('j', 8, 1, set='B')
+r.spawn('i', 20, 6, set='C'); r.spawn('f', 8, 1, set='C')
+
+# Worm Ridge: a root ridge splits the floor; the worm breaches on either side of it
+r = room('Mock_WormRidge', (1, 1), 'Roots',
+         'worm ridge: a root ridge splits the floor; the worm breaches on one side while something holds the planks',
+         ['Earthworm', 'RoninRat', 'WeaverSpider', 'ShellbackSnail'], [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 0)])
+r.fill(10, 13, 1, 2, 'W')                                  # the ridge (stand on y3)
+r.fill(3, 7, 4, 4, '_'); r.fill(16, 20, 4, 4, '_')         # planks (stand on y5)
+r.put(2, 1, 'P'); r.put(11, 3, 'R')
+r.spawn('z', 6, 1); r.spawn('r', 18, 5)
+r.spawn('z', 18, 1, set='B'); r.spawn('w', 5, 5, set='B')
+r.spawn('z', 6, 1, set='C'); r.spawn('s', 18, 5, set='C')
+
+# King's Cellar: a cellar floor between two stumps where the rat king (or a rat pack) holds court
+r = room('Mock_KingsCellar', (1, 1), 'Roots',
+         'king\'s cellar: an open floor between two stumps; a rat pack, the rat king, or a brute with a cricket',
+         ['RoninRat', 'RatKing', 'Harvestman', 'QuillBrute', 'CaveCricket'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 0), ('Up', 0, 0, 2)])
+r.fill(5, 6, 1, 1, 'L'); r.fill(17, 18, 1, 1, 'L')         # stumps (stand on y2)
+r.fill(9, 14, 5, 5, '-')                                   # platform (stand on y6)
+r.fill(4, 4, 11, 14, 'B'); r.fill(19, 19, 10, 14, 'B')     # hanging roots
+r.put(2, 1, 'P'); r.put(11, 1, 'R')
+r.spawn('r', 11, 6); r.spawn('r', 20, 1); r.spawn('r', 8, 1, wave=2)
+r.spawn('j', 12, 1, set='B'); r.spawn('t', 4, 9, set='B')
+r.spawn('q', 12, 1, set='C'); r.spawn('i', 11, 6, set='C')
+
+# Root Snare (exit): roots hang over a central platform; the exit hole is by the left door
+r = room('Mock_RootSnare', (1, 1), 'Roots',
+         'root snare: roots hang over a central platform; a roost or a spider holds it while something guards the ledge',
+         ['BatRoost', 'CaterpillarCrawler', 'WeaverSpider', 'TermiteSoldier', 'ShellbackSnail', 'TongueFrog'],
+         [('Left', 0, 0, 0), ('Right', 0, 0, 1), ('Down', 0, 0, 0)])
+r.fill(18, 22, 5, 5, 'W'); r.rope(17, 1, 5)                # ledge under the right door (y6), a root to climb
+r.fill(8, 13, 4, 4, '-')                                   # platform (stand on y5)
+r.fill(8, 8, 11, 14, 'B'); r.fill(14, 14, 10, 14, 'B')     # hanging roots
+r.put(9, 1, 'P'); r.put(11, 5, 'R')
+r.spawn('v', 11, 13); r.spawn('c', 10, 5)
+r.spawn('w', 11, 5, set='B'); r.spawn('e', 20, 6, set='B')
+r.spawn('f', 11, 1, set='C'); r.spawn('s', 20, 6, set='C')
+
 # Shelved rooms: kept and still checked, but built with *Shelved* on, so they're left off every floor.
 # (Nov 28: the 2×2 arenas and Spore Spring were shelved, then deleted.)
 SHELVED = {'Mock_BossNest', 'Mock_QueenChamber', 'Mock_BrockDojo'}  # the boss arenas: only the boss floors use them

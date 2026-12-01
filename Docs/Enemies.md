@@ -63,18 +63,20 @@ pit isn't stuck there. Thorns and sap still only affect you.
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ needs changes
 
 ## Enemy review (Dec 2026 interview with the user)
-Decisions from going through how every enemy tracks and fights you. **Status: decided, not built yet.**
+Decisions from going through how every enemy tracks and fights you. **Status: all built (Dec 2026), untested in play.**
 - **Kept:** whole-room alert and never losing you; contact damage on every active body (pogo is the safe way down);
   Ronin Rat's duelist waiting/feinting; Harvestman as pure "can't camp" pressure.
 - **Shots through solids:** kept for now, **⚑ flagged for rework** (cover doesn't protect you from ranged enemies).
 - **Anti-air for level-only walkers** (standing on a platform shouldn't shut them down):
   **Termite Soldier** → a **mortar lob** that lands where you stand when you're above it (**built**) · **Bark Beetle** → an
-  **upward horn toss** (red, unparryable, a tall hitbox over it) · **Tongue Frog** → the lash **aims at any angle** (still
-  red; a grab from below pulls you down). (Pillbug is Trunk-only: frozen.)
+  **upward horn toss** (red, unparryable, a tall hitbox over it) (**built**) · **Tongue Frog** → the lash **aims at any
+  angle** (still red; a grab from below pulls you down) (**built**). (Pillbug is Trunk-only: frozen.)
 - **Enemies that move toward you now:** **Acorn Weevil** crawls toward you (still slow) · **Caterpillar** turns around
   along its surface when alerted and you're behind it · **Shellback Snail** creeps toward you along its own ledge.
+  (**built**: all three)
 - **Crow Bomber:** after 2–3 bombs it **swoops down at you once** (parryable). (**built**)
 - **Sniper Crow:** **slower lock** (a longer lock flash before the bolt), fairer while shots pass through walls.
+  (**built**: 0.35 → 0.6 s)
 - **Focus roster matters less:** the user will mostly build rooms with set spawns, so the roster is guidance, not a
   rule. **Spore Puff leaves it**; **Vine Viper, Dustwing Moth and Cicada Shrieker join** (table below).
 
@@ -126,6 +128,8 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
   turns in place at inner corners and swings around outer edges. It only moves along solid faces, so it stays inside
   any walled-in space, and it turns back at its room's edge as a safety net. A **hit knocks it loose**: it falls and
   grabs the floor where it lands (0.35 s later), then crawls toward you. On jump-through planks it only walks the top and turns at the ends.
+- **Hunting (Dec 2026):** alerted, if you're more than 1 tile behind it along its surface it turns around (at most
+  once a second; 1.5 s after a dead end turned it), so it creeps toward you instead of looping away.
   If it stops making progress for 1.5 s it lets go and drops.
 - **Spawning (Nov 29):** grabs the nearest surface (floor, wall or ceiling, within about a tile) as it spawns, so
   a marker against a wall or under a ceiling spawns it latched there.
@@ -231,6 +235,10 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 - **Charge:** **red** tell 0.6 s (rears back) → charges at 13 for up to 1.4 s, knockback 14. **Unparryable**, can't be
   knocked back. Needs a melee slot.
 - **Wall hit:** stunned 1.3 s. Otherwise it recovers 0.8 s.
+- **Horn toss (Dec 2026, anti-air):** alerted, with you right over it (within 1.4 sideways, 0.8–3.5 above, nothing
+  solid between): **red** tell 0.45 s, then a little hop and an upward flick: a 2.2 × 3.3 hitbox over its back for
+  0.2 s, **unparryable**, 1 mask, knockback 12. Needs a melee slot; 0.5 s recovery, 1.6 s cooldown. Pogo it and bounce
+  away; don't camp on a platform over it.
 - **Teaches:** baiting into walls, jumping or pogoing over threats.
 - **Hits to kill:** 5 · 4 · 4 · 3 · 3 · 3 · staggered 3 · elite 90 HP: 9 hits
 
@@ -359,8 +367,8 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 
 - **Behavior:** flies to a perch (a surface top 5–13 from you, higher than you, that can see you) and lands.
 - **Shot:** a thin **red aim line** from its beak follows you for **1.0 s** (turning at 65°/s, slower than you), then
-  **locks** (stops, flashes white, a click) for **0.35 s** and fires a very fast bolt (32/s, **2 masks**) along it.
-  Then it waits **1.4 s** before aiming again (Dec 2026: was 0.6), so about 2.75 s from shot to shot. After 2 shots, or if it loses sight of you, it moves to a new perch.
+  **locks** (stops, flashes white, a click) for **0.6 s** (Dec 2026 enemy review: was 0.35) and fires a very fast bolt
+  (32/s, **2 masks**) along it. Then it waits **1.4 s** before aiming again (Dec 2026: was 0.6), so about 3 s from shot to shot. After 2 shots, or if it loses sight of you, it moves to a new perch.
 - **Counterplay:** hit it while it aims: the shot is cancelled and it leaves its perch. Cover: loses sight for 0.5 s
   and it gives up; it never fires into a wall. Mirror Shell sends the bolt back. Only one sniper aims at a time.
 - **Teaches:** reading a locked shot, stepping off a line.
@@ -375,7 +383,9 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 | Bat | 6 | 0 | — (made by the roost) | 1 | — |
 
 - **Roost:** a sleeping cluster of 3 bats, harmless (no contact damage). Wakes when you're within 5.5 with a clear
-  line (or when hit): squeak, eyes open, 0.35 s later it **bursts into 4 bats**.
+  line, when hit, or (**Dec 2026**) as soon as **any enemy in its room is alerted** (or the fight's wake-up timer picks
+  it): squeak, eyes open, 0.35 s later it **bursts into 4 bats**. It doesn't notice you from afar on its own; waking up
+  close alerts the rest of the room.
 - **Bat:** flutters erratically around and above you (5.5/s); every 1.6–3 s it squeaks, **pauses 0.25 s (red)** and
   **swoops** straight at you (11/s, contact damage). One slash kills; pogo off it.
 - **Teaches:** crowd control (Tail Whip, Whirlwind Guard, Shockwave shine here).
@@ -388,9 +398,9 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
 |---|---|---|---|---|---|
 | 40 | 0.4 | 3 | 3 | Any surface ≥ 2.5 wide (planks too) | Hops (3.5 across, 7 up) every 1.3 s to stay 3–6 away |
 
-- **Lash:** when you're within 6.5 to the side and 2.2 up/down, its throat swells and **blinks red (0.6 s,
+- **Lash:** when you're within 6.5 **at any angle** (Dec 2026: was 6.5 to the side and 2.2 up/down), its throat swells and **blinks red (0.6 s,
   unparryable)**, then the tongue shoots out in a straight line (26/s, up to 6.5). Caught: it **reels you in** and
-  **bites (1 mask)**. Cooldown 1.8 s.
+  **bites (1 mask)**. Cooldown 1.8 s. A grab from above or below reels you to its mouth the same way.
 - **Counterplay:** step out of line, jump over it, or be invulnerable (Shadow Dash). While you're being reeled in,
   **hit the frog and it lets go**.
 - **Idea, not built:** slashing the tongue mid-lash cuts it short.
@@ -466,7 +476,9 @@ Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · 
   7; a pogo just bounces). Pogoing the shell **always** bounces you, like an orb (it doesn't use up your enemy pogos),
   so shells are stepping stones. **Its face is the weak spot.** Item effects aren't blocked.
 - **Turning:** turns around every 3–5 s (a 0.3 s tuck), and turns to face you 0.6 s after you get behind it (on its
-  level, within 7).
+  level, within 7; **Dec 2026:** also from another level: more than 1.2 to the side, within 10 sideways and 8 up/down).
+- **Hunting (Dec 2026):** alerted, it creeps toward you along its own ledge; at the ledge's edge (or a wall) with you
+  past it, it waits there facing you instead of turning back.
 - **Slime trail:** a patch (1.2 wide, 4 s) every 0.9 it crawls; slows you like sap.
 - **Head jab:** you're in front within 2.5 (1.4 up/down), takes a melee slot: **yellow** tell 0.45 s, then a jab
   (0.15 s). **Parryable.** 1 mask, knockback 10. 0.8 s cooldown. It stops crawling when you're right in its face.
@@ -590,9 +602,10 @@ Snail, Leaf Mantis) it forces you to act, and it punishes Focusing in a lull.
   it; slashable with Arrow Cutter. Holds still 0.3 s after. Uses the ranged budget. On a ceiling it shoots down, on a
   wall sideways, on the floor up: shots come from every direction. `shotsPerVolley` (1) makes it a burst turret later.
 - **Hits** knock it off its surface (it re-grabs where it lands), which cancels a shot. No ceiling drop.
+- **Hunting (Dec 2026):** like the Caterpillar, it turns to crawl toward you once alerted (still slow).
 - **Counterplay:** parry the seed, or close in and knock it loose; pogo it.
 - **Hits to kill:** 3 · 3 · 2 · 2 · 2 · 2
-- **No mock-up letter** (all 26 are taken): place it in hand rooms with a marker.
+- **Mock-up letter:** `7` (the 26 letters ran out; digits `1`–`7` are the Dec 2026 enemies).
 
 ---
 
@@ -826,6 +839,8 @@ middle (name card, 2.6 s, invulnerable), rises, then rotates his moves (never th
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Dec 2026:** rest of the enemy review built: Bark Beetle **horn toss**, Tongue Frog lash **at any angle**,
+  Caterpillar / Acorn Weevil / Shellback Snail **creep toward you**, Sniper Crow lock **0.35 → 0.6 s**. Untested in play.
 - **Dec 2026:** five **duelists** (section above): Shrike Duelist, Woodpecker Sentinel, Assassin Bug, Stag Gladiator,
   Mole Cricket Drummer. Jump audit with the new walkers: 3777 jumps, 0 bad.
 - **Dec 2026:** Quill Brute **homing quill barrage** (3 quills 0.5 s apart, 3.5 s between waves) when it can't reach

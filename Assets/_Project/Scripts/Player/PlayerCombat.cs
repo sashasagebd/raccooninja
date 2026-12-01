@@ -7,7 +7,7 @@ namespace Raccooninja
     public enum AttackDirection { Side, Up, Down }
 
     /// <summary>
-    /// Slash (side/up/down + pogo), parry (window → stagger attacker), Ki resource and Focus heal.
+    /// Slash (side/up/down + pogo), parry (window → stagger attacker), Ki resource and the auto-heal (a full bar heals a mask).
     /// Exposes C# events so animation/VFX/SFX can hook in without touching this script.
     /// </summary>
     [RequireComponent(typeof(PlayerController), typeof(Health), typeof(PlayerInputReader))]
@@ -62,14 +62,17 @@ namespace Raccooninja
         [SerializeField] private float parryHitStop = 0.12f;
         [SerializeField] private float parryInvulnerability = 0.3f;
 
-        [Header("Ki & Focus")]
-        [SerializeField] private float maxKi = 99f;
-        [SerializeField] private float kiPerHit = 11f;
-        [SerializeField] private float kiPerParry = 20f;
-        [Tooltip("Ki per mask healed (Nov 29: doubled from 33, so a full Ki bar is one heal with some to spare).")]
-        [SerializeField] private float focusCost = 66f;
-        [SerializeField] private float focusDuration = 0.9f;
-        [SerializeField] private int focusHeal = 1;
+        [Header("Ki & auto-heal")]
+        [Tooltip("Dec 2026: a full bar heals (auto-heal), so this is the Ki per heal.")]
+        [SerializeField] private float maxKi = 100f;
+        [Tooltip("Dec 2026: halved (was 11).")]
+        [SerializeField] private float kiPerHit = 5.5f;
+        [Tooltip("Dec 2026: halved (was 20).")]
+        [SerializeField] private float kiPerParry = 10f;
+        [Tooltip("Masks one auto-heal restores.")]
+        [SerializeField] private int kiHeal = 1;
+        [Tooltip("Seconds after getting hit before a full bar heals you, so the lost mask reads before it comes back.")]
+        [SerializeField] private float kiHealDelay = 0.4f;
 
         [Header("Getting Hit")]
         [SerializeField] private float hurtKnockback = 10f;
@@ -98,18 +101,13 @@ namespace Raccooninja
         public bool IsTailWhip => CurrentAttack == AttackDirection.Down && HasTailWhip;
         public event Action ParryStarted;
         public event Action<DamageInfo> ParrySucceeded;
-        public event Action FocusStarted;
-        public event Action FocusCompleted;
-        public event Action FocusCancelled;
+        /// <summary>A full Ki bar healed you (auto-heal; the bar is now empty).</summary>
+        public event Action KiHealed;
 
         public float Ki { get; private set; }
         public float MaxKi => maxKi;
-        /// <summary>Ki one Focus heal costs (the run log uses it).</summary>
-        public float FocusCost => focusCost;
         public bool IsAttacking => Time.time < attackActiveUntil;
         public bool IsParrying => Time.time < parryActiveUntil;
-        public bool IsFocusing { get; private set; }
-        public float FocusProgress => IsFocusing ? focusTimer / focusDuration : 0f;
         public AttackDirection CurrentAttack { get; private set; }
 
         // ---- Read-only timing/shape info for visuals (always matches the real hit logic) ----
@@ -166,7 +164,7 @@ namespace Raccooninja
         /// <summary>Mirror Shell: blocked projectiles are sent back instead of just popping.</summary>
         public bool ReflectsProjectiles => stats && stats.Get(StatType.ParryProjectiles) > 0f;
 
-        private float focusTimer;
+        private float lastHurtTime = float.NegativeInfinity;
 
         private void Awake()
         {
@@ -199,11 +197,11 @@ namespace Raccooninja
 
             UpdateCounterStance();
             UpdateParryWindow();
-            UpdateFocus();
+            UpdateAutoHeal();
             if (controller.IsGrounded) enemyPogosUsed = 0;
 
             if (chargeStart >= 0f) UpdateSpearCharge();
-            else if (!IsFocusing && !IsParrying && Time.time >= parryLockedUntil && !controller.IsClimbing
+            else if (!IsParrying && Time.time >= parryLockedUntil && !controller.IsClimbing
                 && Time.time >= nextAttackTime && input.ConsumeAttack(attackBuffer))
             {
                 // Bamboo Spear: side attacks charge while you hold the button, and thrust when you let go
@@ -211,7 +209,7 @@ namespace Raccooninja
                 else StartAttack();
             }
 
-            if (!IsFocusing && !IsAttacking && Time.time >= parryLockedUntil && input.ConsumeParry(parryBuffer))
+            if (!IsAttacking && Time.time >= parryLockedUntil && input.ConsumeParry(parryBuffer))
             {
                 StartParry();
             }
@@ -249,7 +247,7 @@ namespace Raccooninja
                 FxSprite.Ring(tip, 0.3f + 0.5f * t, t >= 1f ? new Color(1f, 0.95f, 0.6f, 0.9f) : new Color(1f, 1f, 1f, 0.5f), 0.1f);
             }
             if (t >= 1f && Time.time - chargeStart - spearChargeTime < Time.deltaTime) Sfx.Play("telegraph", 0.6f, 0f, 1.6f);
-            bool interrupted = controller.IsClimbing || IsParrying || IsFocusing;
+            bool interrupted = controller.IsClimbing || IsParrying;
             if (input.AttackHeld && !interrupted) return;
             chargeStart = -1f;
             if (interrupted) return;
@@ -462,7 +460,7 @@ namespace Raccooninja
             if (!IsParrying)
             {
                 // re-open right after a success (no lockout then), not after a whiff
-                if (IsFocusing || IsAttacking || Time.time < parryLockedUntil) return;
+                if (IsAttacking || Time.time < parryLockedUntil) return;
                 StartParry();
             }
             InCounterStance = true;
@@ -477,7 +475,7 @@ namespace Raccooninja
             {
                 // Window closed without catching anything: whiff recovery is already baked into parryLockedUntil.
                 parryPending = false;
-                controller.Rooted = IsFocusing;
+                controller.Rooted = false;
             }
         }
 
@@ -519,7 +517,7 @@ namespace Raccooninja
             ParrySucceeded?.Invoke(info);
         }
 
-        // ---------------- Ki / Focus ----------------
+        // ---------------- Ki / auto-heal ----------------
 
         /// <summary>Spend Ki (Ki Burst). False if there isn't enough.</summary>
         public bool SpendKi(float amount)
@@ -535,53 +533,24 @@ namespace Raccooninja
             Ki = Mathf.Min(maxKi, Ki + amount * mult);
         }
 
-        private void UpdateFocus()
+        /// <summary>
+        /// Auto-heal (Dec 2026, replaced the Focus heal): when the bar is full and you're missing a mask, it empties and
+        /// heals one. At full health the bar stays full, so the next mask you lose comes back (shortly after the hit).
+        /// </summary>
+        private void UpdateAutoHeal()
         {
-            bool canFocus = input.FocusHeld && controller.IsGrounded && !IsAttacking && !IsParrying
-                            && Ki >= focusCost && health.Current < health.Max;
-
-            if (!IsFocusing)
-            {
-                if (canFocus)
-                {
-                    IsFocusing = true;
-                    focusTimer = 0f;
-                    controller.Rooted = true;
-                    FocusStarted?.Invoke();
-                }
-                return;
-            }
-
-            if (!canFocus)
-            {
-                CancelFocus();
-                return;
-            }
-
-            focusTimer += Time.deltaTime;
-            if (focusTimer >= focusDuration)
-            {
-                Ki -= focusCost;
-                health.Heal(focusHeal);
-                focusTimer = 0f; // keep holding to chain heals
-                FocusCompleted?.Invoke();
-            }
-        }
-
-        private void CancelFocus()
-        {
-            if (!IsFocusing) return;
-            IsFocusing = false;
-            focusTimer = 0f;
-            controller.Rooted = IsParrying;
-            FocusCancelled?.Invoke();
+            if (Ki < maxKi - 0.01f || health.Current >= health.Max) return;
+            if (Time.time < lastHurtTime + kiHealDelay) return;
+            Ki = 0f;
+            health.Heal(kiHeal);
+            KiHealed?.Invoke();
         }
 
         // ---------------- Getting hit ----------------
 
         private void OnDamaged(DamageInfo info)
         {
-            CancelFocus();
+            lastHurtTime = Time.time;
             attackActiveUntil = 0f;
             parryPending = false;
             parryActiveUntil = 0f;

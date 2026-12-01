@@ -12,7 +12,7 @@ namespace Raccooninja
     /// <c>RunLogs/&lt;date time&gt;_&lt;seed&gt;.jsonl</c> (project folder in the editor, <c>persistentDataPath</c> in builds),
     /// for tuning the Canopy without reviewing video. Every line is <c>{"t": run seconds, "ev": name, ...}</c>:
     /// run_start / run_end, floor, room (entered), fight / clear (encounter set, fight time), hurt (source, amount, masks
-    /// left, Ki), death, revive, heal, focus / focus_cancel, parry, kill, offer / reroll / pick / skip (card choices),
+    /// left, Ki), death, revive, heal, ki_heal (a full Ki bar healed), parry, kill, offer / reroll / pick / skip (card choices),
     /// item (any item gained), shiny / spend, and a 1 s sample of masks + Ki.
     /// It only listens (events + a few calls from <see cref="RunManager"/>, <see cref="CardPicker"/>,
     /// <see cref="PlayerStats"/>): gameplay doesn't change. Read with <c>python3 Tools/RunLog/summary.py</c>.
@@ -91,8 +91,7 @@ namespace Raccooninja
             if (combat)
             {
                 combat.ParrySucceeded += OnParry;
-                combat.FocusCompleted += OnFocus;
-                combat.FocusCancelled += OnFocusCancel;
+                combat.KiHealed += OnKiHeal;
             }
             if (health)
             {
@@ -106,8 +105,7 @@ namespace Raccooninja
 
             Line("run_start", ("seed", run.Seed), ("floors", run.FloorCount), ("date", DateTime.Now.ToString("s")),
                  ("version", Application.version), ("editor", Application.isEditor),
-                 ("masks", health ? health.Max : 0), ("ki_max", combat ? combat.MaxKi : 0f),
-                 ("focus_cost", combat ? combat.FocusCost : 0f));
+                 ("masks", health ? health.Max : 0), ("ki_max", combat ? combat.MaxKi : 0f));
             nextSampleAt = 0f;
         }
 
@@ -121,8 +119,7 @@ namespace Raccooninja
             if (combat)
             {
                 combat.ParrySucceeded -= OnParry;
-                combat.FocusCompleted -= OnFocus;
-                combat.FocusCancelled -= OnFocusCancel;
+                combat.KiHealed -= OnKiHeal;
             }
             if (health)
             {
@@ -168,9 +165,8 @@ namespace Raccooninja
 
         private void OnDied(DamageInfo info) => Line("death", ("src", Src(info.Source)), ("room", RoomName));
         private void OnHealed(int n) => Line("heal", ("n", n), ("masks", health ? health.Current : 0),
-                                             ("focus", combat && combat.IsFocusing), ("room", RoomName));
-        private void OnFocus() => Line("focus", ("ki", combat ? combat.Ki : 0f), ("room", RoomName));
-        private void OnFocusCancel() => Line("focus_cancel", ("ki", combat ? combat.Ki : 0f), ("room", RoomName));
+                                             ("room", RoomName));
+        private void OnKiHeal() => Line("ki_heal", ("room", RoomName));
         private void OnParry(DamageInfo info) => Line("parry", ("src", Src(info.Source)), ("room", RoomName));
 
         private void OnKilled(EnemyBase e)

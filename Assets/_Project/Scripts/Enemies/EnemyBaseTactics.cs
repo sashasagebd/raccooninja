@@ -201,11 +201,11 @@ namespace Raccooninja
         }
 
         /// <summary>
-        /// You're open to a punish: recovering from a slash or a whiffed parry, healing (Focus), or just landed.
+        /// You're open to a punish: recovering from a slash or a whiffed parry, or just landed.
         /// Duelists close in on these moments (they still need an attack slot and still telegraph).
         /// </summary>
         protected bool PlayerOpening =>
-            (playerCombatRef && (playerCombatRef.IsAttackRecovering || playerCombatRef.IsParryRecovering || playerCombatRef.IsFocusing)) ||
+            (playerCombatRef && (playerCombatRef.IsAttackRecovering || playerCombatRef.IsParryRecovering)) ||
             Time.time - playerLandedAt < 0.2f;
 
         /// <summary>

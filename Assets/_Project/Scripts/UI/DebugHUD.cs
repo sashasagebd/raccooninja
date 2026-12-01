@@ -88,8 +88,6 @@ namespace Raccooninja
                 r.width = 200;
                 Fill(r, new Color(0, 0, 0, 0.6f));
                 Fill(new Rect(r.x, r.y, r.width * combat.Ki / combat.MaxKi, r.height), new Color(0.6f, 0.85f, 1f));
-                if (combat.IsFocusing)
-                    Fill(new Rect(r.x, r.y + 14, r.width * combat.FocusProgress, 4), Color.white);
                 GUILayout.Space(8);
             }
             if (!effects && player) effects = player.GetComponent<PlayerEffects>(); // added by PlayerStats at runtime
@@ -142,8 +140,8 @@ namespace Raccooninja
 
         /// <summary>Control hints (dev HUD and the pause menu).</summary>
         public const string ControlsHint = "Move WASD/Arrows · Jump Space/Z · Attack J/X/LMB · " +
-                                           "Dash Shift/C · Parry K/V/RMB · Focus (hold) F/Q · Item E/B\n" +
-                                           "Down+Attack in air = pogo. Parry white-flash attacks; dodge red ones.";
+                                           "Dash Shift/C · Parry K/V/RMB · Item E/B\n" +
+                                           "Down+Attack in air = pogo. Parry white-flash attacks; dodge red ones. A full Ki bar heals a mask.";
 
         private void DrawMinimap(FloorGenerator gen)
         {

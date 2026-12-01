@@ -102,14 +102,15 @@ on floors 2–3 and in optional rooms. **Trunk and Roots are frozen** until this
 - **Hazards:** damage + knockback for now. ⚑ *Rework:* traps and their place in rooms.
 - **Pogo orbs stay on Jump** (Cuphead-style), but get forgiving: an input buffer, an "in range" glow, and a first
   encounter over safe floor.
-- **Healing:** ⚑ *Rework later.* Evidence from the recorded run: 3 of 5 deaths with Ki ≥ 66 (two at a full bar); max Ki
+- **Healing:** *Reworked Dec 2026 (auto-heal, below).* Evidence from the recorded run: 3 of 5 deaths with Ki ≥ 66 (two at a full bar); max Ki
   99 vs a 66 heal means only one heal can be stored; Ki sat full for long stretches; all 7 heals were in quiet moments.
   Options when we get there: bank 2–3 heals (Hollow Knight), a rally window (win a lost mask back by hitting), or both.
   **Decided Dec 2026 (interview, not built): auto-heal.** Ki bar 100; when it fills while you're missing a mask you heal
   **1 mask** at once and the bar empties. At full health the bar stays full, so the next mask you lose comes straight
   back (an "extra life"). **Focus heal is removed.** Ki gain halved (hit 11 → 5.5, parry 20 → 10). Ki items halved
   (Inner Ki +75% → +35%, Scavenger orb 15 → 8, Rummage orb 20 → 10, Cursed Mask 10 → 5 per kill). **Ki Burst and
-  Counter Stance leave the pool for now** (kept, not deleted).
+  Counter Stance leave the pool for now** (kept, not deleted). **Built (Dec 2026):** `PlayerCombat.UpdateAutoHeal` (a 0.4 s
+  delay after a hit so the lost mask reads), `GreyboxSetup.ShelvedItems`; run log event `ki_heal`.
 - **Story:** hub dialogue for now; environmental storytelling maybe much later.
 - **Art direction:** decide later; placeholders stay.
 
@@ -312,7 +313,7 @@ squash and stretch, and a 100 Hz physics step. Then the jump was made **floatier
 | Apex hang | speed 2.5, gravity ×0.45 while jump is held | Celeste-style hang at the top |
 | Coyote / jump buffer | 0.1 / 0.12 s | |
 | Dash | speed 22, 0.16 s, cooldown 0.45; ends sharply unless you hold the direction | |
-| Sprint | 12 (run 8.5); ground skid 90 when turning; animation 1.4× | Starts when a ground dash ends with Dash and the direction held, or on landing after an air dash still holding Dash. Ground: needs Dash + direction; air: just the direction. Ends on a wall jump, getting hurt, parrying, a wall slide/cling or a rope. No contact damage |
+| Sprint | 12 (run 8.5); ground skid 90 when turning; own `sprint` animation (ninja run: lean, arms swept back) | Starts when a ground dash ends with Dash and the direction held, or on landing after an air dash still holding Dash. Ground: needs Dash + direction; air: just the direction. Ends on a wall jump, getting hurt, parrying, a wall slide/cling or a rope. No contact damage |
 | Pogo velocity | 12.5 (~2.2 bounce height) | |
 | Slash | base damage 10, cooldown 0.38, enemy knockback 16 | |
 | Parry window | **0.20 s** | |
@@ -2378,11 +2379,12 @@ straight into the project. Hand-made files with the same names replace them.
 - **Acorn Weevil (Dec 2026; built, needs Unity steps + a test):** asked for by the user, a slow turret that shoots
   from any direction: crawls any surface like the Caterpillar (`EnemyAcornWeevil : EnemyCrawler`), stops and spits an
   aimed seed every 2.2 s. Floor 2+, in the pools; art in `canopy_jobs.py`. Built by *Build Canopy Job Enemies*.
-- **Enemy review (Dec 2026, interview; decided, not built):** the user went through how every enemy tracks and fights
+- **Enemy review (Dec 2026, interview; built):** the user went through how every enemy tracks and fights
   you. Anti-air moves for the level-only walkers (Termite mortar lob, Beetle horn toss, Frog tongue at any angle),
   Weevil/Caterpillar/Snail move toward you, Crow swoops after bombing, Sniper locks slower; shots through solids kept
   but flagged; focus roster is guidance now (Puff out; Viper, Moth, Cicada in). Full list: `Docs/Enemies.md` ▸ Enemy
-  review. **Built so far:** Termite mortar, Crow dive. **Next:** the rest.
+  review. **Built:** Termite mortar, Crow dive; then (plan step 4) Beetle horn toss, Frog any-angle lash, Caterpillar /
+  Weevil / Snail creep toward you, Sniper slower lock. All untested in play.
 - **Toad Shaman (Dec 2026; built, needs Unity steps + a test):** from the comparison with other games (no enemy helped
   the others): a floor 2+ support that bark-shields the ally nearest you (blocks one hit; kill the toad first). Built by
   *Build Canopy Job Enemies*; art in `canopy_jobs.py`. Other gaps found (kept for later): distinct warning sounds per
@@ -2401,12 +2403,12 @@ straight into the project. Hand-made files with the same names replace them.
   dash refresh, cling). **Not updated yet:** the room checkers' reach (`Tools/Rooms/reach.py`) still assumes no wall jump,
   so gated doors ("needs a movement item") may now be reachable with one wall jump; and the Wraps are worth less.
 - **Plan to the stranger playtest (Dec 2026, interview; this is the current plan):**
-  1. **Commit** the uncommitted batch (compile check first), as a checkpoint.
+  1. ✅ **Commit** the uncommitted batch (compile check first), as a checkpoint.
   2. **Recorded test run** of everything marked untested (live blocks, duelists, Toad, Weevil, job enemies, Ronin
      backstep, no slashing through walls, fight lock, floor fall, waves, wall jump); fix what breaks.
-  3. **Auto-heal** (Direction ▸ Healing ▸ *Decided Dec 2026*): halved Ki gain and Ki items, Focus heal removed, Ki Burst
+  3. ✅ **Auto-heal** (Direction ▸ Healing ▸ *Decided Dec 2026*): halved Ki gain and Ki items, Focus heal removed, Ki Burst
      and Counter Stance out of the pool. Update `Docs/Items.md`.
-  4. **Rest of the enemy review:** Beetle horn toss, Frog tongue at any angle, Weevil/Caterpillar/Snail move toward
+  4. ✅ **Rest of the enemy review:** Beetle horn toss, Frog tongue at any angle, Weevil/Caterpillar/Snail move toward
      you, Sniper Crow slower lock.
   5. **Rooms (step 5), alongside, done by the user:** build finished rooms and test what each one uses, until no
      mock-up fills a Canopy fight slot. New enemies and blocks can still come in (no content freeze).
@@ -2474,4 +2476,11 @@ the next 10 items, the loot table, cards and totems.)*
 - Enemies can land on the player and recover; a "pick a landing spot away from the player" option was offered.
 - Animations are generated placeholders: the raccoon has the full set. Enemies have telegraph poses (Rat windup/attack,
   Beetle windup/charge, Crow drop, Termite charge); Crawler and Spore Puff are idle only (the Puff swells by scale).
-
+- **Raccoon art (Dec 1 2026):** new `sprint` tag (ninja run: leaning, arms swept back, scarf streaming) and the `parry` pose
+  now faces the screen behind a round wooden shield (try-out; `parry_success` still turns sideways for the riposte).
+- **Duel rooms (Dec 2026):** 15 new 1×1 mock-ups, 5 per area, each built around 1–2 job enemies with sets of 1–3
+  (set A = the area's first floor, B/C harder). Canopy: Duel Branch (rats / Shrike / 2 Assassin Bugs), Viper Eaves,
+  Moth Glade (moth vs hedgehog), Woodpecker Well, Shield Court (Toad Shaman shielding a beetle or brute). Trunk:
+  Gladiator Pit (Stag + thorns), Assassin Gallery, Resin Ring (exit), Borer Heart, Knot Arena. Roots: Drum Hollow (Mole
+  Cricket), Cricket Pit (exit), Worm Ridge, King's Cellar, Root Snare (exit). Mock-up digits `1`–`7` = the Dec 2026
+  enemies (Tools/README).

@@ -50,6 +50,9 @@ namespace Raccooninja
         [Tooltip("Optional behavior (smoke trail, shockwave…). Its strength scales with stack count.")]
         public UpgradeEffect effect;
 
+        [Tooltip("Kept out of runs (still in the Dev Sandbox). Set by Build Upgrade Items from GreyboxSetup.ShelvedItems.")]
+        public bool shelved;
+
         /// <summary>Modifiers granted by the copy at this index (0 = first copy).</summary>
         public IReadOnlyList<StatModifier> ModifiersForCopy(int copyIndex) =>
             copyIndex == 0 || extraCopyModifiers == null || extraCopyModifiers.Count == 0

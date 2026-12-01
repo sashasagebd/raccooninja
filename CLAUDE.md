@@ -27,6 +27,9 @@ scope and art solo-friendly.
 - **Direction (Dec 2026):** floors become a fixed path of slots filled by hand-made rooms built around their encounter
   sets (Silksong-sized fights, 1–3 enemies, waves); hallways stay plain for now. The generator below is what's built today.
 - Rooms by area: `Prefabs/Rooms/<Canopy|Trunk|Roots>/Finished/` (the user's) and `/Mockups/` (generated). Mock-ups: layouts in `Tools/Rooms/rooms.py` + `rooms2.py`.
+- Folders decide (Dec 2026): `Finished/Side/` = side rooms (start, treasure, shop, bath, secret, boss arenas; just tidier),
+  `Finished/Unused/` = shelved (off every floor). Synced on Play (`FinishedRoomSync`); boss arenas always stay shelved.
+  The user graduates a mock-up by moving it (in Unity) to Finished; *Build Mockup Rooms* skips names found under Finished.
 - After changing layouts (run from `Tools/Rooms/`): `python3 rooms.py && python3 rooms2.py && python3 gen_cs.py`.
   Checks: `rooms2.py` (reachability), `enemy_fit.py` (enemies suit the room), `hand_rooms.py` (painted prefabs).
 - Player reach the checker assumes: jump 3.8 (+0.9 mantle) → 4 rows onto solid, 3 onto planks, gaps ≤ 6; mushroom

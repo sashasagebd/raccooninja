@@ -588,13 +588,13 @@ namespace Raccooninja.EditorTools
                 ("KeenEyes", "Keen Eyes", "+0.08 s parry window",
                     new Color(1f, 1f, 0.7f), BuildTag.Riposte, C, new[] { Mod(StatType.ParryWindow, 0.08f) },
                     new[] { Mod(StatType.ParryWindow, 0.03f) }, null),
-                ("InnerKi", "Inner Ki", "+75% Ki gain",
-                    new Color(0.5f, 0.8f, 1f), BuildTag.Riposte, C, new[] { Mod(StatType.KiGain, 0.75f) }, none, null),
+                ("InnerKi", "Inner Ki", "+35% Ki gain",
+                    new Color(0.5f, 0.8f, 1f), BuildTag.Riposte, C, new[] { Mod(StatType.KiGain, 0.35f) }, none, null),
                 ("CounterSlash", "Counter-Slash", "Parrying strikes the attacker for 100% (+50% per stack)",
                     new Color(1f, 0.95f, 0.6f), BuildTag.Riposte, U, none, none, counter),
                 ("ExploitWeakness", "Exploit Weakness", "Staggered enemies take +25% damage (+15% per stack)",
                     new Color(1f, 0.7f, 0.5f), BuildTag.Riposte, U, none, none, exploit),
-                ("Scavenger", "Scavenger", "Kills have a 30% chance to drop a Ki orb, +15 Ki (+10% chance per stack)",
+                ("Scavenger", "Scavenger", "Kills have a 30% chance to drop a Ki orb, +8 Ki",
                     new Color(0.45f, 0.85f, 1f), BuildTag.Riposte, C, none, none, scavenger),
                 ("ThornMantle", "Thorn Mantle", "When hit: thorns burst for 150% and stagger nearby enemies 0.4 s (+50%, +0.2 s per stack)",
                     new Color(0.55f, 0.85f, 0.35f), BuildTag.Riposte, U, none, none, thorns),
@@ -677,6 +677,7 @@ namespace Raccooninja.EditorTools
                 u.modifiers = new List<StatModifier>(d.first);
                 u.extraCopyModifiers = new List<StatModifier>(d.extra);
                 u.effect = d.effect;
+                u.shelved = ShelvedItems.Contains(d.name);
                 // placeholder icon (Tools/Art/Items/item_icons.py → Art/Items/<id>.png); keeps a hand-set icon if none
                 var icon = AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/_Project/Art/Items/{d.file}.png");
                 if (icon) u.icon = icon;
@@ -747,7 +748,15 @@ namespace Raccooninja.EditorTools
         }
 
         /// <summary>
-        /// Creates/updates all item assets and puts every one in the Tower run's upgrade pool.
+        /// Items built (and in the Dev Sandbox) but kept out of the run's pool for now. Dec 2026: the Ki spenders left with
+        /// the auto-heal (a full Ki bar heals, so nothing else should drain it).
+        /// </summary>
+        private static readonly HashSet<string> ShelvedItems = new() { "Ki Burst", "Counter Stance" };
+
+        private static List<Upgrade> InPool(List<Upgrade> items) => items.FindAll(u => !u.shelved);
+
+        /// <summary>
+        /// Creates/updates all item assets and puts every one (but <see cref="ShelvedItems"/>) in the Tower run's upgrade pool.
         /// Doesn't touch prefabs or rooms. The dev sandbox picks items up automatically.
         /// </summary>
         [MenuItem("Raccooninja/Build Upgrade Items")]
@@ -769,7 +778,7 @@ namespace Raccooninja.EditorTools
                 var run = Object.FindAnyObjectByType<RunManager>();
                 if (run != null)
                 {
-                    SetList(run, "upgradePool", items);
+                    SetList(run, "upgradePool", InPool(items));
                     EditorSceneManager.MarkSceneDirty(scene);
                     EditorSceneManager.SaveScene(scene);
                 }
@@ -837,7 +846,7 @@ namespace Raccooninja.EditorTools
             Set(generator, "markerSprite", p => p.objectReferenceValue = sq);
             var manager = run.AddComponent<RunManager>();
             SetList(manager, "floors", floors);
-            SetList(manager, "upgradePool", upgrades);
+            SetList(manager, "upgradePool", InPool(upgrades));
             Set(manager, "generator", p => p.objectReferenceValue = generator);
             Set(manager, "player", p => p.objectReferenceValue = playerGo.GetComponent<PlayerController>());
             Set(manager, "pickupPrefab", p => p.objectReferenceValue = pickupPrefab);

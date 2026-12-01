@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Raccooninja
 {
     /// <summary>
-    /// SCAVENGER (Uncommon, Riposte/Ki). Kills have a 30% chance to drop a Ki orb (+15 Ki, boosted by Inner Ki)
+    /// SCAVENGER (Uncommon, Riposte/Ki). Kills have a 30% chance to drop a Ki orb (+8 Ki, boosted by Inner Ki)
     /// that flies to you. Each extra copy: +10% chance.
     /// </summary>
     [CreateAssetMenu(menuName = "Raccooninja/Effects/Scavenger", fileName = "Effect_Scavenger")]
@@ -11,7 +11,7 @@ namespace Raccooninja
     {
         public float chanceFirst = 0.3f;
         public float chancePerExtra = 0.1f;
-        public float ki = 15f;
+        public float ki = 8f; // Dec 2026: halved (was 15) with the auto-heal
 
         public override void OnKill(EffectContext ctx, int stacks, Health target)
         {

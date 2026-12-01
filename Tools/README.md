@@ -17,7 +17,7 @@ fails if any WAV has |DC| > 0.02 (clicks, lost headroom).
 - `base.py`: the original parts (head, body, scarf, legs, tail) and the idle.
 - `anim.py`: poses every animation from those parts. Each `ANIMS` entry is (tag, frames with durations, loops?).
   Run `python3 anim.py`, which writes the layer PNGs, `manifest.json` and `anim_preview.png`. `python3 zoom.py run,attack`
-  renders a big preview of chosen tags.
+  renders a big preview of chosen tags. `sprint` (ninja run) and the front-facing shield `parry` were added Dec 2026.
 - `make_anim.lua` builds the .aseprite file:
   `aseprite -b --script-param dir=$PWD --script-param out=<project>/Assets/_Project/Art/Characters/Raccoon.aseprite --script make_anim.lua`
 
@@ -166,6 +166,9 @@ takeoff spots. Run after changing room layouts or enemy sizes/jump profiles:
 
 ## Mock-up rooms: `Rooms/`
 Enemy markers: `r.spawn(letter, x, y, chance=1.0, set='A', wave=1)` (encounter sets, see GameDesign §5);
+The Dec 2026 enemies use digits (the letters ran out): `1` Shrike Duelist, `2` Woodpecker Sentinel, `3` Assassin Bug,
+`4` Stag Gladiator, `5` Mole Cricket Drummer, `6` Toad Shaman, `7` Acorn Weevil. **Duel rooms (Dec 2026):** 15 1×1 rooms
+(5 per area, end of `rooms2.py`), each with 2–3 enemy sets of 1–3 enemies.
 `enemy_fit.py` prints each room's sets and the first floor each can appear on, and flags later-wave markers by a door.
 The 25 mock-up room layouts (`rooms.py` = the first 4, `rooms2.py` = the other 21; 5 were deleted Nov 28) and an approximate reachability
 checker (`reach.py`: run, jump 4 onto solid / 3 onto planks, gaps up to 6, drops, ropes, updrafts, mushrooms ≈4.5,
@@ -186,6 +189,11 @@ pogo orbs). Run from a scratch folder:
   must be able to drop back down from them, and surfaces only reachable from them don't count as unreachable.
   Mock-ups can't have gated doors yet (`gen_cs.py` stops with an error): paint those rooms by hand.
 - `python3 <project>/Tools/Rooms/gen_cs.py` writes the layouts into `Assets/_Project/Scripts/Editor/RoomMockups.cs`.
+- **Room folders (Dec 2026):** `Rooms/<area>/Finished/Side` (side rooms, only tidier) and `Finished/Unused` (shelved, off
+  every floor; checked too, listed last by `hand_rooms.py`). The folder sets *Shelved* for finished rooms on Play; the Room
+  Pool window moves finished rooms into / out of Unused. Graduate a mock-up by moving it to Finished in Unity: the
+  builder skips any mock-up whose name exists under Finished. *Room Tools ▸ Sort Room Folders* makes the folders, moves
+  shelved finished rooms to Unused and side-only rooms to Side, and offers to delete mock-ups that are also finished.
 Then in Unity: *Room Tools ▸ Build Mockup Rooms* (missing ones) or *Rebuild All Mockup Rooms*.
 
 ## Compile check: `compile_check.sh`

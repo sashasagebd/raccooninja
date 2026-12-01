@@ -10,7 +10,8 @@ in the Inspector). Re-run *Raccooninja ▸ Build Upgrade Items* after changing t
 **Pogo rule (Nov 28):** you can pogo off an **enemy once** before touching the ground again (Springy Tail: twice).
 Pogo orbs, spikes and everything else always bounce. Pogos, mushrooms and orbs refresh air jumps, **not the dash**.
 
-**Baseline:** slash 10 damage · 5 masks · damage rounds half up (12.5 → 13). "Slash" below means your current slash
+**Baseline:** slash 10 damage · 5 masks · Ki bar 100, +5.5 per hit, +10 per parry; **a full bar heals a mask on its
+own** (auto-heal, Dec 2026; no Focus heal) · damage rounds half up (12.5 → 13). "Slash" below means your current slash
 damage. Effect damage never triggers on-hit items (except through Ripple Charm).
 
 ## How you get items (Isaac-style, decided Nov 28)
@@ -200,7 +201,9 @@ The base parry covers every side again, so it did nothing.
 - **Works with:** Temple Bell, Counter Stance, Rubber Band
 
 ## Counter Stance *(new)*
-**Legendary · Riposte · 🧪**
+**Legendary · Riposte · 🧪 · shelved**
+- **Out of the pool (Dec 2026):** shelved with the auto-heal (a full Ki bar heals, so nothing else should drain it).
+  Still built and in the Dev Sandbox; the item's *Shelved* box (set from `GreyboxSetup.ShelvedItems`) keeps it out of runs.
 - **Effect:** **hold Parry** to keep the parry open while you have Ki (30 Ki/s). Anything that hits you
   is parried; after a parry it re-opens at once while you hold the button. Let go: the normal whiff recovery.
 - **Works with:** Inner Ki, Duelist's Ribbon, Counter-Slash, Mirror Shell
@@ -221,9 +224,9 @@ The base parry covers every side again, so it did nothing.
 
 ## Inner Ki
 **Common · Riposte · 🧪**
-- **Effect:** +75% Ki gain
+- **Effect:** +35% Ki gain (Dec 2026: was +75%, halved with the auto-heal)
 - **Works with:** Scavenger (Ki orbs count as Ki gain)
-- **Notes:** a heal now costs 66 Ki (Nov 29), and Ki Burst spends a full bar, so Ki gain matters more.
+- **Notes:** Ki is the heal now (a full bar heals a mask), so this is a healing item.
 
 ---
 
@@ -298,7 +301,7 @@ can't stack.*
 
 ## Scavenger
 **Common · Riposte · 🧪**
-- **Effect:** kills have a 30% chance to drop a Ki orb (+15 Ki)
+- **Effect:** kills have a 30% chance to drop a Ki orb (+8 Ki; Dec 2026: was 15)
 - **Works with:** Inner Ki
 
 ## Thorn Mantle
@@ -344,7 +347,7 @@ can't stack.*
 ## Raccoon's Rummage *(new)*
 **Uncommon · General (loot) · 🧪**
 - **Effect:** winning a fight has a **25% chance** to turn up a **find**: 3 shinies (1–2 each) 65% of the time, otherwise a
-  **Ki orb (+20 Ki)**. Breaking a **secret wall** always turns one up.
+  **Ki orb (+10 Ki; Dec 2026: was 20)**. Breaking a **secret wall** always turns one up.
 - **Trash pile:** once per floor, the **first fight you win** leaves a trash pile instead. Stand in it and press **Up** to
   dig out a **random Common item you don't own** (touch it to take it). Nothing left? 8 shinies instead.
 - **Works with:** Scavenger, Inner Ki
@@ -359,7 +362,9 @@ can't stack.*
 - **Notes:** the pitch's "enemies outline a beat early before spawning" part isn't built yet.
 
 ## Ki Burst *(new)*
-**Uncommon · Riposte (Ki spender) · 🧪**
+**Uncommon · Riposte (Ki spender) · 🧪 · shelved**
+- **Out of the pool (Dec 2026):** shelved with the auto-heal (a full Ki bar heals, so nothing else should drain it).
+  Still built and in the Dev Sandbox; the item's *Shelved* box (set from `GreyboxSetup.ShelvedItems`) keeps it out of runs.
 - **Effect:** **in the air at full Ki**, press **Focus**: spend **all your Ki** on a shockwave: **250% slash** in radius
   **3.5**, knockback 18, **stagger 1 s**, and a small hover. Holding Focus on the ground still heals, so Ki is a choice.
 - **Tell:** at full Ki, blue sparks drift off you now and then (a burst is ready).
@@ -481,9 +486,9 @@ and Moon Mirror).*
 ## Cursed Mask *(new)*
 **Legendary · General (risk/reward) · 🧪**
 - **Effect:** **max masks capped at 2** for the rest of the run (whatever else you own), **slash damage ×2** (multiplies
-  everything else), **+10 Ki per kill**.
+  everything else), **+5 Ki per kill** (Dec 2026: was 10).
 - **Slash damage:** 10 → 20 (with Sharp Claws: 27).
-- **Works with:** Sharp Claws, Bottle Shard, Thick Fur, Shadow Dash, Scavenger, Ki Burst; the bath and Focus become
+- **Works with:** Sharp Claws, Bottle Shard, Thick Fur, Shadow Dash, Scavenger, Ki Burst; the bath and the Ki heal become
   survival tools
 - **Notes:** the first item with a real cost. Mask items still add masks but can't go past 2.
 
@@ -541,6 +546,9 @@ and Moon Mirror).*
 *(add notes here as you test: item, what felt off, idea)*
 
 ## Change log
+- **Dec 2026:** **auto-heal** replaces the Focus heal: Ki bar 100 (was 99), a full bar heals 1 mask (0.4 s after a
+  hit). Ki gain halved: hit 11 → 5.5, parry 20 → 10. Ki items halved: Inner Ki +75% → +35%, Scavenger orb 15 → 8,
+  Rummage orb 20 → 10, Cursed Mask 10 → 5 per kill. **Ki Burst and Counter Stance shelved** (out of the pool).
 - **Dec 2:** notes: measured ~3 items/floor; movement abilities are pool items (new direction).
 - **Dec 2 (later):** base kit rework: the parry covers **every side** again and **blocks projectiles** (Mirror Shell
   now means "sends them back"). Slashing shots apart is the new Common **Arrow Cutter**. **Whirlwind Guard cut**.

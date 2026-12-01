@@ -128,7 +128,7 @@ def check(room, opening, gated=None):
         if P not in reach(st): issues.append(f'{d}: can\'t get back to the spawn from this door')
     # markers
     for (letter, x, y, ch, *_) in room.spawns:
-        if letter in 'knxvt': continue  # flyers (crows, nest, bat roost) and the Harvestman (on the back wall)
+        if letter in 'knxvtdl2': continue  # flyers (crows, nest, bat roost, moth, viper, woodpecker) and the Harvestman (on the back wall)
         # caterpillars spawn latched to the nearest surface: a marker against a wall or under a ceiling is fine (Nov 29)
         if letter == 'c' and any(room.g[y + dy][x + dx] in SOLID for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
                                  if 0 <= x + dx < room.W and 0 <= y + dy < room.H): continue

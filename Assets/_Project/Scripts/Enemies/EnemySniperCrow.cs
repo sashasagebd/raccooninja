@@ -31,7 +31,8 @@ namespace Raccooninja
         [SerializeField] private float aimTime = 1.0f;
         [Tooltip("How fast the aim line turns to follow you (degrees per second).")]
         [SerializeField] private float aimTurnSpeed = 65f;
-        [SerializeField] private float lockTime = 0.35f;
+        [Tooltip("Locked line before the bolt (Dec 2026 enemy review: 0.35 → 0.6, a longer lock flash).")]
+        [SerializeField] private float lockTime = 0.6f;
         [Tooltip("Pause after each shot before it aims again (Dec 2026: 0.6 → 1.4, more time between shots).")]
         [SerializeField] private float recoverTime = 1.4f;
         [SerializeField] private int shotsPerPerch = 2;

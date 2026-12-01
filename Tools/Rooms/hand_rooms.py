@@ -1,4 +1,4 @@
-"""Reachability check for the hand-painted rooms (Prefabs/Rooms/<area>/Finished/*.prefab), read straight from the prefab YAML.
+"""Reachability check for the hand-painted rooms (Prefabs/Rooms/<area>/Finished/**, Unused last), read straight from the prefab YAML.
 Run from Tools/Rooms:  python3 hand_rooms.py [--map] [prefab ...]
 Tilemaps (Solid, Hazards, Ropes; Decor and LockSpikes ignored) become the same letter grid the mock-up checker uses,
 then reach.check runs from the player spawn and reports surfaces you can't reach (an enemy spawned there would
@@ -142,9 +142,14 @@ def gated_doors(path):
 
 if __name__ == '__main__':
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
-    paths = args or sorted(glob.glob(os.path.join(ROOT, 'Assets/_Project/Prefabs/Rooms/*/Finished/*.prefab')) +
-                           glob.glob(os.path.join(ROOT, 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab')))  # (before the Nov 30 move)
+    # Finished and its subfolders (Dec 2026: Finished/Side, Finished/Unused); Unused rooms are checked too, listed last
+    paths = args or sorted(glob.glob(os.path.join(ROOT, 'Assets/_Project/Prefabs/Rooms/*/Finished/**/*.prefab'), recursive=True) +
+                           glob.glob(os.path.join(ROOT, 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab')),  # (before the Nov 30 move)
+                           key=lambda q: ('/Finished/Unused/' in q, q))
+    shown_unused = False
     for p in paths:
+        if '/Finished/Unused/' in p and not shown_unused:
+            shown_unused = True; print('--- Unused (off the floors):')
         r = HandRoom(p)
         r.spawns = []  # markers can sit at flyer heights; the unreachable-surface check covers walkers
         r.doors = []   # hand rooms hold every door slot (the unused ones get blockers), so only check surfaces

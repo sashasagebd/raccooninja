@@ -43,11 +43,14 @@ namespace Raccooninja
 
         // asleep: touching it doesn't hurt
         protected override bool ContactDamageActive => false;
+        // asleep: it doesn't notice you from afar; it wakes up close (wakeRange) or when the room is alerted
+        protected override bool CanNotice => false;
 
         protected override Vector2 Think(Vector2 v, float now)
         {
             if (burst) return Vector2.zero;
-            if (wakeAt < 0f && player && DistanceToPlayer < wakeRange && CanSeePlayer()) Wake(now);
+            // Dec 2026: any enemy in the room noticing you (or the fight's wake-up timer) wakes the swarm too
+            if (wakeAt < 0f && (IsAlerted || player && DistanceToPlayer < wakeRange && CanSeePlayer())) Wake(now);
             if (wakeAt >= 0f && now >= wakeAt) Burst();
             return Vector2.zero;
         }
@@ -56,6 +59,7 @@ namespace Raccooninja
         {
             if (wakeAt >= 0f) return;
             wakeAt = now + wakeTell;
+            BecomeAlerted(spread: true); // woken up close: the rest of the room notices too
             PlayAnim("wake");
             Sound("telegraph", 0.6f, 2.2f); // squeak
         }

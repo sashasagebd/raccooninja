@@ -20,6 +20,9 @@ namespace Raccooninja
     /// <para>Solid ramps (Dec 2026, "Slope" layer wedges) are surfaces too: its normal follows the ramp, it turns onto a
     /// wall or ramp at any angle, and at a sharp edge that isn't a tile corner it turns back. Jump-through stair ramps it
     /// ignores (as before).</para>
+    ///
+    /// <para>Hunting (Dec 2026 enemy review): once alerted, if you're more than a tile behind it along its surface, it
+    /// turns around (at most once a second), so it creeps toward you instead of looping away. The Acorn Weevil too.</para>
     /// </summary>
     public class EnemyCrawler : EnemyBase
     {
@@ -36,6 +39,10 @@ namespace Raccooninja
         [SerializeField] private float regrabDelay = 0.35f;
         [Tooltip("How fast the body turns to a new surface (degrees per second).")]
         [SerializeField] private float turnSpeed = 900f;
+        [Tooltip("Alerted: turns around when you're this far behind it along its surface (Dec 2026).")]
+        [SerializeField] private float huntTurnDistance = 1f;
+        [Tooltip("At most one hunting turn per this many seconds (and none this soon after a dead end turned it).")]
+        [SerializeField] private float huntTurnCooldown = 1f;
 
         [Header("Ceiling drop")]
         [Tooltip("Drops when the player is at most this far below it...")]
@@ -56,7 +63,7 @@ namespace Raccooninja
         protected Vector2 normal = Vector2.up; // points away from the surface it's on
         private Vector2 cornerPivot, cornerFrom, cornerTo;
         private float cornerT;
-        private float regrabAt, crawlProgressAt, windupEnd, nextDropAt;
+        private float regrabAt, crawlProgressAt, windupEnd, nextDropAt, nextHuntTurnAt;
         private Vector2 crawlProgressPos;
         private readonly RaycastHit2D[] hits = new RaycastHit2D[6];
         private ContactFilter2D solidFilter;
@@ -161,6 +168,15 @@ namespace Raccooninja
                         n = normal; t = Tangent;
                     }
 
+                    // hunting: you're behind it along the surface → turn and creep toward you
+                    if (IsAlerted && player && !IsBlind && now >= nextHuntTurnAt &&
+                        Vector2.Dot(PlayerCenter - pos, t) < -huntTurnDistance)
+                    {
+                        Face(-facing);
+                        t = Tangent;
+                        nextHuntTurnAt = now + huntTurnCooldown;
+                    }
+
                     if (CanDrop(now))
                     {
                         mode = Mode.DropWindup;
@@ -179,7 +195,7 @@ namespace Raccooninja
                     }
 
                     Vector2 next = pos + t * step;
-                    if (OutsideRoom(next)) { Face(-facing); break; } // safety net: never leave its room
+                    if (OutsideRoom(next)) { TurnBack(now); break; } // safety net: never leave its room
 
                     // outer corner: no surface under the next spot → swing around the edge onto the face below it
                     bool axis = Mathf.Abs(n.x) < 0.01f || Mathf.Abs(n.y) < 0.01f;
@@ -191,7 +207,7 @@ namespace Raccooninja
                         if (onPlank || !axis || !Cast(under0, -t, step + 0.6f, out RaycastHit2D face) || face.collider.usedByEffector ||
                             Vector2.Angle(face.normal, t) > 5f)
                         {
-                            Face(-facing); // a plank end, or nothing to curl onto: turn around
+                            TurnBack(now); // a plank end, or nothing to curl onto: turn around
                             break;
                         }
                         cornerPivot = next - n * hh - t * face.distance;
@@ -215,6 +231,13 @@ namespace Raccooninja
             float target = Mathf.Atan2(-look.x, look.y) * Mathf.Rad2Deg; // local up = the surface normal
             rb.MoveRotation(Mathf.MoveTowardsAngle(rb.rotation, target, turnSpeed * Dt));
             return Vector2.zero;
+        }
+
+        /// <summary>A dead end turned it: no hunting turn back toward it for a while (or it would pace at the edge).</summary>
+        private void TurnBack(float now)
+        {
+            Face(-facing);
+            nextHuntTurnAt = now + huntTurnCooldown * 1.5f;
         }
 
         /// <summary>On a ceiling, the player below within reach, nothing in between, on screen.</summary>

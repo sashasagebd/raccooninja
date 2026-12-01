@@ -37,6 +37,14 @@ ENEMIES = {
     'DustwingMoth':       ('d', 'Air', 0, 1.0, 0, True),      # must pogo: hovers over your head (Canopy, Dec 2026)
     'VineViper':          ('l', 'Air', 0, 1.0, 0, True),      # hangs under a ceiling, strikes ~3.5 (Canopy, Dec 2026)
     'CicadaShrieker':     ('a', 'Platform', 2, 1.0, 0, False), # rooted; shriek ring 4.5 (Canopy, Dec 2026)
+    # digits (Dec 2026): the letters ran out
+    'ShrikeDuelist':      ('1', 'Any', 3, 1.0, 4.5, False),
+    'WoodpeckerSentinel': ('2', 'Air', 0, 1.0, 0, True),      # clings to walls between moves
+    'AssassinBug':        ('3', 'Any', 3, 1.0, 4.0, False),
+    'StagGladiator':      ('4', 'Floor', 5, 1.4, 2.0, False),
+    'MoleCricket':        ('5', 'Floor', 8, 1.0, 0, False),   # burrows; its ground wave runs along the floor
+    'ToadShaman':         ('6', 'Any', 3, 1.0, 3.0, False),
+    'AcornWeevil':        ('7', 'Platform', 2, 1.0, 0, False),
 }
 BY_LETTER = {v[0]: k for k, v in ENEMIES.items()}
 TRUNK_ONLY = {'PillbugRoller', 'HeartwoodBorer', 'AmberSlug'}
@@ -45,20 +53,22 @@ CANOPY_UNLOCK = {'RoninRat': 1, 'CaterpillarCrawler': 1, 'CrowBomber': 1, 'Termi
                  'LeafMantis': 2, 'BarkBeetle': 2, 'SniperCrow': 2, 'BatRoost': 2, 'TongueFrog': 2,
                  'Harvestman': 2, 'ShellbackSnail': 2,
                  'WeaverSpider': 3, 'QuillBrute': 3, 'WaspNest': 3, 'FlyingSquirrel': 3, 'BurrHedgehog': 3,
-                 'VineViper': 1, 'DustwingMoth': 2, 'CicadaShrieker': 3}
+                 'VineViper': 1, 'DustwingMoth': 2, 'CicadaShrieker': 3,
+                 'AcornWeevil': 2, 'ToadShaman': 2, 'WoodpeckerSentinel': 2, 'ShrikeDuelist': 3, 'AssassinBug': 3}
 
 
 # Roots floor unlocks (Nov 30; GreyboxSetup.AssignEnemyPools): Floor_7 = Roots 1 … Floor_9 = Roots 3
 ROOTS_UNLOCK = {'CaveCricket': 1, 'Earthworm': 1, 'RoninRat': 1, 'CaterpillarCrawler': 1, 'BatRoost': 1, 'Harvestman': 1,
                 'RatKing': 2, 'WeaverSpider': 2, 'TermiteSoldier': 2, 'PillbugRoller': 2,
-                'QuillBrute': 3, 'ShellbackSnail': 3, 'TongueFrog': 3}
-ROOTS_ONLY = {'RatKing', 'CaveCricket', 'Earthworm'}
+                'QuillBrute': 3, 'ShellbackSnail': 3, 'TongueFrog': 3, 'MoleCricket': 2}
+ROOTS_ONLY = {'RatKing', 'CaveCricket', 'Earthworm', 'MoleCricket'}
 
 # Trunk floor unlocks (Dec 2; GreyboxSetup.AssignEnemyPools): the outcrop regulars count from Trunk 1 (a floor's
 # unlocked list is its inside + outside pools)
 TRUNK_UNLOCK = {'TermiteSoldier': 1, 'BarkBeetle': 1, 'SporePuff': 1, 'RoninRat': 1, 'AmberSlug': 1, 'HeartwoodBorer': 1,
                 'CrowBomber': 1, 'CaterpillarCrawler': 1, 'WeaverSpider': 1, 'LeafMantis': 1, 'SniperCrow': 1,
-                'FlyingSquirrel': 1, 'PillbugRoller': 2, 'ShellbackSnail': 2, 'QuillBrute': 3, 'WaspNest': 3}
+                'FlyingSquirrel': 1, 'PillbugRoller': 2, 'ShellbackSnail': 2, 'QuillBrute': 3, 'WaspNest': 3,
+                'StagGladiator': 2, 'AssassinBug': 2}
 
 
 def sets_of(room):

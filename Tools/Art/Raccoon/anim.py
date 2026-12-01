@@ -142,6 +142,110 @@ LEGS_CLIMB_B = at(["..............dd..ddd", "..............dd.dd", "............
 ANIMS.append(('climb', [(frame(LEGS_CLIMB_A, SCARF_DOWN, ARM_CLIMB_HIGH, (0, 0), (0, -1), tailp=TAIL_DOWN, blade_layer=True, arm_dy=-7), 0.12),
                         (frame(LEGS_CLIMB_B, SCARF_DOWN, ARM_CLIMB_LOW, (0, 1), (0, 0), tailp=TAIL_DOWN, blade_layer=True, arm_dy=-2), 0.12)], True))
 
+# ---------------------------------------------------------------- sprint (Dec 2026): ninja run
+# Torso leans forward (sheared), head low and forward, both arms trailing straight back, long stride, scarf streaming.
+PAL['b'] = (139, 94, 60); PAL['B'] = (92, 60, 40)   # shield wood light / dark
+
+def shear(layer, pivot, k):
+    """Shift each canvas row above `pivot` forward by (pivot - y) * k pixels (a lean)."""
+    for Y in range(pivot):
+        d = int(round((pivot - Y) * k))
+        if d: layer[Y] = [None] * d + layer[Y][:W - d]
+
+LEGS_SPRINT = [
+    at(["...........ddddddddd", "........ddd.........dd", ".......pp............dd", ".....................ppp"], 19),   # reach
+    at(["..............dddddd", "..............dd..ddd", ".............dd....pp", "............ppp"], 19),              # pass
+    at(["............dddddddd", ".........dddd.......dd", "........pp...........dd", "....................ppp"], 19),     # reach
+    at(["..............dddddd", "...............dd.dddd", "..............ppp...pp", ""], 19),                      # pass
+]
+SCARF_STREAM = [at(["...RRrr", ".RRrrrrRRr", "......RRrrrRRrrrrrrrrrrrrrr", "............RRRrrrrrrrrrrrR"], 8),
+                at([".", "RRRrrrr", "....RRrrrRRRrrrrrrrrrrrrrrr", "............RRRrrrrrrrrrrrR"], 8)]
+
+def line(layer, a, b, ch, thick=2, dx=0, dy=0):
+    n = max(abs(b[0] - a[0]), abs(b[1] - a[1])) * 2 + 1
+    for i in range(n + 1):
+        t = i / n; x = round(a[0] + (b[0] - a[0]) * t); y = round(a[1] + (b[1] - a[1]) * t)
+        for k in range(thick):
+            X, Y = X0 + x + dx, Y0 + y + k + dy
+            if 0 <= X < W and 0 <= Y < H: layer[Y][X] = ch
+
+def sprint_frame(i):
+    bob = [0, -1, 0, -1][i]; sway = [0, 1, 0, -1][i]
+    L = {n: blank() for n in ('Tail', 'Legs', 'Body', 'Head', 'Scarf', 'Blade')}
+    L['Tail'] = tail((-6, 8 + sway), (2, 13), dy=bob)
+    stamp(L['Legs'], LEGS_SPRINT[i], 0, 0)
+    line(L['Legs'], (20, 14), (9, 17 - sway), 'p', dy=bob)                   # far arm, behind the body
+    L['Legs'][Y0 + 17 - sway + bob][X0 + 8] = 'p'
+    stamp(L['Body'], BODY, 1, bob)
+    shear(L['Body'], Y0 + 19 + bob, 0.5)
+    stamp(L['Head'], eyes(HEAD, 'squint'), 5, 3 + bob)
+    stamp(L['Scarf'], SCARF_STREAM[i % 2], 5, 3 + bob)
+    arm = blank()                                                            # near arm, straight back, own outline
+    line(arm, (22, 15), (8, 19 + sway), 'g', dy=bob)
+    line(arm, (22, 16), (9, 20 + sway), 'd', thick=1, dy=bob)
+    line(arm, (7, 19 + sway), (6, 19 + sway), 'p', dy=bob)                  # paw
+    edge = outline_layer([arm])
+    for Y in range(H):
+        for X in range(W):
+            if edge[Y][X] and X < X0 + 21: L['Blade'][Y][X] = 'o'
+            if arm[Y][X]: L['Blade'][Y][X] = arm[Y][X]
+    L['Outline'] = outline_layer([L[n] for n in ('Tail', 'Legs', 'Body', 'Head', 'Scarf', 'Blade')])
+    return L
+
+ANIMS.append(('sprint', [(sprint_frame(i), 0.07) for i in range(4)], True))
+
+# ---------------------------------------------------------------- parry (Dec 2026): facing the screen behind a shield
+HEAD_FRONT = [
+    ".dd.........dd.",
+    ".dgg.......ggd.",
+    ".ggggggggggggg.",
+    "ggggggglggggggg",
+    "gggggglllgggggg",
+    "gmmmmmlllmmmmmg",
+    "mmwwmmmlmmmwwmm",
+    "mmwnmmlllmmnwmm",
+    "gmmmmlllllmmmmg",
+    "ggllllnnnllllgg",
+    ".gglllllllllgg.",
+]
+SCARF_FRONT = at(["..rrrrrrrrrrr..", "..RrrrrrrrrrR..", "..Rr", "..R"], 11)
+BODY_FRONT = at(["..ggglllllggg..", ".gggglllllgggg.", ".ggggllllllggg.", ".dggglllllgggd.", "..dgggggggggd..", "...ddgggggdd..."], 13)
+LEGS_FRONT = at(["...dd.......dd", "..dd.........dd", ".ppp.........ppp"], 19)
+
+def shield(cx, cy, r, glint):
+    L = blank()
+    for y in range(-r - 1, r + 2):
+        for x in range(-r - 1, r + 2):
+            d = (x * x + y * y) ** 0.5
+            if d > r + 0.3: continue
+            if d > r - 1.2: c = 'k' if (x + y < -5) else 'K'          # metal rim, lit top-left
+            elif d < 1.6: c = 'r'                                       # boss
+            elif d < 2.6: c = 'R'
+            else: c = 'B' if x % 3 == 0 else 'b'                         # planks
+            X, Y = X0 + cx + x, Y0 + cy + y
+            if 0 <= X < W and 0 <= Y < H: L[Y][X] = c
+    if glint:
+        gx, gy = X0 + cx + r - 2, Y0 + cy - r + 1
+        for (dx, dy) in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2)):
+            if 0 <= gx + dx < W and 0 <= gy + dy < H: L[gy + dy][gx + dx] = 'w'
+    return L
+
+def parry_frame(glint, dy):
+    L = {n: blank() for n in ('Tail', 'Legs', 'Body', 'Head', 'Scarf', 'Blade')}
+    L['Tail'] = tail((3, 7 + dy), (2, 19), hip=(14.0, 18.0))
+    stamp(L['Legs'], LEGS_FRONT, 12, 0)
+    stamp(L['Body'], BODY_FRONT, 12, dy)
+    stamp(L['Head'], HEAD_FRONT, 12, dy)
+    stamp(L['Scarf'], SCARF_FRONT, 12, dy)
+    L['Blade'] = shield(20, 16 + dy, 6, glint)
+    for (x, y) in ((13, 15), (14, 15), (13, 16), (14, 16), (26, 15), (27, 15), (26, 16), (27, 16)):  # paws on the rim
+        L['Blade'][Y0 + y + dy][X0 + x] = 'g' if y == 15 else 'd'
+    L['Outline'] = outline_layer([L[n] for n in ('Tail', 'Legs', 'Body', 'Head', 'Scarf', 'Blade')])
+    return L
+
+for k, (tag, fr, loop) in enumerate(ANIMS):
+    if tag == 'parry': ANIMS[k] = ('parry', [(parry_frame(False, 1), 0.05), (parry_frame(True, 0), 0.1), (parry_frame(False, 0), 0.1)], True)
+
 ORDER = ['Outline', 'Tail', 'Legs', 'Body', 'Head', 'Scarf', 'Blade']
 
 def merged(L):

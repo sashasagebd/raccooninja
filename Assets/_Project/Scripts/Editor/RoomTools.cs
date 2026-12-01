@@ -31,6 +31,39 @@ namespace Raccooninja.EditorTools
             b == RoomBiome.Roots ? f.isRoots : !f.isRoots && (b == RoomBiome.Canopy ? !f.useTrunkZones : f.useTrunkZones);
         public static string FinishedDir(RoomBiome b) => $"{RoomsRoot}/{AreaOf(b)}/Finished";
         public static string MockupDirFor(RoomBiome b) => $"{RoomsRoot}/{AreaOf(b)}/Mockups";
+        /// <summary>Dec 2026: <c>Finished/Side</c> holds side rooms (start, treasure, shop, bath, secret, boss arenas): only
+        /// tidier, their Types still decide where they go. <c>Finished/Unused</c> rooms are shelved (off every floor), set
+        /// from the folder by <see cref="FinishedRoomSync"/>.</summary>
+        public static string SideDir(RoomBiome b) => $"{FinishedDir(b)}/Side";
+        public static string UnusedDir(RoomBiome b) => $"{FinishedDir(b)}/Unused";
+        public static bool IsFinishedPath(string path) => path.Contains("/Finished/") || path.StartsWith(OldHandDir + "/");
+        public static bool IsUnusedPath(string path) => path.Contains("/Finished/Unused/");
+        public static bool IsSidePath(string path) => path.Contains("/Finished/Side/");
+        private const RoomTypeMask SideTypes = RoomTypeMask.Start | RoomTypeMask.Treasure | RoomTypeMask.Shop |
+                                               RoomTypeMask.Bath | RoomTypeMask.Secret | RoomTypeMask.Boss;
+        /// <summary>Only ever a start, treasure, shop, bath, secret or boss room (never a fight or the exit).</summary>
+        public static bool IsSideRoom(RoomTemplate2 room) =>
+            room && room.allowedTypes != RoomTypeMask.None && (room.allowedTypes & ~SideTypes) == 0;
+        /// <summary>Boss arenas stay shelved wherever they are: the boss floors use them through their Boss Arena field.</summary>
+        public static bool IsBossOnly(RoomTemplate2 room) => room && room.allowedTypes == RoomTypeMask.Boss;
+        /// <summary>Where a finished room lives when it's in use: Side for side rooms, else Finished.</summary>
+        public static string InUseDirFor(RoomTemplate2 room, RoomBiome b) => IsSideRoom(room) ? SideDir(b) : FinishedDir(b);
+        /// <summary>Is there a room with this name anywhere under the area's Finished folder (subfolders too)?</summary>
+        public static bool FinishedRoomExists(string name, RoomBiome b)
+        {
+            string dir = FinishedDir(b);
+            return Directory.Exists(dir) && Directory.GetFiles(dir, name + ".prefab", SearchOption.AllDirectories).Length > 0;
+        }
+        /// <summary>Move a room prefab into a folder (made if missing), keeping its ID so floors keep their references.</summary>
+        public static bool MoveRoom(string path, string toDir)
+        {
+            EnsureFolder(toDir);
+            string to = $"{toDir}/{Path.GetFileName(path)}";
+            if (to == path) return false;
+            string err = AssetDatabase.MoveAsset(path, to);
+            if (!string.IsNullOrEmpty(err)) { Debug.LogWarning($"Couldn't move {path}: {err}"); return false; }
+            return true;
+        }
         /// <summary>Before Reorganize Room Folders (still searched so nothing goes missing).</summary>
         public const string OldHandDir = "Assets/_Project/Prefabs/RoomsV2/Hand", OldMockupDir = "Assets/_Project/Prefabs/RoomsV2/Mockups";
         /// <summary>Every folder holding hand-made-style rooms (baked, registered and tested the same way).</summary>
@@ -398,6 +431,7 @@ namespace Raccooninja.EditorTools
         {
             var stage = PrefabStageUtility.GetCurrentPrefabStage();
             if (stage != null) StageUtility.GoToMainStage(); // close an open room first (it's auto-saved)
+            FinishedRoomSync.Sync(log: false); // shelved from the folders first, so Unused rooms stay off the floors
             int rooms = 0, notes = 0;
             foreach (string guid in AssetDatabase.FindAssets("t:Prefab", ExistingHandDirs))
             {
@@ -1062,7 +1096,50 @@ namespace Raccooninja.EditorTools
             Debug.Log($"Room folders: moved {moved} rooms into {RoomsRoot}/<area>/Finished|Mockups, deleted {deleted} old greybox rooms.");
         }
 
-        private static void EnsureFolder(string path)
+        /// <summary>
+        /// Dec 2026, one-time tidy (safe to run again): makes <c>Finished/Side</c> and <c>Finished/Unused</c> in every area,
+        /// moves finished rooms that are shelved into Unused (boss arenas excepted) and side-only rooms into Side, and
+        /// offers to delete mock-ups that also exist under Finished (they'd be on the floors twice).
+        /// </summary>
+        [MenuItem("Raccooninja/Room Tools/Sort Room Folders", priority = 22)]
+        public static void SortRoomFolders()
+        {
+            if (PrefabStageUtility.GetCurrentPrefabStage() != null) StageUtility.GoToMainStage();
+            foreach (string a in Areas)
+            {
+                EnsureFolder($"{RoomsRoot}/{a}/Finished/Side");
+                EnsureFolder($"{RoomsRoot}/{a}/Finished/Unused");
+            }
+            int toUnused = 0, toSide = 0;
+            var dupes = new List<string>();
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", ExistingHandDirs))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                var hand = go ? go.GetComponent<HandRoom>() : null;
+                var room = go ? go.GetComponent<RoomTemplate2>() : null;
+                if (hand == null || room == null) continue;
+                if (!IsFinishedPath(path))
+                {
+                    if (path.StartsWith(MockupDirFor(hand.biome) + "/") && FinishedRoomExists(go.name, hand.biome)) dupes.Add(path);
+                    continue;
+                }
+                if (IsUnusedPath(path)) continue;
+                if (hand.shelved && !IsBossOnly(room)) { if (MoveRoom(path, UnusedDir(hand.biome))) toUnused++; }
+                else if (IsSideRoom(room) && !IsSidePath(path)) { if (MoveRoom(path, SideDir(hand.biome))) toSide++; }
+            }
+            int deleted = 0;
+            if (dupes.Count > 0 && EditorUtility.DisplayDialog("Mock-ups already finished",
+                    "These mock-ups also exist under Finished, so they're on the floors twice. Delete the mock-up copies?\n\n" +
+                    string.Join("\n", dupes.Select(Path.GetFileNameWithoutExtension)), "Delete mock-up copies", "Keep"))
+                foreach (string d in dupes) if (AssetDatabase.DeleteAsset(d)) deleted++;
+            AssetDatabase.SaveAssets();
+            FinishedRoomSync.Sync(log: true);
+            Debug.Log($"Room folders sorted: {toUnused} shelved room(s) → Unused, {toSide} side room(s) → Side, " +
+                      $"{deleted} duplicate mock-up(s) deleted.");
+        }
+
+        internal static void EnsureFolder(string path)
         {
             if (AssetDatabase.IsValidFolder(path)) return;
             string parent = Path.GetDirectoryName(path).Replace('\\', '/');

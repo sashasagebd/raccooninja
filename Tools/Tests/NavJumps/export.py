@@ -8,12 +8,15 @@ sys.path.insert(0, ROOMS)
 from hand_rooms import HandRoom
 
 out = []
+# hand rooms: Finished and its subfolders (Dec 2026: Side, Unused)
+hand = sorted(glob.glob(os.path.join(HERE, '..', '..', '..', 'Assets/_Project/Prefabs/Rooms/*/Finished/**/*.prefab'), recursive=True) +
+              glob.glob(os.path.join(HERE, '..', '..', '..', 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab')))
+moved = {os.path.splitext(os.path.basename(p))[0] for p in hand}   # mock-ups moved to Finished: use the painted version
 for f in ('rooms.json', 'rooms2.json'):
     for r in json.load(open(os.path.join(ROOMS, f))):
-        if r.get('shelved'): continue
+        if r.get('shelved') or r['name'] in moved: continue
         out.append((r['name'], r['rows']))
-for p in sorted(glob.glob(os.path.join(HERE, '..', '..', '..', 'Assets/_Project/Prefabs/Rooms/*/Finished/*.prefab')) +
-               glob.glob(os.path.join(HERE, '..', '..', '..', 'Assets/_Project/Prefabs/RoomsV2/Hand/*.prefab'))):
+for p in hand:
     h = HandRoom(p)
     out.append((h.name, h.rows()))
 for name, rows in out:

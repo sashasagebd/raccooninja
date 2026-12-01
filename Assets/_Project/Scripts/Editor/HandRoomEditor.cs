@@ -337,10 +337,11 @@ namespace Raccooninja.EditorTools
             if (src) return AssetDatabase.GetAssetPath(src);
             // a runtime copy made by RoomTester isn't linked; find it by name
             string name = hand.gameObject.name.Replace("(Clone)", "").Trim();
-            foreach (string dir in RoomTools.HandDirs)
+            foreach (string dir in RoomTools.HandDirs) // subfolders too (Finished/Side, Finished/Unused)
             {
-                string guess = $"{dir}/{name}.prefab";
-                if (System.IO.File.Exists(guess)) return guess;
+                if (!System.IO.Directory.Exists(dir)) continue;
+                var hits = System.IO.Directory.GetFiles(dir, name + ".prefab", System.IO.SearchOption.AllDirectories);
+                if (hits.Length > 0) return hits[0].Replace('\\', '/');
             }
             return "";
         }

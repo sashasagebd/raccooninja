@@ -4,14 +4,14 @@ namespace Raccooninja
 {
     /// <summary>
     /// CURSED MASK (Legendary, General, risk/reward). Max masks are capped at 2 for the rest of the run (whatever else
-    /// you own), slash damage is doubled (on top of everything), and every kill restores 10 Ki. The stat side lives in
+    /// you own), slash damage is doubled (on top of everything), and every kill restores 5 Ki. The stat side lives in
     /// PlayerStats (cap) and PlayerCombat (×2); this effect gives the Ki and the look: dark purple wisps rising off the
     /// raccoon's head.
     /// </summary>
     [CreateAssetMenu(menuName = "Raccooninja/Effects/Cursed Mask", fileName = "Effect_CursedMask")]
     public class CursedMaskEffect : UpgradeEffect
     {
-        public float kiPerKill = 10f;
+        public float kiPerKill = 5f; // Dec 2026: halved (was 10) with the auto-heal
 
         private class RuntimeState { public float nextWisp; }
 

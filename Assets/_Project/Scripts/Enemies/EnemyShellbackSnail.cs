@@ -9,6 +9,8 @@ namespace Raccooninja
     /// you get behind it, so the face is never easy to reach. It crawls leaving a slime trail that slows you.
     /// When you're in front of it and close, it jabs with its head (yellow tell, <b>parryable</b>). A parried jab stuns it
     /// and the shell stops blocking: ×2 damage from any side. Item effects (Claw Wave, lightning…) aren't blocked.
+    /// <para>Hunting (Dec 2026 enemy review): alerted, it creeps toward you along its own ledge even when you're above or
+    /// below it, and waits at the ledge's edge (or a wall) instead of turning back when you're past it.</para>
     /// </summary>
     public class EnemyShellbackSnail : EnemyBase, IParryable
     {
@@ -132,15 +134,23 @@ namespace Raccooninja
             switch (state)
             {
                 case State.Crawl:
-                    if (!GroundAhead() || WallAhead()) Face(-facing);
-                    v.x = facing * crawlSpeed;
-                    if (player && IsAlerted)
+                {
+                    bool hunting = player && IsAlerted;
+                    bool blocked = !GroundAhead() || WallAhead();
+                    // hunting and you're past the edge: wait there facing you (turning back would just pace)
+                    bool waitAtEdge = blocked && hunting && Mathf.Sign(ToPlayer.x) == facing;
+                    if (blocked && !waitAtEdge) Face(-facing);
+                    v.x = waitAtEdge ? 0f : facing * crawlSpeed;
+                    if (hunting)
                     {
                         Vector2 to = ToPlayer;
                         bool level = Mathf.Abs(to.y) < 2.5f;
                         bool inFront = Mathf.Sign(to.x) == facing;
-                        // you got behind it: it turns to face you a moment later
-                        if (level && !inFront && Mathf.Abs(to.x) < 7f)
+                        // you got behind it: it turns to face you a moment later. On another level too (Dec 2026), as long
+                        // as you're clearly to one side (not just pogoing its shell)
+                        bool behind = !inFront && (level ? Mathf.Abs(to.x) < 7f
+                                                         : Mathf.Abs(to.x) > 1.2f && Mathf.Abs(to.x) < 10f && Mathf.Abs(to.y) < 8f);
+                        if (behind)
                         {
                             if (behindSince < 0f) behindSince = now;
                             if (now - behindSince >= ReactionDelay(behindTurnDelay)) { StartTurn(now); break; }
@@ -157,6 +167,7 @@ namespace Raccooninja
                     }
                     if (now >= nextTurnAt) StartTurn(now);
                     break;
+                }
 
                 case State.Turn:
                     v.x = Mathf.MoveTowards(v.x, 0f, 20f * Dt);

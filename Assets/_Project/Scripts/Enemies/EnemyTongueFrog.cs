@@ -4,9 +4,10 @@ namespace Raccooninja
 {
     /// <summary>
     /// TONGUE FROG (Canopy floor 2+, Nov 29). Sits on planks and ledges and hops to keep its distance. When you're in
-    /// reach (about level with it) its throat swells and flashes RED (unparryable), then its tongue shoots out in a
+    /// reach (any angle since the Dec 2026 enemy review: above, below or level) its throat swells and flashes RED (unparryable), then its tongue shoots out in a
     /// straight line. Caught: it reels you in and bites (1 mask). Dodge the lash (step out of line, jump, dash with
-    /// invulnerability); while you're being reeled in, hitting the frog makes it let go.
+    /// invulnerability); while you're being reeled in, hitting the frog makes it let go. A grab from below or above
+    /// reels you to its mouth just the same, so a platform over it isn't a safe spot.
     /// Idea, not built: slashing the tongue mid-lash cuts it short.
     /// </summary>
     public class EnemyTongueFrog : EnemyBase
@@ -20,8 +21,6 @@ namespace Raccooninja
 
         [Header("Tongue")]
         [SerializeField] private float tongueRange = 6.5f;
-        [Tooltip("Only lashes when you're within this height of its mouth.")]
-        [SerializeField] private float tongueHeight = 2.2f;
         [SerializeField] private float windupTime = 0.6f;
         [SerializeField] private float lashSpeed = 26f;
         [SerializeField] private float retractSpeed = 30f;
@@ -86,7 +85,7 @@ namespace Raccooninja
                     if (!player || !(Sees || IsAlerted)) break;
                     FacePlayer();
                     Vector2 to = (Vector2)player.position + Vector2.up * 0.5f - Mouth;
-                    bool inReach = Mathf.Abs(to.x) <= tongueRange && Mathf.Abs(to.y) <= tongueHeight;
+                    bool inReach = to.sqrMagnitude <= tongueRange * tongueRange; // any angle (Dec 2026; was ±2.2 high)
                     if (IsGrounded && inReach && now >= nextLashAt && CanShootPlayer() && AttackTokens.TryRanged(this))
                     {
                         state = State.Windup;

@@ -72,8 +72,9 @@ class Run:
         end = next((e for e in reversed(events) if e["ev"] == "run_end"), None)
         self.seed = start.get("seed", "?")
         self.date = start.get("date", "?")
-        self.focus_cost = start.get("focus_cost", 66)
         self.ki_max = start.get("ki_max", 99)
+        # old logs (Focus heal) had a focus_cost; since the Dec 2026 auto-heal a full bar is the heal
+        self.focus_cost = start.get("focus_cost", self.ki_max)
         self.result = end["result"] if end else "unfinished (no run_end: crashed or still open)"
         self.time = end["time"] if end else (events[-1]["t"] if events else 0)
         self.revives = end.get("revives", 0) if end else sum(1 for e in events if e["ev"] == "revive")
@@ -170,8 +171,10 @@ def analyse(runs):
                     rooms[room].heals += e.get("n", 1)
                 if not e.get("focus"):
                     other_heals += e.get("n", 1)
-            elif ev == "focus":
+            elif ev in ("focus", "ki_heal"):
                 focus["done"] += 1
+                if ev == "ki_heal":
+                    other_heals -= 1  # its "heal" line counted it as other
             elif ev == "focus_cancel":
                 focus["cancelled"] += 1
             elif ev == "sample":
@@ -276,9 +279,9 @@ def report(runs):
     ready = sum(s.ki_ready_hurt for s in a["floors"].values())
     full = sum(s.ki_full_hurt for s in a["floors"].values())
     heals = sum(s.heals for s in a["floors"].values())
-    print(f"  masks healed {heals} (Focus heals {a['focus']['done']}, other {a['other_heals']}), "
+    print(f"  masks healed {heals} (Ki heals {a['focus']['done']}, other {a['other_heals']}), "
           f"Focus cancelled {a['focus']['cancelled']}")
-    print(f"  time below max masks {fmt_t(hurt)}; of that with Ki for a Focus {fmt_t(ready)}"
+    print(f"  time below max masks {fmt_t(hurt)}; of that with Ki for a heal {fmt_t(ready)}"
           f" ({100 * ready / hurt:.0f}%), with Ki full {fmt_t(full)}" if hurt else "  never below max masks")
     for f in sorted(a["floors"]):
         s = a["floors"][f]

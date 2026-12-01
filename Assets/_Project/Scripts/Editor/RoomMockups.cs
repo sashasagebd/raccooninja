@@ -47,6 +47,9 @@ namespace Raccooninja.EditorTools
             ['j'] = "RatKing", ['i'] = "CaveCricket", ['z'] = "Earthworm", ['t'] = "Harvestman", // Roots (Nov 30)
             ['o'] = "BurrHedgehog", // Canopy anti-pogo (Dec 2026)
             ['d'] = "DustwingMoth", ['l'] = "VineViper", ['a'] = "CicadaShrieker", // Canopy jobs (Dec 2026)
+            // digits (Dec 2026): the letters ran out
+            ['1'] = "ShrikeDuelist", ['2'] = "WoodpeckerSentinel", ['3'] = "AssassinBug", ['4'] = "StagGladiator",
+            ['5'] = "MoleCricket", ['6'] = "ToadShaman", ['7'] = "AcornWeevil",
         };
         private const string EnemyPrefabDir = "Assets/_Project/Prefabs";
 
@@ -2071,6 +2074,411 @@ namespace Raccooninja.EditorTools
                     "================================================",
                 },
             },
+            new Spec
+            {
+                Name = "Mock_DuelBranch", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Canopy,
+                Idea = "duel branch: an open floor for a one-on-one; low perches to reset on, a high perch to drop from",
+                EnemyTypes = new[] { "RoninRat", "ShrikeDuelist", "AssassinBug" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Up, 0, 0, 1) },
+                Chances = new[] { ('3', 1.0f, "C", 1), ('r', 1.0f, "A", 2), ('r', 1.0f, "A", 1), ('3', 1.0f, "C", 1), ('1', 1.0f, "B", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#        ------        #",
+                    "#                      #",
+                    "#                      #",
+                    "#                 3    #",
+                    "#  ----          ----  #",
+                    "#                      #",
+                    "#                      #",
+                    "# P     r  R   31      #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_ViperEaves", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Canopy,
+                Idea = "viper eaves: vipers hang from low eaves on both sides, so fight on the floor between their strikes",
+                EnemyTypes = new[] { "VineViper", "RoninRat", "TongueFrog", "BurrHedgehog" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Up, 0, 0, 1) },
+                Chances = new[] { ('l', 1.0f, "A", 1), ('l', 1.0f, "B", 1), ('l', 1.0f, "A", 1), ('l', 1.0f, "C", 1), ('r', 1.0f, "A", 2), ('o', 1.0f, "C", 1), ('f', 1.0f, "B", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#BBBBBBB        BBBBBBB#",
+                    "#BBBBBBB        BBBBBBB#",
+                    "#BBBBBBB        BBBBBBB#",
+                    "#BBBBBBB        BBBBBBB#",
+                    "#   l              l   #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#          r           #",
+                    "#        ______        #",
+                    "#                      #",
+                    "# P   o    R      f    #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_MothGlade", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Canopy,
+                Idea = "moth glade: open air where moths hover over you; pogo them, but not while the hedgehog is under you",
+                EnemyTypes = new[] { "CaterpillarCrawler", "CrowBomber", "DustwingMoth", "ShellbackSnail", "BurrHedgehog" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 1), (Side.Up, 0, 0, 0) },
+                Chances = new[] { ('k', 1.0f, "A", 1), ('d', 1.0f, "C", 1), ('d', 1.0f, "C", 2), ('d', 1.0f, "B", 1), ('c', 1.0f, "A", 1), ('s', 1.0f, "B", 1), ('o', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#                      #",
+                    "#                      #",
+                    "#           k          #",
+                    "#       d       d      #",
+                    "#                      #",
+                    "#           d          #",
+                    "#       c              #",
+                    "#     -----            #",
+                    "#                   s  #",
+                    "#                 WWWWW#",
+                    "#                      #",
+                    "#             ---      #",
+                    "#                      #",
+                    "# P        Ro          #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_WoodpeckerWell", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Canopy,
+                Idea = "woodpecker well: bark columns hang from the ceiling; the woodpecker clings between moves, so hit it on the wall",
+                EnemyTypes = new[] { "TermiteSoldier", "CrowBomber", "WoodpeckerSentinel", "RoninRat", "CicadaShrieker" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Up, 0, 0, 1) },
+                Chances = new[] { ('k', 1.0f, "A", 1), ('2', 1.0f, "B", 1), ('2', 1.0f, "C", 1), ('a', 1.0f, "C", 1), ('e', 1.0f, "A", 1), ('r', 1.0f, "B", 2) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#      BB      BB      #",
+                    "#      BB      BB      #",
+                    "#      BB      BB      #",
+                    "#      BB  k   BB      #",
+                    "#      BB      BB      #",
+                    "#   2  BB      BB  2   #",
+                    "#      BB      BB      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#          a           #",
+                    "#         ____         #",
+                    "#                      #",
+                    "# P        R      r    #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_ShieldCourt", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Canopy,
+                Idea = "shield court: a toad shaman shields the brawler from a ledge; reach the toad, or break the shield first",
+                EnemyTypes = new[] { "RoninRat", "TermiteSoldier", "ToadShaman", "BarkBeetle", "QuillBrute" },
+                Doors = new[] { (Side.Left, 0, 0, 1), (Side.Right, 0, 0, 1), (Side.Up, 0, 0, 1) },
+                Chances = new[] { ('e', 1.0f, "A", 1), ('6', 1.0f, "C", 1), ('6', 1.0f, "B", 1), ('r', 1.0f, "A", 1), ('b', 1.0f, "B", 1), ('q', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#           e          #",
+                    "#        ------        #",
+                    "#                      #",
+                    "# P6                6  #",
+                    "#WWWWW            WWWWW#",
+                    "#                      #",
+                    "#                      #",
+                    "#     LL        LL     #",
+                    "#     LL   bq   LL     #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_GladiatorPit", Cells = new Vector2Int(1, 1), Biome = RoomBiome.TrunkInside,
+                Idea = "gladiator pit: thorns under both ledges, and the stag throws you toward the nearest thorns; get behind it",
+                EnemyTypes = new[] { "RoninRat", "AmberSlug", "StagGladiator", "TermiteSoldier" },
+                Doors = new[] { (Side.Left, 0, 0, 1), (Side.Right, 0, 0, 1), (Side.Up, 0, 0, 1) },
+                Chances = new[] { ('e', 1.0f, "C", 2), ('r', 1.0f, "A", 1), ('4', 1.0f, "B", 1), ('4', 1.0f, "C", 1), ('g', 1.0f, "A", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "# P                    #",
+                    "#WWWW              WWWW#",
+                    "#      e               #",
+                    "#     ___      ___     #",
+                    "#                      #",
+                    "#XXXX      r 4g    XXXX#",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_AssassinGallery", Cells = new Vector2Int(1, 1), Biome = RoomBiome.TrunkInside,
+                Idea = "assassin gallery: an upper walkway on two ropes; borers or assassin bugs, who blink in behind you",
+                EnemyTypes = new[] { "HeartwoodBorer", "AssassinBug", "ShellbackSnail" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Up, 0, 0, 0) },
+                Chances = new[] { ('s', 1.0f, "C", 1), ('3', 1.0f, "B", 1), ('h', 1.0f, "A", 1), ('3', 1.0f, "B", 1), ('h', 1.0f, "A", 1), ('3', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#          BB          #",
+                    "#          BB          #",
+                    "#          BB          #",
+                    "#          BB          #",
+                    "#                      #",
+                    "#                      #",
+                    "#   s             3    #",
+                    "#WWWWWWWW|    |WWWWWWWW#",
+                    "#        |    |        #",
+                    "#        |    |        #",
+                    "#        |    |        #",
+                    "#        |    |        #",
+                    "#        |    |        #",
+                    "# P   3  | R  |  3     #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_ResinRing", Cells = new Vector2Int(1, 1), Biome = RoomBiome.TrunkInside,
+                Idea = "resin ring: a floor split by the exit hole, a plank over it, perches above; snails or a brute hold the halves",
+                EnemyTypes = new[] { "AmberSlug", "TermiteSoldier", "ShellbackSnail", "RoninRat", "QuillBrute" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Down, 0, 0, 1) },
+                Chances = new[] { ('e', 1.0f, "C", 1), ('e', 1.0f, "A", 1), ('r', 1.0f, "B", 2), ('g', 1.0f, "A", 1), ('s', 1.0f, "B", 1), ('s', 1.0f, "B", 1), ('q', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#   e             e    #",
+                    "#  ----          ----  #",
+                    "#                      #",
+                    "#                      #",
+                    "#          r           #",
+                    "#        ______        #",
+                    "#                      #",
+                    "# P  s            q    #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_BorerHeart", Cells = new Vector2Int(1, 1), Biome = RoomBiome.TrunkInside,
+                Idea = "borer heart: a bark column hangs in the middle; borers tunnel under it and surface on your side",
+                EnemyTypes = new[] { "HeartwoodBorer", "LeafMantis", "AssassinBug", "SporePuff" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 1), (Side.Up, 0, 0, 2) },
+                Chances = new[] { ('m', 1.0f, "A", 1), ('3', 1.0f, "B", 1), ('p', 1.0f, "C", 2), ('h', 1.0f, "C", 1), ('h', 1.0f, "A", 1), ('h', 1.0f, "B", 1), ('h', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#       BB             #",
+                    "#       BB             #",
+                    "#       BB             #",
+                    "#       BB             #",
+                    "#       BB             #",
+                    "#       BB             #",
+                    "#       BB             #",
+                    "#       BB             #",
+                    "#       BB         m   #",
+                    "#   p            WWWWWW#",
+                    "# WWWWW                #",
+                    "#            ___       #",
+                    "#                      #",
+                    "# P   h    h    h      #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_KnotArena", Cells = new Vector2Int(1, 1), Biome = RoomBiome.TrunkInside,
+                Idea = "knot arena: bait chargers into the center knot; planks either side; a nest hangs from the bark above it",
+                EnemyTypes = new[] { "BarkBeetle", "TermiteSoldier", "PillbugRoller", "QuillBrute", "WaspNest" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Up, 0, 0, 0) },
+                Chances = new[] { ('n', 1.0f, "C", 1), ('e', 1.0f, "A", 1), ('b', 1.0f, "A", 1), ('b', 1.0f, "B", 1), ('u', 1.0f, "B", 1), ('q', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#        BBBBBB        #",
+                    "#        BBBBBB        #",
+                    "#        BBBBBB        #",
+                    "#        BBBBBB        #",
+                    "#        BBBBBB        #",
+                    "#          n           #",
+                    "#                      #",
+                    "#                      #",
+                    "#                 e    #",
+                    "#  _____        _____  #",
+                    "#          R           #",
+                    "#         LLLL         #",
+                    "#         LLLL         #",
+                    "# P  b    LLLL    q    #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_DrumHollow", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Roots,
+                Idea = "drum hollow: a flat floor carries the drummer's ground waves; hop onto the ledges on the beat",
+                EnemyTypes = new[] { "CaveCricket", "Harvestman", "MoleCricket", "BatRoost" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Up, 0, 0, 1) },
+                Chances = new[] { ('v', 1.0f, "C", 1), ('t', 1.0f, "A", 1), ('i', 1.0f, "A", 1), ('5', 1.0f, "B", 1), ('5', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#                      #",
+                    "#          v           #",
+                    "#                      #",
+                    "#                      #",
+                    "#                 t    #",
+                    "#                      #",
+                    "#                      #",
+                    "#          i           #",
+                    "#        ______        #",
+                    "#                      #",
+                    "#                      #",
+                    "#  WWWW          WWWW  #",
+                    "#                      #",
+                    "# P        5           #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_CricketPit", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Roots,
+                Idea = "cricket pit: crickets leap between the ledges over a pit around the exit hole; stay off the floor when they stomp",
+                EnemyTypes = new[] { "CaveCricket", "RatKing", "TongueFrog" },
+                Doors = new[] { (Side.Left, 0, 0, 1), (Side.Right, 0, 0, 1), (Side.Down, 0, 0, 1) },
+                Chances = new[] { ('i', 1.0f, "B", 1), ('i', 1.0f, "A", 1), ('i', 1.0f, "A", 1), ('i', 1.0f, "C", 1), ('j', 1.0f, "B", 1), ('f', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#          i           #",
+                    "#        ______        #",
+                    "#                      #",
+                    "# Pi                i  #",
+                    "#WWWWW|          |WWWWW#",
+                    "#     |          |     #",
+                    "#     |          |     #",
+                    "#     |          |     #",
+                    "#     | f        |     #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_WormRidge", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Roots,
+                Idea = "worm ridge: a root ridge splits the floor; the worm breaches on one side while something holds the planks",
+                EnemyTypes = new[] { "Earthworm", "RoninRat", "WeaverSpider", "ShellbackSnail" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Up, 0, 0, 0) },
+                Chances = new[] { ('w', 1.0f, "B", 1), ('r', 1.0f, "A", 1), ('s', 1.0f, "C", 1), ('z', 1.0f, "A", 1), ('z', 1.0f, "C", 1), ('z', 1.0f, "B", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#    w            s    #",
+                    "#  _____        _____  #",
+                    "#          R           #",
+                    "#         WWWW         #",
+                    "# P   z   WWWW    z    #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_KingsCellar", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Roots,
+                Idea = "king's cellar: an open floor between two stumps; a rat pack, the rat king, or a brute with a cricket",
+                EnemyTypes = new[] { "RoninRat", "RatKing", "Harvestman", "QuillBrute", "CaveCricket" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 0), (Side.Up, 0, 0, 2) },
+                Chances = new[] { ('t', 1.0f, "B", 1), ('r', 1.0f, "A", 1), ('i', 1.0f, "C", 1), ('r', 1.0f, "A", 2), ('j', 1.0f, "B", 1), ('q', 1.0f, "C", 1), ('r', 1.0f, "A", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#   B              B   #",
+                    "#   B              B   #",
+                    "#   B              B   #",
+                    "#   B              B   #",
+                    "#                  B   #",
+                    "#   t                  #",
+                    "#                      #",
+                    "#                      #",
+                    "#          i           #",
+                    "#        ------        #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "# P  LL r  Rq    LL r  #",
+                    "========================",
+                },
+            },
+            new Spec
+            {
+                Name = "Mock_RootSnare", Cells = new Vector2Int(1, 1), Biome = RoomBiome.Roots,
+                Idea = "root snare: roots hang over a central platform; a roost or a spider holds it while something guards the ledge",
+                EnemyTypes = new[] { "BatRoost", "CaterpillarCrawler", "WeaverSpider", "TermiteSoldier", "ShellbackSnail", "TongueFrog" },
+                Doors = new[] { (Side.Left, 0, 0, 0), (Side.Right, 0, 0, 1), (Side.Down, 0, 0, 0) },
+                Chances = new[] { ('v', 1.0f, "A", 1), ('e', 1.0f, "B", 1), ('s', 1.0f, "C", 1), ('c', 1.0f, "A", 1), ('w', 1.0f, "B", 1), ('f', 1.0f, "C", 1) },
+                Rows = new[]
+                {
+                    "^^^^^^^^^^^^^^^^^^^^^^^^",
+                    "#       B     B        #",
+                    "#       B  v  B        #",
+                    "#       B     B        #",
+                    "#       B     B        #",
+                    "#             B        #",
+                    "#                      #",
+                    "#                      #",
+                    "#                      #",
+                    "#                   s  #",
+                    "#         cw     |WWWWW#",
+                    "#       ------   |     #",
+                    "#                |     #",
+                    "#                |     #",
+                    "#        P f     |     #",
+                    "========================",
+                },
+            },
         };
 
         [MenuItem("Raccooninja/Room Tools/Build Mockup Rooms", priority = 4)]
@@ -2080,7 +2488,8 @@ namespace Raccooninja.EditorTools
         public static void RebuildMenu()
         {
             if (EditorUtility.DisplayDialog("Rebuild mock-up rooms",
-                    $"Delete and rebuild every mock-up room (Rooms/<area>/Mockups)? Any changes you made to them are lost.",
+                    $"Delete and rebuild every mock-up room (Rooms/<area>/Mockups)? Any changes you made to them are lost. " +
+                    "Rooms you moved to Finished are left alone.",
                     "Rebuild", "Cancel"))
                 Build(overwrite: true);
         }
@@ -2094,6 +2503,8 @@ namespace Raccooninja.EditorTools
             {
                 string dir = RoomTools.MockupDirFor(spec.Biome);
                 string path = $"{dir}/{spec.Name}.prefab";
+                // moved to Finished (Dec 2026): it's yours now, so don't build a second copy
+                if (RoomTools.FinishedRoomExists(spec.Name, spec.Biome)) continue;
                 if (File.Exists(path))
                 {
                     if (!overwrite) { Debug.Log($"{spec.Name} already exists (delete it, or use Rebuild All Mockup Rooms)."); continue; }
@@ -2159,7 +2570,7 @@ namespace Raccooninja.EditorTools
                         if (!EnemyLetters.TryGetValue(c, out string enemy)) break;
                         var go = new GameObject($"EnemySpawn_{++spawnIndex}_{enemy}");
                         go.transform.SetParent(points, false);
-                        bool air = c == 'k' || c == 'n' || c == 'x' || c == 'v';
+                        bool air = c == 'k' || c == 'n' || c == 'x' || c == 'v' || c == 'd' || c == 'l' || c == '2';
                         go.transform.localPosition = new Vector3(x + 0.5f, air ? y + 0.5f : y, 0f); // walkers: feet on the surface
                         var marker = go.AddComponent<EnemySpawnMarker>();
                         marker.enemy = LoadEnemy(enemy);

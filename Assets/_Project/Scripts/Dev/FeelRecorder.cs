@@ -119,9 +119,7 @@ namespace Raccooninja
                 combat.Pogoed += OnPogo;
                 combat.ParryStarted += OnParryStart;
                 combat.ParrySucceeded += OnParryOk;
-                combat.FocusStarted += OnFocusStart;
-                combat.FocusCompleted += OnFocusDone;
-                combat.FocusCancelled += OnFocusCancel;
+                combat.KiHealed += OnKiHeal;
             }
             if (health) health.Damaged += OnHurt;
         }
@@ -135,9 +133,7 @@ namespace Raccooninja
                 combat.Pogoed -= OnPogo;
                 combat.ParryStarted -= OnParryStart;
                 combat.ParrySucceeded -= OnParryOk;
-                combat.FocusStarted -= OnFocusStart;
-                combat.FocusCompleted -= OnFocusDone;
-                combat.FocusCancelled -= OnFocusCancel;
+                combat.KiHealed -= OnKiHeal;
             }
             if (health) health.Damaged -= OnHurt;
             controller = null; combat = null; input = null; health = null;
@@ -154,9 +150,7 @@ namespace Raccooninja
         private void OnPogo(Vector2 at) => Log("pogo");
         private void OnParryStart() => Log("parry_start");
         private void OnParryOk(DamageInfo info) => Log($"parry_ok:{(info.Source ? Clean(info.Source.name) : "?")}");
-        private void OnFocusStart() => Log("focus_start");
-        private void OnFocusDone() => Log("focus_done");
-        private void OnFocusCancel() => Log("focus_cancel");
+        private void OnKiHeal() => Log("ki_heal");
         private void OnHurt(DamageInfo info) => Log($"hurt:{(info.Source ? Clean(info.Source.name) : "?")}:{info.Amount}");
         private void OnEnemyKilled(EnemyBase e) => Log($"kill:{(e ? Clean(e.name) : "?")}");
 
@@ -225,7 +219,7 @@ namespace Raccooninja
                 r.attackDir = combat.CurrentAttack;
                 r.parrying = combat.IsParrying;
                 r.parryRecovering = combat.IsParryRecovering;
-                r.focusing = combat.IsFocusing;
+                r.focusing = false; // Focus heal removed (Dec 2026: auto-heal); column kept for analyze.py
                 r.ki = combat.Ki;
             }
             if (health)

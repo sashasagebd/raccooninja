@@ -93,7 +93,7 @@ namespace Raccooninja
 
         public bool ConsumeAttack(float buffer) => Consume(ref attackPressed, buffer);
         public bool ConsumeParry(float buffer) => Consume(ref parryPressed, buffer);
-        /// <summary>A fresh press of Focus (Ki Burst uses it in the air; holding Focus on the ground still heals).</summary>
+        /// <summary>A fresh press of Focus (Ki Burst uses it; since the Dec 2026 auto-heal, Focus no longer heals).</summary>
         public bool ConsumeFocusPress(float buffer) => Consume(ref focusPressed, buffer);
         /// <summary>The active-item button (E / B / left shoulder).</summary>
         public bool ConsumeItem(float buffer) => Consume(ref itemPressed, buffer);

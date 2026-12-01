@@ -27,6 +27,7 @@ namespace Raccooninja
         [Header("Animation names (= Aseprite tag names)")]
         [SerializeField] private string idle = "idle";
         [SerializeField] private string run = "run";
+        [SerializeField] private string sprint = "sprint";
         [SerializeField] private string jump = "jump";
         [SerializeField] private string fall = "fall";
         [SerializeField] private string land = "land";
@@ -68,7 +69,7 @@ namespace Raccooninja
 
             fallback = new Dictionary<string, string>
             {
-                [fall] = jump, [jump] = idle, [land] = idle, [run] = idle, [dash] = run,
+                [fall] = jump, [jump] = idle, [land] = idle, [run] = idle, [sprint] = run, [dash] = run,
                 [attackUp] = attackSide, [attackDown] = attackSide, [attackSide] = idle,
                 [parrySuccess] = parry, [parry] = idle, [hurt] = idle, [focus] = idle, [death] = hurt, [climb] = jump,
                 // item animations: play your own tag if the raccoon .aseprite has it, otherwise the closest basic one
@@ -177,15 +178,14 @@ namespace Raccooninja
                 MoveState.Hurt => hurt,
                 MoveState.Jump => jump,
                 MoveState.Fall => fall,
-                MoveState.Run => run,
+                MoveState.Run => controller.IsSprinting ? sprint : run,
                 _ => idle,
             };
-            if (combat && combat.IsFocusing) next = focus;
-            else if (combat && combat.IsParrying) next = parry;
+            if (combat && combat.IsParrying) next = parry;
             Play(next);
             // climbing: the cycle only plays while moving along the rope
             Animator.speed = controller.State == MoveState.Climb && Mathf.Abs(controller.ClimbSpeed) < 0.1f ? 0f
-                           : controller.State == MoveState.Run && controller.IsSprinting ? 1.4f : 1f; // sprint: faster legs
+                           : current == run && controller.IsSprinting ? 1.4f : 1f; // no sprint tag: faster run legs
         }
 
         /// <summary>Play an action animation by tag once (items use this: "tail_whip", "ki_burst", "throw", "wall_jump").

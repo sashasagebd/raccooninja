@@ -8,7 +8,7 @@ namespace Raccooninja.EditorTools
 {
     /// <summary>
     /// Raccooninja ▸ Room Tools ▸ Room Pool (Dec 2026): every hand-made and mock-up room with an on/off switch for the room
-    /// pool (the HandRoom's Shelved flag, inverted). Turn a whole area off, then bring rooms back one at a time. Floors are
+    /// pool (the HandRoom's Shelved flag, inverted; for finished rooms the switch moves them into / out of Finished/Unused). Turn a whole area off, then bring rooms back one at a time. Floors are
     /// updated right away, and the generator skips shelved rooms anyway (<c>FloorGenerator.InPool</c>). Warns when no room
     /// left in the pool can be a start, exit, shop, … (the generator then uses any room for that slot).
     /// </summary>
@@ -51,7 +51,7 @@ namespace Raccooninja.EditorTools
                 var room = go.GetComponent<RoomTemplate2>();
                 if (hand == null || room == null) continue;
                 entries.Add(new Entry { path = path, name = Path.GetFileNameWithoutExtension(path), hand = hand, room = room,
-                                        finished = path.Contains("/Finished/") || path.StartsWith(RoomTools.OldHandDir) });
+                                        finished = RoomTools.IsFinishedPath(path) });
             }
             entries = entries.OrderBy(e => !e.finished).ThenBy(e => e.name).ToList();
             Repaint();
@@ -70,7 +70,9 @@ namespace Raccooninja.EditorTools
             {
                 if (GUILayout.Button("All off")) SetShelved(list, _ => true);
                 if (GUILayout.Button("All on")) SetShelved(list, _ => false);
-                if (GUILayout.Button(new GUIContent("Finished only", "Finished rooms on, mock-ups off."))) SetShelved(list, e => !e.finished);
+                // finished rooms keep their folder (Unused stays off); only the mock-ups go off
+                if (GUILayout.Button(new GUIContent("Finished only", "Mock-ups off. Finished rooms stay as their folder says (Unused stays off).")))
+                    SetShelved(list, e => e.finished ? e.hand.shelved : true);
                 if (GUILayout.Button("Refresh", GUILayout.Width(70))) Reload();
             }
 
@@ -97,8 +99,11 @@ namespace Raccooninja.EditorTools
                 }
                 using (new EditorGUILayout.HorizontalScope())
                 {
-                    bool inPool = EditorGUILayout.Toggle(!e.hand.shelved, GUILayout.Width(18));
-                    if (inPool == e.hand.shelved) SetShelved(new List<Entry> { e }, _ => !inPool);
+                    using (new EditorGUI.DisabledScope(e.finished && RoomTools.IsBossOnly(e.room))) // boss arenas: always off
+                    {
+                        bool inPool = EditorGUILayout.Toggle(!e.hand.shelved, GUILayout.Width(18));
+                        if (inPool == e.hand.shelved) SetShelved(new List<Entry> { e }, _ => !inPool);
+                    }
                     var label = new GUIContent(e.name, string.IsNullOrEmpty(e.room.idea) ? e.path : e.room.idea);
                     if (GUILayout.Button(label, EditorStyles.label, GUILayout.MinWidth(160)))
                     {
@@ -113,17 +118,27 @@ namespace Raccooninja.EditorTools
             EditorGUILayout.EndScrollView();
         }
 
-        /// <summary>Set Shelved on these rooms (prefab assets), then update every floor's room lists once.</summary>
+        /// <summary>
+        /// Take rooms out of the pool or put them back. Mock-ups: their Shelved flag. Finished rooms (Dec 2026): the folder
+        /// decides, so they move into <c>Finished/Unused</c> or back out of it (to Side for side rooms) and
+        /// <see cref="FinishedRoomSync"/> sets the flag. Boss arenas never change. Floors are updated right away.
+        /// </summary>
         private void SetShelved(List<Entry> list, System.Func<Entry, bool> shelved)
         {
-            var changed = list.Where(e => e.hand && e.hand.shelved != shelved(e)).ToList();
+            var changed = list.Where(e => e.hand && e.hand.shelved != shelved(e) && !(e.finished && RoomTools.IsBossOnly(e.room)))
+                              .ToList();
             if (changed.Count == 0) return;
-            Undo.RecordObjects(changed.Select(e => (Object)e.hand).ToArray(), "Room pool");
-            foreach (var e in changed)
+            var mocks = changed.Where(e => !e.finished).ToList();
+            Undo.RecordObjects(mocks.Select(e => (Object)e.hand).ToArray(), "Room pool");
+            foreach (var e in mocks)
             {
                 e.hand.shelved = shelved(e);
                 EditorUtility.SetDirty(e.hand);
             }
+            foreach (var e in changed.Where(e => e.finished))
+                RoomTools.MoveRoom(e.path, shelved(e) ? RoomTools.UnusedDir(e.hand.biome) : RoomTools.InUseDirFor(e.room, e.hand.biome));
+            AssetDatabase.SaveAssets();
+            FinishedRoomSync.Sync(log: false); // finished rooms: shelved from their new folder
             foreach (string guid in AssetDatabase.FindAssets("t:FloorConfig", new[] { GreyboxSetup.FloorDir }))
             {
                 var f = AssetDatabase.LoadAssetAtPath<FloorConfig>(AssetDatabase.GUIDToAssetPath(guid));
@@ -132,8 +147,9 @@ namespace Raccooninja.EditorTools
                 EditorUtility.SetDirty(f);
             }
             AssetDatabase.SaveAssets();
-            Debug.Log($"Room pool: {changed.Count} room(s) {(changed.Count == 1 ? (changed[0].hand.shelved ? "taken out" : "put back") : "changed")}.");
-            Repaint();
+            Debug.Log($"Room pool: {changed.Count} room(s) {(shelved(changed[0]) ? "taken out" : "put back")}" +
+                      (changed.Any(e => e.finished) ? " (finished rooms moved into / out of Finished/Unused)." : "."));
+            Reload();
         }
     }
 }

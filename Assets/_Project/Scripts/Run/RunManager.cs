@@ -87,6 +87,7 @@ namespace Raccooninja
         {
             Instance = this;
             ConfigureLayerCollisions();
+            upgradePool.RemoveAll(u => u == null || u.shelved); // shelved items never show up in a run
             if (generator == null) generator = GetComponent<FloorGenerator>();
             if (player == null) player = FindAnyObjectByType<PlayerController>();
             playerHealth = player.GetComponent<Health>();
