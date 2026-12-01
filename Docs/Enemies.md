@@ -24,14 +24,14 @@ Threat cost, spawn spot and max per room are in each enemy's script.
 - **Pogo (Nov 28):** you can pogo off an enemy **once per airtime** (Springy Tail: twice); wasps count as enemies.
 - **Slowed (Nov 28, Sap Claws):** half movement speed for 1.5 s, amber tint; enemies mid-jump keep their arc, attack
   windups aren't slowed.
-- **Elites** (5% per room, +2% per floor, always in challenge rooms, never a Crawler): ×1.8 HP, +0.3 knockback resist
+- **Elites** (**Dec 2026: random elites off**, `Room.RandomElites`; challenge rooms still get one. Was: 5% per room, +2% per floor, never a Crawler): ×1.8 HP, +0.3 knockback resist
   (max 0.9), shinies ×2 + 2, golden aura.
 - **Threat cost:** a room's budget is (the floor's enemies-per-room roll + 1 per extra cell) × 2 × pacing (0.75× → 1.25×
   along the path; challenge rooms 1.6×). Enemies are bought from it.
 - **Hits to kill** lines: plain slashes at 0 / 1 / 2 / 3 / 4 / 5 Sharp Claws (10 / 13 / 15 / 18 / 20 / 23 damage).
 
-**Canopy unlocks (Nov 29):** floor 1 = Rat, Caterpillar, Crow, Termite, Puff · floor 2 = + Mantis, Beetle, Sniper Crow,
-Bat Roost, Tongue Frog, Harvestman · floor 3 = + Spider, Brute, Nest, Flying Squirrel. (Termite and Puff moved to floor 1 on Nov 29, for now.) Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
+**Canopy unlocks (Nov 29; Dec 2026: + Snail, Hedgehog):** floor 1 = Rat, Caterpillar, Crow, Termite, Puff · floor 2 = + Mantis, Beetle, Sniper Crow,
+Bat Roost, Tongue Frog, Harvestman, **Shellback Snail** · floor 3 = + Spider, Brute, Nest, Flying Squirrel, **Burr Hedgehog**. (Termite and Puff moved to floor 1 on Nov 29, for now.) Rooms only use what the floor has unlocked. The **Pillbug Roller is Trunk-only** (moved out of the Canopy Nov 28).
 
 **Trunk unlocks (Dec 2):** Trunk 1 = Termite, Beetle, Puff, Rat, **Amber Slug, Heartwood Borer**, Harvestman · Trunk 2 = + Mantis,
 Spider, Pillbug, **Shellback Snail** · Trunk 3 = + Brute, Wasp Nest. Outcrops: Rat, Crow, Caterpillar, Spider, Mantis,
@@ -59,32 +59,32 @@ pit isn't stuck there. Thorns and sap still only affect you.
 
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ needs changes
 
-## Canopy roster by job (DRAFT, Dec 2026, for review)
+## Canopy roster by job (Dec 2026, decided)
 Direction (GameDesign "Direction (Dec 2026)"): 8–10 enemies per biome, each with a **job** that tests or shuts off one
-skill; fights of 1–3 at a time. Enemies that don't make the roster are **kept for later reworking**, not deleted.
+skill; fights of 1–3 at a time. **Decided with the user (Dec 2026):** this is the **focus roster**: the Canopy's
+hand-made rooms and encounter sets (build-order step 5) are designed around these 10. The other Canopy enemies **stay
+in the floor pools** (nothing is removed); they just aren't what rooms are built around.
 
-| Job | Canopy enemy | Notes |
-|---|---|---|
-| Support: intro, pogo teacher | **Caterpillar Crawler** | floor 1 |
-| Support: parry teacher | **Ronin Rat** | floor 1; recolour it away from the raccoon (grey + dark mask reads as the player) |
-| Support: air pressure | **Crow Bomber** | floor 1 |
-| **Can't parry / must dodge** | **Bark Beetle** | floor 1–2 (red charge, wall bait) |
-| Support: ranged area | **Spore Puff** | floor 2 |
-| **Anti-melee** | **Leaf Mantis** | floor 2 (guard punishes mashing; pogo breaks it) |
-| **Can't parry / must dodge** | **Tongue Frog** | floor 2 (unparryable grab) |
-| **Must parry** | ⚠ *missing* | only opens after a parried attack. Options: bring the Shellback Snail's idea up (shell opens on a parry), or a new Canopy guard (e.g. a bark-shielded beetle or an armoured rat) |
-| **Anti-melee / anti-hug** + parry check | **Quill Brute** | floor 3 |
-| **Anti-pogo** | ⚠ *missing* | attacks upward when you're above it. Options: a burr hedgehog that bristles upward when you're over it, a spiky-backed caterpillar variant, or the Quill Brute's back-quills as a smaller enemy |
+| Job | Canopy enemy | From floor | Notes |
+|---|---|---|---|
+| Support: intro, pogo teacher | **Caterpillar Crawler** | 1 | |
+| Support: parry teacher | **Ronin Rat** | 1 | recolour it away from the raccoon (readability pass) |
+| Support: air pressure | **Crow Bomber** | 1 | |
+| Support: ranged area | **Spore Puff** | 1 | |
+| **Can't parry / must dodge** | **Bark Beetle** | 2 | red charge, wall bait |
+| **Anti-melee** | **Leaf Mantis** | 2 | guard punishes mashing; pogo breaks it |
+| **Can't parry / must dodge** | **Tongue Frog** | 2 | unparryable grab |
+| **Must parry** | **Shellback Snail** | 2 | moved in from the Trunk (Dec 2026): the shell only opens after a parried jab |
+| **Anti-melee / anti-hug** + parry check | **Quill Brute** | 3 | |
+| **Anti-pogo** | **Burr Hedgehog** | 3 | new (Dec 2026): bristles upward when you're above it |
 
-**Moved off the Canopy (rework later or other biomes):** Termite Soldier, Weaver Spider and Wasp Nest (already Trunk
-enemies), Sniper Crow, Bat Roost, Flying Squirrel, Harvestman. **Anti-ground** is the Roots' theme (Cave Cricket,
-Earthworm) and the Trunk's (Amber Slug); the Canopy gets it only from the Quill Brute for now.
-**Floor intro (draft):** F1 Caterpillar, Rat, Crow, Beetle · F2 + Puff, Mantis, Frog, the must-parry enemy · F3 + Brute,
-the anti-pogo enemy.
+**Also in the Canopy pools (not the focus):** Termite Soldier (1), Sniper Crow, Bat Roost, Harvestman (2), Weaver Spider,
+Wasp Nest, Flying Squirrel (3). Room sets may still use them for variety. **Anti-ground** stays the Roots' and Trunk's
+theme (Cave Cricket, Earthworm, Amber Slug).
 
 **Contents:** Caterpillar Crawler · Crow Bomber · Spore Puff · Ronin Rat · Weaver Spider · Bark Beetle ·
 Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp) · Sniper Crow · Bat Roost (+ Bat) ·
-Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Cave Cricket · Giant Earthworm** · **Trunk (Dec 2): Heartwood Borer · Amber Slug · Shellback Snail** ·
+Tongue Frog · Flying Squirrel · Harvestman · **Burr Hedgehog (Dec 2026)** · **Roots (Nov 30): Rat King · Cave Cricket · Giant Earthworm** · **Trunk (Dec 2): Heartwood Borer · Amber Slug · Shellback Snail** ·
 **Bosses: The Nest Mother · The Termite Queen · Old Brock**
 
 ---
@@ -404,7 +404,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 - **Hits to kill:** 6 · 5 · 4 · 4 · 3 · 3 · elite 108 HP: 11 hits
 
 ## Shellback Snail
-**Trunk inside (from Trunk 2) · Melee · 🧪 new (Dec 2)**
+**Canopy floor 2+ (Dec 2026, must parry); Trunk inside (from Trunk 2) · Melee · 🧪 new (Dec 2)**
 **Job (Dec 2026):** **must parry** (the shell blocks; only a parried jab opens it). The clearest must-parry enemy so far.
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
@@ -437,6 +437,25 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 - **Attack:** contact only (1 mask). Knocked back freely (drag on both axes).
 - **Hits to kill:** 2 · 2 · 2 · 2 (10 · 12 · 14 · 16). Pogo off it.
 - **Teaches:** keep moving; deal with it early or it piles on during other fights.
+
+## Burr Hedgehog
+**Canopy floor 3+ · Melee · 🧪 new (Dec 2026)** · `EnemyBurrHedgehog`
+**Job (Dec 2026):** **anti-pogo** (bristles upward when you're above it; fight it on its level).
+
+| HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
+|---|---|---|---|---|---|
+| 30 | 0.2 | 2 | 3 | Anywhere (≥ 3 wide) | Walks 1.2 / chases 2.6; hops 2.5 up, 4 gaps |
+
+- **Size:** small (hitbox 1.1 × 0.8), below the raccoon's knee-to-shoulder.
+- **Bristle (anti-pogo):** you're above it (within 1.2 to either side of its body, 0.3–5 above its back): **red** tell
+  0.25 s (spines half up), then the spines stand straight up for **1.0 s**: an unparryable hitbox 1.8 tall over its back
+  (1 mask, knockback 12). While they're up, **down-slashes clank off** (you still bounce, into the spines). Then it
+  **lies flat 0.5 s** (the punish window) and can bristle again 0.4 s later.
+- **Headbutt:** on its level within 2.2: **yellow** tell 0.4 s, then a short dash (8 for 0.18 s), 1 mask, knockback 10.
+  **Parryable** → stunned 1.2 s, ×2 damage. 1.2 s cooldown. Takes an attack slot.
+- **Counterplay:** side slashes always land; bait the bristle from above, drop beside it and hit it while it's flat.
+- **Teaches:** not every enemy is a pogo target.
+- **Hits to kill:** 3 · 3 · 2 · 2 · 2 · 2 · staggered 2 · elite 54 HP: 6 hits
 
 ---
 
@@ -596,6 +615,8 @@ middle (name card, 2.6 s, invulnerable), rises, then rotates his moves (never th
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Dec 2026:** **Canopy roster decided** (focus roster of 10; nothing removed from the pools). **Shellback Snail** joins
+  the Canopy from floor 2 (must parry). **Burr Hedgehog** (new, anti-pogo) from floor 3. **Random elites off.**
 - **Dec 2:** **new direction**: a Job line per enemy, the draft Canopy roster by job, elites sidelined.
 - **Dec 2:** **Boss 3: Old Brock** (badger sensei duel: claw combo with feints, counter stance, dig + uppercut, blinding dirt in phase 2).
 - **Nov 30:** **Roots enemies**: Rat King (+ King Rats), Cave Cricket, Giant Earthworm; Roots unlocks.

@@ -19,7 +19,7 @@ namespace Raccooninja.EditorTools
     ///   enemy spawn markers (feet on the cell's bottom): q Quill Brute  w Weaver Spider  r Ronin Rat  c Caterpillar
     ///   k Crow Bomber  e Termite Soldier  p Spore Puff  b Bark Beetle  m Leaf Mantis  u Pillbug Roller
     ///   n Wasp Nest (placed in the air; it snaps up to the ceiling above)
-    ///   h Heartwood Borer  g Amber Slug  s Shellback Snail (Trunk, Dec 2)
+    ///   h Heartwood Borer  g Amber Slug  s Shellback Snail (Trunk, Dec 2)  o Burr Hedgehog (Canopy, Dec 2026)
     /// </summary>
     public static class RoomMockups
     {
@@ -44,6 +44,7 @@ namespace Raccooninja.EditorTools
             ['x'] = "SniperCrow", ['v'] = "BatRoost", ['f'] = "TongueFrog", ['y'] = "FlyingSquirrel",
             ['h'] = "HeartwoodBorer", ['g'] = "AmberSlug", ['s'] = "ShellbackSnail", // Trunk (Dec 2)
             ['j'] = "RatKing", ['i'] = "CaveCricket", ['z'] = "Earthworm", ['t'] = "Harvestman", // Roots (Nov 30)
+            ['o'] = "BurrHedgehog", // Canopy anti-pogo (Dec 2026)
         };
         private const string EnemyPrefabDir = "Assets/_Project/Prefabs";
 

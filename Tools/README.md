@@ -39,6 +39,8 @@ fails if any WAV has |DC| > 0.02 (clicks, lost headroom).
 - `trunk_enemies.py` (Dec 2): the Trunk's Heartwood Borer (32×24: idle, windup, lunge, emerge, burrow, stunned), Amber
   Slug (40×28: idle, rear, spit) and Shellback Snail (36×28: idle, tuck, windup, jab, stunned). Same flow: `tr_meta.json`,
   `tr_preview.png`.
+- `hedgehog.py` (Dec 2026): the Burr Hedgehog (28×30: idle, tell, bristle, flat, windup, butt, stunned). Same flow:
+  `hh_meta.json`, `hh_preview.png`.
 - `roots_enemies.py` (Nov 30, placeholder): Cave Cricket (28×20: idle, crouch, leap, dazed) and the Giant Earthworm's head
   (18×16: idle, breach; the game draws its segments). Same flow: `ro_meta.json`, `ro_preview.png`. The Rat King reuses
   the Ronin Rat art.

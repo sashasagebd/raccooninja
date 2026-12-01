@@ -106,6 +106,8 @@ namespace Raccooninja
         /// <summary>Seconds an enemy takes to appear (with a warning effect) before it can act.</summary>
         public const float SpawnTelegraph = 0.6f;
         private const float InnerMargin = 2f; // must be this far inside before the room locks
+        /// <summary>Elites are sidelined (Direction, Dec 2026): only challenge rooms (<see cref="ForceElite"/>) get one.</summary>
+        public const bool RandomElites = false;
 
         /// <summary>v1 (same-size rooms) convenience.</summary>
         public void Init(RoomNode node, RoomTemplate template, Rect bounds, FloorConfig floorConfig, Random random)
@@ -278,7 +280,7 @@ namespace Raccooninja
             }
 
             int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
-            bool elite = ForceElite || rng.NextDouble() < 0.05 + 0.02 * floorIndex;
+            bool elite = ForceElite || (rng.NextDouble() < 0.05 + 0.02 * floorIndex && RandomElites); // roll kept: same seeds
             int eliteIndex = -1;
             if (elite)
             {
@@ -323,7 +325,7 @@ namespace Raccooninja
             // elites: same odds as before, rolled once per fight; a non-filler in the first wave gets it
             int floorIndex = RunManager.Instance ? RunManager.Instance.FloorIndex : 0;
             eliteMarker = null;
-            if (ForceElite || rng.NextDouble() < 0.05 + 0.02 * floorIndex)
+            if (ForceElite || (rng.NextDouble() < 0.05 + 0.02 * floorIndex && RandomElites)) // roll kept: same seeds
             {
                 eliteMarker = waves[0].FirstOrDefault(m => m.enemy && m.enemy.GetComponent<EnemyBase>() is EnemyBase b &&
                                                            b.Role != EnemyRole.Filler);

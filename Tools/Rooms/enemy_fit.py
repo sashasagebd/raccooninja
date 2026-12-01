@@ -33,13 +33,15 @@ ENEMIES = {
     'CaveCricket':        ('i', 'Any', 3, 1.0, 6.0, False),   # leaps across the room at you
     'Earthworm':          ('z', 'Floor', 6, 1.0, 0, False),   # under the floor; needs a long floor strip
     'Harvestman':         ('t', 'Air', 0, 0.5, 0, True),      # crawls through solids on the back wall
+    'BurrHedgehog':       ('o', 'Any', 3, 1.0, 2.5, False),   # anti-pogo walker, small hops (Canopy, Dec 2026)
 }
 BY_LETTER = {v[0]: k for k, v in ENEMIES.items()}
-TRUNK_ONLY = {'PillbugRoller', 'HeartwoodBorer', 'AmberSlug', 'ShellbackSnail'}
+TRUNK_ONLY = {'PillbugRoller', 'HeartwoodBorer', 'AmberSlug'}
 # Canopy floor unlocks (FloorConfig enemy lists): a set only appears on floors that have unlocked all of its enemies
 CANOPY_UNLOCK = {'RoninRat': 1, 'CaterpillarCrawler': 1, 'CrowBomber': 1, 'TermiteSoldier': 1, 'SporePuff': 1,
                  'LeafMantis': 2, 'BarkBeetle': 2, 'SniperCrow': 2, 'BatRoost': 2, 'TongueFrog': 2,
-                 'WeaverSpider': 3, 'QuillBrute': 3, 'WaspNest': 3, 'FlyingSquirrel': 3}
+                 'Harvestman': 2, 'ShellbackSnail': 2,
+                 'WeaverSpider': 3, 'QuillBrute': 3, 'WaspNest': 3, 'FlyingSquirrel': 3, 'BurrHedgehog': 3}
 
 
 # Roots floor unlocks (Nov 30; GreyboxSetup.AssignEnemyPools): Floor_7 = Roots 1 … Floor_9 = Roots 3

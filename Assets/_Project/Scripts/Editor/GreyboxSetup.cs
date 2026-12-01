@@ -1282,6 +1282,7 @@ namespace Raccooninja.EditorTools
             CreateHeartwoodBorer(sq); // Trunk (Dec 2)
             CreateAmberSlug(sq);
             CreateShellbackSnail(sq);
+            CreateBurrHedgehog(sq); // Canopy anti-pogo (Dec 2026)
             CreateHarvestman(sq); // Nov 30
             CreateRootsEnemies(sq); // Roots (Nov 30): Rat King (+ King Rats), Cave Cricket, Giant Earthworm
             AssignEnemyPools();
@@ -1610,6 +1611,37 @@ namespace Raccooninja.EditorTools
             SavePrefab(root, PrefabDir + "/Enemy_AmberSlug.prefab");
         }
 
+        /// <summary>Burr Hedgehog (Dec 2026, Canopy anti-pogo): bristles upward when you're above it. Hitboxes made at runtime.</summary>
+        private static void CreateBurrHedgehog(Sprite sq)
+        {
+            var size = new Vector2(1.1f, 0.8f);
+            GameObject root = NewEnemy("BurrHedgehog", size, new Color(0.55f, 0.42f, 0.3f), 3f, 30, sq,
+                out EnemyBurrHedgehog brain, out Transform _);
+            Box("Spines", root.transform, new Vector2(-0.1f, 0.25f), new Vector2(0.9f, 0.3f), sq, new Color(0.35f, 0.25f, 0.18f), enemyLayer, false, 6);
+            Box("Snout", root.transform, new Vector2(0.5f, -0.1f), new Vector2(0.25f, 0.2f), sq, new Color(0.9f, 0.8f, 0.65f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 0.2f);
+            Set(brain, "shinyDrop", p => p.intValue = 3);
+            SavePrefab(root, PrefabDir + "/Enemy_BurrHedgehog.prefab");
+        }
+
+        /// <summary>
+        /// Builds only the Burr Hedgehog (plus floor pools, enemy art and AI profiles), so the other enemy prefabs keep
+        /// their Inspector values.
+        /// </summary>
+        [MenuItem("Raccooninja/Build Burr Hedgehog")]
+        public static void BuildBurrHedgehog()
+        {
+            EnsureLayers();
+            EnsureFolders();
+            CreateBurrHedgehog(CreateSquareSprite());
+            AssignEnemyPools();
+            AssetDatabase.SaveAssets();
+            ApplyEnemyArt();
+            ApplyAIProfiles();
+            Debug.Log("Burr Hedgehog built (Canopy floor 3+; Shellback Snail joins the Canopy from floor 2). " +
+                      "Rebuild the Dev Sandbox to get a pen for it.");
+        }
+
         /// <summary>Shellback Snail (Dec 2): shell blocks hits from behind and above; face is the weak spot. Jab made at runtime.</summary>
         private static void CreateShellbackSnail(Sprite sq)
         {
@@ -1625,8 +1657,8 @@ namespace Raccooninja.EditorTools
 
         /// <summary>
         /// Canopy floors (unlocked floor by floor): 1 = Ronin Rat, Caterpillar, Crow, Termite Soldier, Spore Puff (Pillbug is
-        /// Trunk only); 2 = + Leaf Mantis, Bark Beetle, Sniper Crow, Bat Roost, Tongue Frog; 3 = + Weaver Spider, Quill Brute,
-        /// Wasp Nest, Flying Squirrel. Rooms only use unlocked types.
+        /// Trunk only); 2 = + Leaf Mantis, Bark Beetle, Sniper Crow, Bat Roost, Tongue Frog, Harvestman, Shellback Snail;
+        /// 3 = + Weaver Spider, Quill Brute, Wasp Nest, Flying Squirrel, Burr Hedgehog. Rooms only use unlocked types.
         /// Trunk floors (Dec 2: unlocked floor by floor): inside 1 = Termite Soldier, Bark Beetle, Spore Puff, Ronin Rat,
         ///               Amber Slug, Heartwood Borer; 2 = + Leaf Mantis, Weaver Spider, Pillbug, Shellback Snail;
         ///               3 = + Quill Brute, Wasp Nest; outside (outcrops) = Ronin Rat, Crow Bomber, Caterpillar Crawler, Weaver Spider,
@@ -1642,7 +1674,7 @@ namespace Raccooninja.EditorTools
                        mantis = E("LeafMantis"), pillbug = E("PillbugRoller"), nest = E("WaspNest"),
                        sniper = E("SniperCrow"), roost = E("BatRoost"), frog = E("TongueFrog"), squirrel = E("FlyingSquirrel"),
                        borer = E("HeartwoodBorer"), slug = E("AmberSlug"), snail = E("ShellbackSnail"),
-                       harvestman = E("Harvestman"),
+                       harvestman = E("Harvestman"), hedgehog = E("BurrHedgehog"),
                        ratKing = E("RatKing"), cricket = E("CaveCricket"), worm = E("Earthworm");
             List<GameObject> L(params GameObject[] g) => g.Where(x => x != null).ToList();
 
@@ -1679,8 +1711,8 @@ namespace Raccooninja.EditorTools
                     var m = System.Text.RegularExpressions.Regex.Match(f.name, @"Floor_(\d+)");
                     int n = m.Success ? int.Parse(m.Groups[1].Value) : 3;
                     var pool = L(ronin, crawler, crow, termite, puff);                 // floor 1 (Pillbug: Trunk only; Termite + Puff moved here Nov 29)
-                    if (n >= 2) pool.AddRange(L(mantis, beetle, sniper, roost, frog, harvestman)); // floor 2 (+ Sniper Crow, Bat Roost, Tongue Frog Nov 29; Harvestman Nov 30)
-                    if (n >= 3) pool.AddRange(L(spider, brute, nest, squirrel));      // floor 3 (+ Flying Squirrel Nov 29)
+                    if (n >= 2) pool.AddRange(L(mantis, beetle, sniper, roost, frog, harvestman, snail)); // floor 2 (+ Sniper Crow, Bat Roost, Tongue Frog Nov 29; Harvestman Nov 30; Shellback Snail Dec 2026: must parry)
+                    if (n >= 3) pool.AddRange(L(spider, brute, nest, squirrel, hedgehog)); // floor 3 (+ Flying Squirrel Nov 29; Burr Hedgehog Dec 2026: anti-pogo)
                     f.enemyPrefabs = pool;
                 }
                 EditorUtility.SetDirty(f);
@@ -2536,6 +2568,7 @@ namespace Raccooninja.EditorTools
             ["HeartwoodBorer"] = new NavProfile(),  // tunnels to you instead of jumping (Dec 2)
             ["AmberSlug"] = new NavProfile(),       // slow crawler, stays on its floor
             ["ShellbackSnail"] = new NavProfile(),  // patrols its own ledge
+            ["BurrHedgehog"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4.0f }, // small hops (Dec 2026)
             ["Harvestman"] = new NavProfile(),      // crawls through solids (no pathing)
             ["RatKing"] = new NavProfile { canDrop = true, maxJumpUp = 2.5f, maxJumpGap = 4f },   // heavy: low hops (Roots)
             ["KingRat"] = new NavProfile { canDrop = true, maxJumpUp = 4.0f, maxJumpGap = 6.0f },  // like the Ronin Rat

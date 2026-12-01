@@ -61,7 +61,7 @@ on floors 2–3 and in optional rooms. **Trunk and Roots are frozen** until this
   shockwaves, punishes hugging or mashing), **can't parry / must dodge** (red unblockables, grabs). A build missing a
   piece still finds some enemies hard; that's intended.
 - **Roster: medium, 8–10 enemies per biome.** The current ~25 enemies are re-sorted by job; the ones that don't make a
-  biome's roster are **kept for later reworking**, not deleted (draft Canopy roster: `Docs/Enemies.md`). Trunk and
+  biome's roster are **kept for later reworking**, not deleted (Canopy roster, decided Dec 2026: `Docs/Enemies.md`). Trunk and
   especially Roots enemies **mix up their movesets**, since the player knows more by then.
 - **Elites: sidelined** (no random elites for now).
 - **Bosses:** the 3 biome bosses, plus **optional secret / branching bosses** later. Ideas kept for later: a mini-boss
@@ -2274,7 +2274,15 @@ straight into the project. Hand-made files with the same names replace them.
   PlayerStats.Apply, Room.BeginFight); enemy shots now carry their shooter's name (`EnemyProjectile.FiredBy`, log only).
   `Tools/RunLog/summary.py` reads one or several logs (Tools/README). **Next:** the user plays one Canopy run, then we
   read the summary together.
-  - Then step 3 (Canopy roster by job, `Docs/Enemies.md` draft). Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
+- **Canopy roster by job (Dec 2026, build-order step 3; built, needs Unity steps + a test).** Decided with the user: a
+  **focus roster of 10** that the Canopy rooms and encounter sets are designed around (table in `Docs/Enemies.md`);
+  every other Canopy enemy **stays in the floor pools** (nothing removed). The two missing jobs: **must parry** = the
+  **Shellback Snail** (moved in from the Trunk, floor 2+); **anti-pogo** = a new **Burr Hedgehog** (floor 3+;
+  `EnemyBurrHedgehog`, art `Tools/Art/Enemies/hedgehog.py`, room letter `o`). **Random elites are off**
+  (`Room.RandomElites`; challenge rooms keep theirs; the roll is kept so seeds don't change). Unity: *Raccooninja ▸ Build
+  Burr Hedgehog* (only that prefab, plus pools/art/AI profiles), then *Build Dev Sandbox Scene* for its pen.
+  **Next:** step 4 (fixed path + slots), and the run-log playtest whenever there's a run to read.
+  - Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**
 Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cleared" end screen, good enough for the
