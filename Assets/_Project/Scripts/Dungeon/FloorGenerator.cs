@@ -271,7 +271,8 @@ namespace Raccooninja
             {
                 Vector2 at = RewardPoint(r);
                 string hoard = config.bossPrefab && config.bossPrefab.GetComponent<EnemyTermiteQueen>() ? "The Termite Queen's hoard"
-                                                                                                         : "The Nest Mother's hoard";
+                             : config.bossPrefab && config.bossPrefab.GetComponent<EnemyOldBrock>() ? "Old Brock's hoard"
+                             : "The Nest Mother's hoard";
                 ItemTotem.Spawn(at, r.transform, upgradePool, totemSeed, floorIndex, hoard, rise: true,
                                 choices: 2, minRarity: Rarity.Legendary);
                 var hit = Physics2D.Raycast(at + Vector2.right * 6f, Vector2.down, 10f, LayerMask.GetMask("Ground"));

@@ -55,6 +55,7 @@ namespace Raccooninja.EditorTools
             }
 
             EnsureNpcDefs();
+            ApplyNpcArt();
             var hub = AssetDatabase.LoadAssetAtPath<GameObject>(HubPath);
             var run = Object.FindAnyObjectByType<RunManager>();
             if (hub == null || run == null) { Debug.LogError(hub == null ? "Hub prefab missing." : "No RunManager in the Tower scene."); return; }
@@ -154,13 +155,13 @@ namespace Raccooninja.EditorTools
             if (!AssetDatabase.IsValidFolder("Assets/_Project/Data/Resources")) AssetDatabase.CreateFolder("Assets/_Project/Data", "Resources");
             if (!AssetDatabase.IsValidFolder(NpcDir)) AssetDatabase.CreateFolder("Assets/_Project/Data/Resources", "HubNpcs");
 
-            MakeNpc("BadgerSensei", "Old Badger", new Color(0.38f, 0.37f, 0.36f), new Color(0.92f, 0.9f, 0.86f),
+            MakeNpc("BadgerSensei", "Old Brock", new Color(0.38f, 0.37f, 0.36f), new Color(0.92f, 0.9f, 0.86f),
                     new Vector2(1.5f, 1.7f), bushyTail: false, faceLeft: false, new[]
             {
                 Talk(NpcMoment.FirstMeeting,
                      "Hrmph. Another one who thought the canopy was a shortcut.",
                      "I watched you fall. Clumsy. But you got up, and that's the first lesson.",
-                     "I'm the Old Badger. I taught half this tree to fight, back when there were students. Come see me after every fall, and I'll make something of you.",
+                     "I'm Old Brock. I taught half this tree to fight, back when there were students. Come see me after every fall, and I'll make something of you.",
                      "Hit the dummy whenever you like. It doesn't hit back."),
                 Talk(NpcMoment.AfterDeath,
                      "Down again. Good. Every fall teaches you where the branch isn't.",
@@ -221,6 +222,34 @@ namespace Raccooninja.EditorTools
                      "Down in the Trunk the borers chew through everything. Some of those walls are hollow, you know."),
             });
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Pixel-art idle frames for the hub NPCs that have some (Art/Hub/&lt;art&gt;_Hub_0..3.png, made by the art
+        /// generators in Tools/Art). Old Badger = Old Brock meditating on his cushion (Tools/Art/Enemies/old_brock.py).
+        /// Only fills the frames: lines and names stay as you edited them.</summary>
+        [MenuItem("Raccooninja/Apply Hub NPC Art")]
+        public static void ApplyNpcArt()
+        {
+            int done = 0;
+            foreach (var (id, art, fps) in new[] { ("BadgerSensei", "OldBrock", 2.5f) })
+            {
+                var def = AssetDatabase.LoadAssetAtPath<HubNpcDef>($"{NpcDir}/Npc_{id}.asset");
+                if (def == null) continue;
+                var frames = new System.Collections.Generic.List<Sprite>();
+                for (int i = 0; i < 8; i++)
+                {
+                    var sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"Assets/_Project/Art/Hub/{art}_Hub_{i}.png");
+                    if (sprite == null) break;
+                    frames.Add(sprite);
+                }
+                if (frames.Count == 0) { Debug.Log($"No hub art for {id} (Art/Hub/{art}_Hub_0.png), skipped."); continue; }
+                def.idleFrames = frames.ToArray();
+                def.idleFps = fps;
+                EditorUtility.SetDirty(def);
+                done++;
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log($"Hub NPC art set on {done} NPC(s).");
         }
 
         private static NpcTalk Talk(NpcMoment when, params string[] bubbles) =>

@@ -43,6 +43,10 @@ The game plays them by file name (`Sfx.Play("slash")`), so a better `slash.wav` 
 - `queen_harvestman.py` (Nov 30, placeholder): the Termite Queen (72×56: idle, screech, brood, spit, pulse, rest), her
   Termite Worker (16×12: idle, walk) and the Harvestman (40×24: idle, walk). Same flow: `qh_meta.json`, `qh_preview.png`.
   Aseprite CLI on this machine: `~/src/aseprite/build/bin/aseprite`.
+- `old_brock.py` (Dec 2): Boss 3, Old Brock the badger sensei (56×48: idle, walk, windup, swipe, guard, counter, dig,
+  uppercut, dazed, fling, sit). Same flow: `ob_meta.json`, `ob_preview.png`. Pass the hub folder
+  (`python3 old_brock.py <project>/Assets/_Project/Art/Hub`) to also write the hub NPC's meditating frames
+  `OldBrock_Hub_0-3.png` (*Raccooninja ▸ Apply Hub NPC Art* puts them on the NPC).
 - `make_enemy_tags.lua` builds one enemy file from its PNGs. Parameters are dir, name, out, w, h, frames, dur (comma
   list), pal (comma list of hex colors) and tags (`idle:1-2,windup:3-3`).
 
@@ -57,11 +61,28 @@ Generates the Canopy's six parallax layers (seamless tiles) straight into `Asset
 plus `bg_preview.png` (delete it from Assets, or pass an output folder: `python3 canopy_background.py <out> <preview_dir>`).
 No dependencies (pure Python). Then in Unity: *Raccooninja ▸ Build Canopy Background*.
 
+**Trunk + Roots: `Art/Backgrounds/deep_backgrounds.py`** (Dec 2, placeholders): the same six layers for the Trunk (amber
+hollow, wood wall, galleries, dust motes, glowing bracket fungus) and the Roots (indigo dark, root curtains, buried junk,
+glowing spores and caps), reusing the Canopy script's drawing helpers. Writes straight into
+`Assets/_Project/Art/Trunk/Backgrounds/` and `Art/Roots/Backgrounds/`; `python3 deep_backgrounds.py <preview_dir>` puts
+`trunk_preview.png` / `roots_preview.png` there. Then in Unity: *Raccooninja ▸ Build Trunk + Roots Backgrounds*.
+
 ## Item icons: `Art/Items/item_icons.py`
 Placeholder 16×16 icons, one per item (named by the item's id in `GreyboxSetup.CreateUpgrades()`), drawn as 12×12
 grids in one palette. `python3 Tools/Art/Items/item_icons.py Assets/_Project/Art/Items [sheet.png]` writes them (and an
 optional contact sheet); then *Raccooninja ▸ Build Upgrade Items* attaches them. Props (bath, totem, firefly
 shopkeep) work the same way in `Art/Props/`.
+
+## Feel captures: `Feel/analyze.py` (Dec 2)
+In play mode (editor or development build) the game always keeps the last 10 s of per-frame player data and the last
+2.5 s of small screenshots (`Scripts/Dev/FeelRecorder.cs`, adds itself, no setup). Press **F9** (or **\\**, or the pad's
+Select/View button) right after something feels off; it saves `FeelCaptures/<date_time>/` in the project folder
+(gitignored): `data.csv` (one row per frame: position, velocity, move state, inputs held/pressed, attack/parry/focus,
+Ki, health, i-frames, hit-stop, camera shake, nearest enemy, events), `frames/` + `sheet.png` (screenshots, every 3rd one
+on the sheet), `settings.json` (the controller's and combat's tuning values) and `summary.txt`.
+`python3 Tools/Feel/analyze.py [capture folder]` (newest by default) prints frame spikes, hit-stops, every jump / walk-off
+/ pogo (airtime, rise, how long Jump was held, coyote and buffered jumps), dashes, run start/stop times, input latency
+and presses that did nothing, and the events, and writes `report.txt` + `plot.png` (how to read it: top of the script).
 
 ## Flyer pathing test: `Tests/FlyNav/`
 `cd Tools/Tests/FlyNav && DOTNET_ROLL_FORWARD=Major dotnet run -c Release`. Builds the flyer grid (`AI/FlyGrid.cs`) of every

@@ -645,9 +645,18 @@ r.put(6, 1, 'P'); r.put(40, 1, 'R')
 r.spawn('i', 24, 9); r.spawn('i', 16, 5)
 r.spawn('t', 24, 12, set='B'); r.spawn('r', 30, 5, set='B')
 
+# ============================================================== Boss 3 arena (Dec 2)
+# Old Brock's dojo: a plain 2x2 like the other boss arenas (a duel needs open floor: his dig ripple runs along it).
+# He meditates at R (the middle); you drop in at P. Shelved: only Floor_Boss3 uses it.
+r = room('Mock_BrockDojo', (2, 2), 'Roots',
+         'boss arena: Old Brock\'s dojo among the roots, open floor for a duel: combos, counter stance, dig bursts, thrown dirt',
+         [], [])
+r.allowed = ['Boss']
+r.put(4, 1, 'P'); r.put(24, 1, 'R')
+
 # Shelved rooms: kept and still checked, but built with *Shelved* on, so they're left off every floor.
 # (Nov 28: the 2×2 arenas and Spore Spring were shelved, then deleted.)
-SHELVED = {'Mock_BossNest', 'Mock_QueenChamber'}  # the boss arenas: only Floor_Boss1 / Floor_Boss2 use them
+SHELVED = {'Mock_BossNest', 'Mock_QueenChamber', 'Mock_BrockDojo'}  # the boss arenas: only the boss floors use them
 for _r in OLD + N:
     _r.shelved = _r.name in SHELVED
 

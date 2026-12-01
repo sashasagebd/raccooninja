@@ -7,6 +7,8 @@ namespace Raccooninja
     {
         private static float trauma;
         public static float MaxOffset = 0.5f;
+        /// <summary>Current shake amount 0–1 (read by the feel recorder).</summary>
+        public static float Trauma => trauma;
 
         public static void Add(float amount) => trauma = Mathf.Clamp01(trauma + amount);
 

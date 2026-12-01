@@ -53,17 +53,45 @@ crow's drop, the bat's swoop and the wasp's dart need open air to you; the snipe
 **Mushroom pads bounce walking enemies too** (straight up, drifting toward you at 5), so one knocked into a mushroom
 pit isn't stuck there. Thorns and sap still only affect you.
 
+- **Jobs (Dec 2026):** every enemy has a job (a skill it tests or shuts off: must parry, anti-pogo, anti-ground/anti-melee,
+  can't parry/must dodge, or support). It's on a **Job** line under each enemy's name.
+- **Elites are sidelined (Dec 2026):** no random elites for now; the elite rules below are kept for later.
+
 **Status:** ✅ fine so far · 🧪 needs testing · ⚠️ needs changes
+
+## Canopy roster by job (DRAFT, Dec 2026, for review)
+Direction (GameDesign "Direction (Dec 2026)"): 8–10 enemies per biome, each with a **job** that tests or shuts off one
+skill; fights of 1–3 at a time. Enemies that don't make the roster are **kept for later reworking**, not deleted.
+
+| Job | Canopy enemy | Notes |
+|---|---|---|
+| Support: intro, pogo teacher | **Caterpillar Crawler** | floor 1 |
+| Support: parry teacher | **Ronin Rat** | floor 1; recolour it away from the raccoon (grey + dark mask reads as the player) |
+| Support: air pressure | **Crow Bomber** | floor 1 |
+| **Can't parry / must dodge** | **Bark Beetle** | floor 1–2 (red charge, wall bait) |
+| Support: ranged area | **Spore Puff** | floor 2 |
+| **Anti-melee** | **Leaf Mantis** | floor 2 (guard punishes mashing; pogo breaks it) |
+| **Can't parry / must dodge** | **Tongue Frog** | floor 2 (unparryable grab) |
+| **Must parry** | ⚠ *missing* | only opens after a parried attack. Options: bring the Shellback Snail's idea up (shell opens on a parry), or a new Canopy guard (e.g. a bark-shielded beetle or an armoured rat) |
+| **Anti-melee / anti-hug** + parry check | **Quill Brute** | floor 3 |
+| **Anti-pogo** | ⚠ *missing* | attacks upward when you're above it. Options: a burr hedgehog that bristles upward when you're over it, a spiky-backed caterpillar variant, or the Quill Brute's back-quills as a smaller enemy |
+
+**Moved off the Canopy (rework later or other biomes):** Termite Soldier, Weaver Spider and Wasp Nest (already Trunk
+enemies), Sniper Crow, Bat Roost, Flying Squirrel, Harvestman. **Anti-ground** is the Roots' theme (Cave Cricket,
+Earthworm) and the Trunk's (Amber Slug); the Canopy gets it only from the Quill Brute for now.
+**Floor intro (draft):** F1 Caterpillar, Rat, Crow, Beetle · F2 + Puff, Mantis, Frog, the must-parry enemy · F3 + Brute,
+the anti-pogo enemy.
 
 **Contents:** Caterpillar Crawler · Crow Bomber · Spore Puff · Ronin Rat · Weaver Spider · Bark Beetle ·
 Termite Soldier · Quill Brute · Leaf Mantis · Pillbug Roller · Wasp Nest (+ Wasp) · Sniper Crow · Bat Roost (+ Bat) ·
 Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Cave Cricket · Giant Earthworm** · **Trunk (Dec 2): Heartwood Borer · Amber Slug · Shellback Snail** ·
-**Bosses: The Nest Mother · The Termite Queen**
+**Bosses: The Nest Mother · The Termite Queen · Old Brock**
 
 ---
 
 ## Caterpillar Crawler
 **Canopy floor 1+; Trunk outcrops · Filler · 🧪 (wall crawling new Nov 29)**
+**Job (Dec 2026):** support: intro enemy and **pogo teacher** (no skill test).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -86,6 +114,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Crow Bomber
 **Canopy floor 1+; Trunk outcrops · Ranged · ✅**
+**Job (Dec 2026):** support: **air pressure** (bombs keep you moving; pogo the bombs).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -100,6 +129,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Spore Puff
 **Canopy floor 2+; Trunk inside · Ranged · ✅**
+**Job (Dec 2026):** support: **ranged area control** (positioning).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -112,6 +142,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Ronin Rat
 **Canopy floor 1+; Trunk inside and outcrops · Melee · ✅**
+**Job (Dec 2026):** **parry teacher** (fair, parryable duelist; a parry isn't required to beat it).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -129,6 +160,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Weaver Spider
 **Canopy floor 3; Trunk inside and outcrops · Ranged · 🧪 new**
+**Job (Dec 2026):** **dash test** (dash out of the web) + parry the pounce.
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -151,6 +183,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Bark Beetle
 **Canopy floor 2+; Trunk inside · Melee · ✅**
+**Job (Dec 2026):** **can't parry / must dodge** (red charge; bait it into walls).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -166,6 +199,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Termite Soldier
 **Canopy floor 3; Trunk inside · Ranged · ✅**
+**Job (Dec 2026):** ranged pressure (level shots) + a parryable charge.
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -184,6 +218,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Quill Brute
 **Canopy floor 3; Trunk inside · Melee (tank) · 🧪 new**
+**Job (Dec 2026):** **anti-melee** (anti-hug quills, also when you stand on its back) + parry its charge.
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -206,6 +241,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Leaf Mantis
 **Canopy floor 2+; Trunk inside and outcrops · Melee (duelist) · 🧪 new**
+**Job (Dec 2026):** **anti-melee** (its guard punishes mashing; pogo or patience is the answer).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -228,6 +264,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Pillbug Roller
 **Trunk inside only (out of the Canopy Nov 28) · Melee · 🧪 new**
+**Job (Dec 2026):** **anti-melee** from the front (armor); flank or pogo it.
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -245,6 +282,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Wasp Nest (+ Wasp)
 **Canopy floor 3; Trunk inside · Ranged (spawner) · 🧪 new**
+**Job (Dec 2026):** support: crowd + priorities.
 
 | | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|---|
@@ -267,6 +305,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Sniper Crow
 **Canopy floor 2+; Trunk outcrops · Ranged · 🧪 (new Nov 29)**
+**Job (Dec 2026):** **must dodge** (step off a locked line).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -282,6 +321,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Bat Roost (+ Bat)
 **Canopy floor 2+; Trunk inside · Filler · 🧪 (new Nov 29)**
+**Job (Dec 2026):** support: crowd.
 
 | | HP | KB resist | Threat cost | Shinies | Spawns on |
 |---|---|---|---|---|---|
@@ -296,6 +336,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Tongue Frog
 **Canopy floor 2+; Trunk inside · Ranged (grabber) · 🧪 (new Nov 29)**
+**Job (Dec 2026):** **can't parry / must dodge** (an unparryable grab; stay out of line).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -311,6 +352,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Flying Squirrel
 **Canopy floor 3+; Trunk outcrops · Melee · 🧪 (new Nov 29)**
+**Job (Dec 2026):** **parry from above**.
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -324,6 +366,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Heartwood Borer
 **Trunk inside (from Trunk 1) · Melee · max 2 per room · 🧪 new (Dec 2)**
+**Job (Dec 2026):** parry (spear lunges) + watch the floor.
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -344,6 +387,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Amber Slug
 **Trunk inside (from Trunk 1) · Ranged · 🧪 new (Dec 2)**
+**Job (Dec 2026):** **anti-ground** (sap puddles; fight it from above).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -361,6 +405,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Shellback Snail
 **Trunk inside (from Trunk 2) · Melee · 🧪 new (Dec 2)**
+**Job (Dec 2026):** **must parry** (the shell blocks; only a parried jab opens it). The clearest must-parry enemy so far.
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -381,6 +426,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 
 ## Harvestman
 **Canopy floor 2+; Trunk inside · Filler (pressure) · 🧪 (new Nov 30)** · `EnemyHarvestman`
+**Job (Dec 2026):** support: pressure (keeps you moving; nowhere to park).
 
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
@@ -399,6 +445,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 + Rat King, Weaver Spider, Termite, Pillbug · Roots 3 = + Quill Brute, Shellback Snail, Tongue Frog. 🧪 all new.
 
 ### Rat King
+**Job (Dec 2026):** burst check (kill it in one go before it splits) + crowd.
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
 | 72 | 0.6 | 2 | 0 (its rats drop them) | Anywhere | A big Ronin Rat (1.6×): chases at 2.8, low hops |
@@ -408,6 +455,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 - Placeholder art: the Ronin Rat's, scaled and tinted.
 
 ### Cave Cricket
+**Job (Dec 2026):** **anti-ground** (landing stomp: be in the air) and a pogo target.
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
 | 36 | 0.3 | 2 | 3 | Floor | Leaps at you (arc peaks 4 above the higher end) |
@@ -416,6 +464,7 @@ Tongue Frog · Flying Squirrel · Harvestman · **Roots (Nov 30): Rat King · Ca
 - **Dazed 0.9 s (blue)** after landing, no contact damage: the opening. Mid-air it's a great pogo target. 1.1 s between leaps.
 
 ### Giant Earthworm
+**Job (Dec 2026):** **anti-ground / must dodge** (breaches under you).
 | HP | KB resist | Threat cost | Shinies | Spawns on | Movement |
 |---|---|---|---|---|---|
 | 50 | 1 | 3 | 4 | Floor (≥ 6 wide) | Under the floor; breaches 7 along in an arc 4.5 high |
@@ -487,6 +536,38 @@ moves, never the same one twice, 1.1 s apart:
 **Termite Worker** (her minion, never in spawn lists): 10 HP (one slash), 0.8 × 0.5, marches at 3.2 along the floor
 to its spot and ignores you; contact damage 1 mask; pogo off it. No shinies, no budget. Scatters when the Queen dies.
 
+## Boss 3: Old Brock, the badger sensei
+**Roots boss floor (after Roots 3, the last floor) · Boss · 🧪 (new Dec 2)** · `EnemyOldBrock`, built by *Build Boss 3 (Old Brock)*
+
+| HP | KB resist | Shinies | Arena | Reward |
+|---|---|---|---|---|
+| 500 (50 base slashes) | 1 (immovable) | 35 | `Mock_BrockDojo`, a plain 2×2 | Legendary totem (choose 1 of 2) + press-Up exit → victory |
+
+A duel with the old master (the same badger as the hub's sensei): no minions, no hazards. He sits meditating in the
+middle (name card, 2.6 s, invulnerable), rises, then rotates his moves (never the same one twice), stepping to about
+4.5 from you between them (0.5–0.8 s).
+- **Claw Combo (yellow blink, parryable):** walks in (up to 2.5 s; if you keep away he digs instead), then **2–3 swipes**
+  (first tell 0.45 s, then 0.3 s; each a short lunge at 10, knockback 11). A parried swipe **clashes** (he's pushed
+  back, the combo goes on); **parry the last swipe** and he staggers 1.4 s (×1.5 damage). **Feint:** 30% of last
+  swipes stop blinking and hold the windup (steady yellow) 0.35 s longer, so an early parry misses. Recovers 0.75 s
+  (blue: opening).
+- **Counter Stance (steady green, arms crossed):** 1.5 s. Slash him and he blocks it and strikes back at once (1 mask,
+  knockback 14, reach 3.4, unparryable). **Pogo his head** to break it: stagger 1.6 s (×1.5). Wait it out: open 0.9 s.
+  Picked more when you've been swinging near him; never from farther than 6.
+- **Dig and Burst (red blink):** dives 0.45 s, then underground (invisible, invulnerable) a dirt ripple follows you
+  at 9 for 1.1 s, stops and turns **red** for 0.4 s, and he bursts up with an **uppercut** (1 mask, knockback 14,
+  unparryable, rises 3.4). Lands **dazed 0.9 s** (opening).
+- **Dirt in the Eyes (phase 2 only, orange blink 0.5 s):** flings **3 dirt clods** (lobbed, 11° apart). A hit does no
+  damage but **blinds you for 3 s**: your view shrinks to a circle of radius 4.5 (`PlayerBlinded`). The parry blocks a
+  clod. Ends when he dies.
+- **Phase 2 (below 250 HP):** "gets serious" (1.3 s, invulnerable). Everything 25% faster; combos +1 swipe, feints
+  50%; after a combo, 50% he dives straight into a dig; digs burst **twice** (ripple follows 0.9 s).
+- **Contact:** 1 mask, knockback 12 (off while dazed, open, underground, in the intro and phase change).
+- **Stagger:** last-swipe parries and pogo breaks always stagger him; item staggers capped at 2 s with a 3 s cooldown.
+  No staggers underground.
+- **Testing:** set RunManager's *Start Floor* to Floor_Boss3's index (the build log prints it).
+- Art: placeholder pixel art `Tools/Art/Enemies/old_brock.py` (also makes the hub's meditating frames).
+
 ---
 
 ## Enemy ideas (not built)
@@ -515,6 +596,8 @@ to its spot and ignores you; contact damage 1 mask; pogo off it. No shinies, no 
 *(add notes here as you test: enemy, what felt off, idea)*
 
 ## Change log
+- **Dec 2:** **new direction**: a Job line per enemy, the draft Canopy roster by job, elites sidelined.
+- **Dec 2:** **Boss 3: Old Brock** (badger sensei duel: claw combo with feints, counter stance, dig + uppercut, blinding dirt in phase 2).
 - **Nov 30:** **Roots enemies**: Rat King (+ King Rats), Cave Cricket, Giant Earthworm; Roots unlocks.
 - **Nov 30:** **Harvestman** (wall spider, crawls through solids, follows you): Canopy 2+, Trunk inside.
 - **Nov 30:** enemy projectiles and the frog's tongue pass through all solids (only the room's outer walls stop them); ranged enemies fire through cover once alerted.

@@ -14,16 +14,87 @@ but it isn't required.
 1. **Builds are the hero mechanic.** Upgrades should change *how you play*, not just
    your numbers. Two runs should feel different by floor 3. When choosing what to build
    next, upgrades and synergies come first.
-2. **Tight, readable combat.** Every hit, dash and parry has to feel good. Strong
-   knockback and hit-stop make upgrades *feel* powerful. If a feature doesn't support
-   builds or combat feel, cut it.
+2. **Tight, readable combat built on three tools: slash, parry, pogo** (plus dash and movement). Every
+   hit, dash and parry has to feel good. Strong knockback and hit-stop make upgrades *feel* powerful.
+   **Enemies are skill tests** (Dec 2026): each one tests or shuts off one of the tools, so a build that's
+   missing a piece still finds fights hard. If a feature doesn't support builds or combat feel, cut it.
 3. **Always going down.** Each floor is a fresh, one-way descent. There is no backtracking
    between floors. Short runs of about 20–30 min.
-4. **Replayability through procedural dungeons.** Every run generates new floor layouts,
+4. *(Sidelined, Dec 2026: see "Direction" below. Floors are now a fixed path of hand-made rooms shuffled per run;
+   variety comes from room picks, encounter sets, items and difficulty levels, not a level generator.)*
+   **Replayability through procedural dungeons.** Every run generates new floor layouts,
    room picks, enemy placements and upgrade offers, like other roguelikes. Hand-made
    content (room templates, enemies, bosses) is the building material, and the generator
    arranges it differently each run.
-5. **Small but finished.** Aim for one polished biome before adding a second.
+5. **Small but finished.** Aim for one polished biome before adding a second. **(Leads, Dec 2026: the Canopy first.)**
+
+---
+
+## Direction (Dec 2026): read this first
+Decided with the user on Dec 2, after reviewing a recorded Canopy run (`Docs/Playtests.md`). Where an older section
+disagrees, this wins; those sections carry a *Superseded* note pointing here.
+
+**Milestone: make the Canopy fun for a stranger.** The Canopy's 3 floors + the Nest Mother, played by someone new, should
+be fun and feel fair. **Approachable start:** floor 1 is beatable by a Hollow Knight-curious newcomer; difficulty ramps
+on floors 2–3 and in optional rooms. **Trunk and Roots are frozen** until this is done (pillar 5). Pillar 4
+(replayability through generation) is sidelined.
+
+**Floors and rooms**
+- **Fixed path, shuffled rooms.** A floor is a fixed sequence of **slots** (fights, side rooms, the exit; a boss floor
+  for the boss). Each slot is filled by one of several hand-made rooms made for that kind of slot, so layouts repeat
+  but the order and picks vary.
+- **Linear main path with side rooms:** treasure, shop, challenge (marked at its door, so it's a choice), secret
+  (cracked wall), rest/bath/event. *(May be reworked later, e.g. Hades-style "choose your door".)*
+- **Connections:** short plain hallways between rooms for now. ⚑ *Rework:* hallways may become hand-made connector
+  slots and the home for platforming and traps.
+- **Rooms are built around their enemies** (Hollow Knight-style): set spawns, **2–3 hand-designed encounter sets per
+  room** (the encounter-set system, §5). Adding extra, harder sets per room is a planned way to scale difficulty. Random
+  enemy fill is retired.
+- **Between fights:** mostly fights for now. Traps inside rooms and platforming (maybe in hallways) come later.
+- **Run:** ~20–30 min, 3 biomes × (3 floors + boss) = 12 floors.
+
+**Combat**
+- **Built around slash, parry, pogo** (plus dash/movement).
+- **Fights are Silksong-sized:** 1–3 enemies at a time, sometimes in waves.
+- **Every enemy has a job: it tests, or shuts off, one skill.** Jobs to cover: **must parry** (only opens up after a
+  parried attack), **anti-pogo** (attacks upward when you're above it), **anti-ground / anti-melee** (ground
+  shockwaves, punishes hugging or mashing), **can't parry / must dodge** (red unblockables, grabs). A build missing a
+  piece still finds some enemies hard; that's intended.
+- **Roster: medium, 8–10 enemies per biome.** The current ~25 enemies are re-sorted by job; the ones that don't make a
+  biome's roster are **kept for later reworking**, not deleted (draft Canopy roster: `Docs/Enemies.md`). Trunk and
+  especially Roots enemies **mix up their movesets**, since the player knows more by then.
+- **Elites: sidelined** (no random elites for now).
+- **Bosses:** the 3 biome bosses, plus **optional secret / branching bosses** later. Ideas kept for later: a mini-boss
+  per floor, recurring rival duels.
+
+**Difficulty and progression**
+- **Difficulty levels per run**, unlocked by winning (Hades Heat / Slay the Spire Ascension style). **For now a level
+  only raises enemy stats.** Planned for later levels: the rooms' harder encounter sets, extra enemy moves, player
+  handicaps.
+- **Movement abilities are items in the pool** (Cloud Step, Wall Runner's Wraps…). No separate ability system; per-run
+  boss ability rewards are dropped.
+- **Items stay Isaac-style:** many passives, one of each. The recorded run got **~3 items per floor** (9 + a Legendary
+  over the Canopy), so **~30 per run**, which meets the 25–35 target (the older "about 12" estimate was wrong). A
+  guaranteed "build seed" first pick: decide later.
+- **Meta progression:** unlocking items into the pool, plus hub NPC services (the workbench direction). No permanent
+  stat upgrades.
+
+**Other**
+- **Hazards:** damage + knockback for now. ⚑ *Rework:* traps and their place in rooms.
+- **Pogo orbs stay on Jump** (Cuphead-style), but get forgiving: an input buffer, an "in range" glow, and a first
+  encounter over safe floor.
+- **Healing:** ⚑ *Rework later.* Evidence from the recorded run: 3 of 5 deaths with Ki ≥ 66 (two at a full bar); max Ki
+  99 vs a 66 heal means only one heal can be stored; Ki sat full for long stretches; all 7 heals were in quiet moments.
+  Options when we get there: bank 2–3 heals (Hollow Knight), a rally window (win a lost mask back by hitting), or both.
+- **Story:** hub dialogue for now; environmental storytelling maybe much later.
+- **Art direction:** decide later; placeholders stay.
+
+**⚑ Flagged for rework:** hallways (connector slots? platforming?), path shape (door choice?), traps and hazards,
+healing, art direction, a "build seed" first pick, per-floor mini-bosses and rival duels.
+
+**Proposed build order** (to approve step by step): (1) quick fixes from the playtest (`Docs/Playtests.md`), (2) a run
+log for tuning numbers, (3) the Canopy roster by job, (4) fixed path + slots, (5) Canopy rooms rebuilt around
+encounters, (6) difficulty levels v1, (7) a readability pass, (8) a stranger playtest.
 
 ---
 
@@ -292,6 +363,11 @@ Each enemy should have:
 3. At least one punish window. You can use it by dodging *or* parrying, so non-parry builds work too.
 4. Room to show off builds: groups to knock around, enemies worth burning or chaining
    between, and bosses with enough HP that damage-over-time and on-hit effects matter.
+5. **A job (Dec 2026):** it tests or shuts off one skill: must parry, anti-pogo, anti-ground/anti-melee, or can't
+   parry/must dodge (see "Direction"). Its job is listed in `Docs/Enemies.md`.
+
+**Fight size (Dec 2026):** Silksong-style, 1–3 enemies at a time, sometimes in waves. Pair enemies whose jobs
+combine (a must-dodge charger with an anti-pogo one) rather than piling on numbers.
 
 ### Enemy AI v2 (built)
 **Goal:** enemies can **drop off platforms and jump onto platforms** (at least some of them), so fights use the whole room
@@ -432,7 +508,7 @@ everyone swarming.
 |---|---|---|---|
 | **The Nest Mother** (the egg-thief bird from the intro; decided Nov 30) | 1, Canopy | Feather Spray (jump/stay low through feather walls), Pounce (unparryable landing shockwave, beak stuck after), Tracking Bombs (3 yellow: parry one back at her and the rest break; red pogo orbs built but off), Dash Slash (short glint, parryable slash across the screen); phase 2 at half health. Details: Enemies.md | 🧪 built Nov 30 |
 | **The Termite Queen** (decided Nov 30) | 2, Trunk | Rooted in the middle of a plain 2×2 arena. Call the Colony (columns from tunnels in both walls crawl to her), Brood Burst (workers hatch around her and march out to the walls), Acid Spit (slowing puddles), Royal Pulse (red: shockwave all around her, then she rests); pogo her for ×2; phase 2 at half health. Details: Enemies.md | 🧪 built Nov 30 |
-| **Badger** or **the Rot** | 3, Roots | Rival martial artist, or the corruption at the tree's heart | 📝 |
+| **Old Brock** (badger sensei) | 3, Roots | A duel with the old master: parryable combos with feints, a counter stance, dig bursts, blinding dirt | 🧪 built Dec 2 |
 
 **Shared enemy rules (decided)**
 - Bodies are solid and contact damage is on, from any side including the top, except while **immobilized** (staggered or AI off).
@@ -474,6 +550,8 @@ Nov 29 an encounter set with a locked enemy is skipped (see Encounter sets).
 ---
 
 ## 5. The tree & procedural generation
+> *Superseded in part (Dec 2026):* floors become a **fixed path of slots filled by hand-made rooms** with set encounter
+> sets (see "Direction"). The generator sections below describe what's built today and stay as reference.
 
 ### Structure
 - **Planned run structure: 3 levels, separated by bosses.** Each level is a biome made of
@@ -505,6 +583,7 @@ Nov 29 an encounter set with a locked enemy is skipped (see Encounter sets).
 5. Connections are stored explicitly. Two rooms can sit next to each other without being connected.
 
 ### Generation v2: varied room sizes and door positions (decided; steps 1–3 built, Tilemap authoring next)
+*Superseded (Dec 2026) by the fixed path of slots ("Direction"); kept for reference.*
 **Why:** identical room sizes with doors always in the same spot feel samey. The target is Silksong /
 Hollow Knight-style variety: rooms of different shapes, and a door can open onto a platform near the top of the next
 room. The current system (one size, fixed door positions; see below) stays until v2 replaces it.
@@ -568,6 +647,8 @@ rooms are kept only as test filler.
 - **Next:** hand-painted Tilemap room workflow + validator (step 4).
 
 ### Generation v3: rooms joined by corridors, Gungeon-style (decided and built Nov 28)
+*Superseded in part (Dec 2026): the random layout gives way to a fixed path of slots ("Direction"). Its corridors live on
+as the short hallways between rooms (⚑ flagged for rework).*
 **Why:** the user wants maps that **flow from room to room** (like Enter the Gungeon), with rooms of any layout or size,
 instead of every room fitting a 24×16 grid. That also gives tall rooms (16×24, a 16×48 shaft) and one-off shapes for free.
 
@@ -650,6 +731,10 @@ instead of every room fitting a 24×16 grid. That also gives tall rooms (16×24,
 
 ### Room design guide (v2, by size)
 Guidelines for hand-made rooms (step 4) and for improving the placeholder builder. Numbers come from the current movement.
+
+**Dec 2026:** every combat room is **designed around its encounter sets**: 2–3 hand-made sets of 1–3 enemies (plus
+waves), where the layout gives each enemy's job room to work (a ledge for the anti-pogo enemy to guard, a lane for a
+charger). Harder extra sets per room come later with difficulty levels.
 
 **Movement metrics (design to these):**
 | | Value | Design rule |
@@ -844,6 +929,8 @@ the layouts: q Brute, w Spider, r Rat, c Crawler, k Crow, e Termite, p Puff, b B
   spike corridor), then mirror them horizontally for free variety.
 
 ### Enemy spawning (decided and built, Nov 28)
+*Superseded in part (Dec 2026): rooms use their own encounter sets; random spawning stays only as a fallback until every
+room has sets.*
 Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not just the template's fixed points
 (`SpawnPlanner`, used by `Room`). The fixed points are kept as a fallback.
 - **Per-type preference** (`EnemyBase.PreferredSpawn`, `MinSpawnWidth`):
@@ -864,6 +951,8 @@ Enemies spawn on the room's **real walkable surfaces** (the AI's NavGraph), not 
 - **Tested** (2,000 seeded arenas): caterpillars 100% on platforms, about 25% of all enemies on the floor, 0 rule breaks.
 
 ### Encounter sets (decided and built, Nov 29): hand-made fights, Gungeon-style
+**Dec 2026: this is now the main way rooms get enemies** (2–3 sets per room, Silksong-sized fights). Elites are
+sidelined, so the "Elites" line below is off for now.
 Rooms have **set enemies** so they can be designed around them; the random threat budget below is now only the
 fallback.
 - **Sets:** each `EnemySpawnMarker` has a **Set** (A, B, C…) and a **Wave** (1–3). A fight picks **one set** at random
@@ -883,6 +972,7 @@ fallback.
   multipliers (HP, damage, speed), Gungeon "jammed" style, on top of elites.
 
 ### Encounters: random fill (decided and built, Nov 28; the fallback since Nov 29)
+*Retired (Dec 2026): rooms are built around their own encounter sets. Kept as reference and as a fallback.*
 - **Threat budget** instead of a flat count. Costs (`EnemyBase.ThreatCost`): Caterpillar 1; Rat, Crow, Spore Puff 2;
   Pillbug 2; Termite, Beetle, Weaver Spider, Leaf Mantis, Wasp Nest 3 (nest max 1 per room); Quill Brute 5 (max 1 per
   room). Wasps cost nothing (only nests make them). Budget = (the floor's enemies-per-room roll + 1 per extra cell) × 2 × the room's pacing scale.
@@ -1105,6 +1195,8 @@ cheap to do with URP 2D lights.
 - Everything else (templates, enemies, bosses) is content authored with the existing tools.
 
 ### Ability-gated arenas (later floors)
+*Superseded in part (Dec 2026): movement abilities are **items in the pool**, not boss rewards. Gated pockets and doors
+can still need them (secrets), but nothing on the main path does.*
 Rooms get more complex as the run goes on. Later arenas add verticality, gaps, high ledges
 and pockets that **only some movement abilities can reach**. This makes movement upgrades
 exciting to find and rooms more interesting to replay.
@@ -1471,6 +1563,8 @@ Opportunist) stay **on hold** and separate from this plan.
   `KiOrb` (pops up, then homes in; uses `AddKi`, so Inner Ki boosts it).
 
 ### The loop: enough items to combine (decided direction)
+*Measured Dec 2026: the recorded Canopy run got ~3 items per floor (9 + a Legendary), so ~30 per run: the "about 12"
+estimate below was wrong; the 25–35 target is met.*
 Combinations need volume. Aim for **~25–35 items per full run** (Risk of Rain-like density),
 not 6–8 (Hades-like).
 - **Per floor:** treasure room (pick 1 of 3) + **one reward combat room** (decided; replaces the earlier "~30% chance
@@ -1564,6 +1658,9 @@ Replaces Risk of Rain-style stacking (the user wants to try The Binding of Isaac
 
 Hand-drawn Hollow Knight-style animation takes a team. Pick a style where **silhouette
 and lighting do the work** instead of sprite detail:
+
+*Dec 2026: art direction is **undecided** ("decide later"); the placeholders are shaded colour pixel art. The
+recommendation below is one option, not the plan.*
 
 **Recommended: "Ink & Lantern" silhouettes**
 - Characters are mostly **near-black silhouettes** with **one accent color**. The raccoon
@@ -1667,8 +1764,15 @@ straight into Assets), a palette from Lospec (~16 colors), and **Tilemap + Rule 
     than gameplay, so dark walls, the raccoon and enemies read as silhouettes against it. No red or bright yellow.
   - **To apply:** *Raccooninja ▸ Build Canopy Background* (makes `Data/Backgrounds/Background_Canopy.asset`, sets it on
     Floor_1–3). *Build Canopy Content* also sets it. Clearing a floor's *Background* field goes back to the flat look.
+  - **Trunk and Roots sets (Dec 2, placeholders):** `Tools/Art/Backgrounds/deep_backgrounds.py`, same six layers.
+    Trunk: amber light falling down the hollow, a wood-grain far wall with knots, bore holes and a crack of light,
+    sinewy strands with termite galleries and dried sap runs, dust motes drifting up, dark fibres with pale glowing
+    bracket fungus, splinters in front. Roots: indigo to black, hazy root curtains with faint glowing specks, tangled
+    roots around buried junk (bottle, tin can, gear, teacup), cyan and violet spores, thick dark roots with glowing
+    caps, root tips in front. *Raccooninja ▸ Build Trunk + Roots Backgrounds* sets them on Floor_4–6_Trunk + Floor_Boss2
+    and Floor_7–9_Roots + Floor_Boss3 (*Wire Full Run* and *Build Roots Floors* keep them now).
   - **Not done yet:** fading foreground pieces when they cover the player; per-room light (dappled 2D lights); the
-    Trunk/Roots sets; hand-drawn replacements for the generated layers; checking the 2D global light doesn't darken them.
+    Trunk outcrops still show the hollow (no Canopy-outside view); hand-drawn replacements for the generated layers; checking the 2D global light doesn't darken them.
 - **Watch out:** `PlayerFeel` squash and stretch scales the sprite, which distorts pixels. Keep it subtle,
   or replace it with drawn squash frames.
 
@@ -1736,18 +1840,29 @@ Conventions:
 - [x] 4 more enemy types (Caterpillar Crawler, Crow Bomber, Bark Beetle, Spore Puff)
 - [ ] Author ~12 room templates with Tilemaps
 
+**Dec 2026 direction: Canopy fun for a stranger** (see "Direction"; the M3/M4 lists below are the older plan)
+- [x] Design doc updated with the new direction (Dec 2)
+- [ ] Quick fixes from the Nov 30 playtest (`Docs/Playtests.md`)
+- [ ] Run log (rooms, times, damage sources, deaths, items offered/picked) for tuning numbers
+- [ ] Canopy roster by job: 8–10 enemies, missing skill tests designed, Ronin Rat recoloured
+- [ ] Fixed path + slots; short plain hallways; elites off; Canopy converted
+- [ ] Canopy rooms rebuilt around encounter sets (2–3 each); floor 1 approachable
+- [ ] Difficulty levels v1 (enemy stats, unlocked by winning)
+- [ ] Readability pass (planks/ropes, boss tints only on tells, slash impact)
+- [ ] Stranger playtest of the Canopy (recorded, run log on)
+
 **M3: Vertical slice**
 - [~] Player art + animation: placeholder raccoon with all 14 tags (idle, run, jump, fall, land, dash, 3 slashes, parry,
   parry_success, hurt, focus, death), generated by `Tools/Art/Raccoon`. Hand-drawn art can replace it tag by tag
 - [x] Canopy tileset (rudimentary: leaf walls, branch floors, leaf platforms, brambles, thorns, decor)
 - [x] Layered parallax backgrounds + foreground silhouettes (Terraria/Silksong style, see §7): Canopy first pass Nov 28
-- [ ] Dappled lighting; Trunk/Roots background sets; foreground fade behind the player
+- [ ] Dappled lighting; foreground fade behind the player (Trunk/Roots background sets: placeholders built Dec 2)
 - [~] Boss 1: the Nest Mother, built Nov 30 (placeholder art, plain arena), needs playtesting
 - [~] Trunk (Dec 2): 3 new enemies, 10 mock rooms, the full run (Canopy, Nest Mother, Trunk 1–3, victory); no Trunk boss yet
 - [ ] Main menu, pause, settings (rebind controls)
 - [ ] Playtest with 5 people and watch where they die and what they ignore
 
-**M4: Movement abilities & gated arenas**
+**M4: Movement abilities & gated arenas** *(superseded Dec 2026: abilities are items in the pool; no boss ability reward)*
 - [ ] Wall cling/jump and extra air dash as upgrades (double jump already exists)
 - [ ] `minLevel` / `requiredAbilities` on templates + `GatedArea` pockets
 - [ ] Boss reward: choose 1 of 2 movement abilities
@@ -1758,11 +1873,15 @@ Conventions:
 ---
 
 ## 10. Open questions for you
+- **Decided Dec 2026** (see "Direction"): run length 12 floors (3 per biome + bosses), ~20–30 min; movement abilities
+  are items; difficulty levels unlocked by winning; meta = item unlocks + hub services.
+- **Flagged for rework (Dec 2026):** hallways, path shape, traps/hazards, healing, art direction, a "build seed"
+  first pick, per-floor mini-bosses and rival duels.
 - Single weapon, or a few weapon styles as meta unlocks?
-- Run length: is 9 floors right, or would 6 shorter floors fit better?
+- ~~Run length: is 9 floors right, or would 6 shorter floors fit better?~~ 12 floors (Dec 2026).
 - ~~Hub with NPCs, or straight menu → run for 1.0?~~ Hub with NPCs (decided Dec 2, §3 "The hub").
 - Platform target: PC only, or Steam Deck/controller-first? (The Steam Deck matters for UI scale.)
-- Which movement abilities make the cut, and which one should Boss 1 guarantee? (Wall cling is the default pick.)
+- ~~Which movement abilities make the cut, and which one should Boss 1 guarantee?~~ Abilities are items in the pool (Dec 2026).
 
 ---
 
@@ -2116,6 +2235,26 @@ straight into the project. Hand-made files with the same names replace them.
 - **Gated doors (Nov 30):** a hand room's door can need an ability or a clever pogo (§5 "Ability-gated arenas" ▸
   Gated doors). Only the secret room goes behind one (open doorway, no cracked wall), via the new 1×1 **Secret Nook**.
   Validator, `hand_rooms.py` and the layout tests know about them.
+- **Boss 3: Old Brock (Dec 2):** the Roots boss, a duel with the badger sensei (picked over the Rot and the Great Mole).
+  Claw Combo (2–3 parryable swipes; parry the last one to stagger him; the last swipe can be a feint that holds the
+  windup), Counter Stance (slashing him gets you countered; pogo his head to break it), Dig and Burst (a ripple follows
+  you, turns red, uppercut; he lands dazed), and in phase 2 Dirt in the Eyes (thrown clods that blind you for 3 s:
+  `PlayerBlinded`, new `ProjectileSettings.blindSeconds`). 500 HP, `EnemyOldBrock`, arena `Mock_BrockDojo` (plain 2×2),
+  `Floor_Boss3` after Roots 3, so the run now ends with him. Placeholder pixel art `Tools/Art/Enemies/old_brock.py`
+  (`OldBrock.aseprite`); it also draws the **hub sensei** meditating on a cushion (`Art/Hub/OldBrock_Hub_0-3.png`, set
+  by *Apply Hub NPC Art* / *Build Hub* / *Build Boss 3*); the hub NPC is now named Old Brock. Unity: *Room Tools ▸
+  Build Mockup Rooms* → *Raccooninja ▸ Build Boss 3 (Old Brock)* (also *Wire Full Run* knows Floor_Boss3).
+- **Trunk + Roots backgrounds (Dec 2):** placeholder parallax sets like the Canopy's (§7 Layered backgrounds,
+  `deep_backgrounds.py`). Unity: *Raccooninja ▸ Build Trunk + Roots Backgrounds*.
+- **Feel recorder (Dec 2):** a dev tool for tuning feel with Claude. Press **F9** (or \\, or pad Select) right after
+  something feels off: the last 10 s of per-frame player data and 2.5 s of screenshots go to `FeelCaptures/<time>/`;
+  `Tools/Feel/analyze.py` turns it into a report and a plot (Tools/README). Tell Claude the folder and what felt wrong.
+  Editor and development builds only.
+- **New direction (Dec 2, after the Nov 30 playtest):** fixed path of hand-made rooms with 2–3 encounter sets each,
+  enemies as skill tests (8–10 per biome), Silksong-sized fights, elites sidelined, difficulty levels (stats only for
+  now), abilities as items, healing/traps/hallways/art flagged for rework. Milestone: the Canopy fun for a stranger;
+  Trunk/Roots frozen. See "Direction (Dec 2026)" near the top, the playtest review in `Docs/Playtests.md` and the draft
+  Canopy roster in `Docs/Enemies.md`.
 - **Next:** playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**

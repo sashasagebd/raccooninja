@@ -2798,6 +2798,89 @@ namespace Raccooninja.EditorTools
         }
 
         /// <summary>
+        /// Boss 3 (Dec 2): builds Enemy_OldBrock (the badger sensei) and Floor_Boss3 (a boss floor that is just the
+        /// Mock_BrockDojo arena) and puts the floor in the Tower scene's run right after Floor_9_Roots. Also gives the hub's
+        /// Old Badger his meditating frames. Build the arena first (Room Tools ▸ Build Mockup Rooms).
+        /// </summary>
+        [MenuItem("Raccooninja/Build Boss 3 (Old Brock)")]
+        public static void BuildBoss3()
+        {
+            string arenaPath = RoomTools.MockupDirFor(RoomBiome.Roots) + "/Mock_BrockDojo.prefab";
+            var arena = AssetDatabase.LoadAssetAtPath<GameObject>(arenaPath);
+            if (arena == null || arena.GetComponent<RoomTemplate2>() == null)
+            {
+                EditorUtility.DisplayDialog("Build Boss 3", "No Mock_BrockDojo arena yet. Run Raccooninja ▸ Room Tools ▸ " +
+                                            "Build Mockup Rooms first, then this again.", "OK");
+                return;
+            }
+            if (!File.Exists(ScenePath)) { Debug.LogError("No Tower scene. Run Build Canopy Content first."); return; }
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EnsureLayers();
+            EnsureFolders();
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // first: it unloads unreferenced assets
+            arena = AssetDatabase.LoadAssetAtPath<GameObject>(arenaPath);
+            Sprite sq = CreateSquareSprite();
+
+            // ---- the boss: a stocky upright badger (greybox until Setup Enemy Art swaps in OldBrock.aseprite)
+            var size = new Vector2(1.8f, 2.5f);
+            GameObject root = NewEnemy("OldBrock", size, new Color(0.42f, 0.41f, 0.43f), 3f, 500, sq,
+                out EnemyOldBrock brain, out Transform _);
+            Box("Face", root.transform, new Vector2(0.6f, 0.8f), new Vector2(0.9f, 0.6f), sq, new Color(0.92f, 0.9f, 0.86f), enemyLayer, false, 6);
+            Box("Stripe", root.transform, new Vector2(0.6f, 0.85f), new Vector2(0.9f, 0.15f), sq, new Color(0.1f, 0.1f, 0.12f), enemyLayer, false, 7);
+            Box("Sash", root.transform, new Vector2(0f, -0.3f), new Vector2(1.8f, 0.2f), sq, new Color(0.66f, 0.23f, 0.17f), enemyLayer, false, 6);
+            Set(brain, "hitKnockbackResist", p => p.floatValue = 1f);
+            Set(brain, "bodyMass", p => p.floatValue = 80f);
+            Set(brain, "shinyDrop", p => p.intValue = 35);
+            Set(brain, "bodyContactKnockback", p => p.floatValue = 12f);
+            GameObject boss = SavePrefab(root, PrefabDir + "/Enemy_OldBrock.prefab");
+
+            // ---- the floor
+            var f = CreateOrLoad<FloorConfig>(FloorDir + "/Floor_Boss3.asset");
+            var f9 = AssetDatabase.LoadAssetAtPath<FloorConfig>(FloorDir + "/Floor_9_Roots.asset");
+            f.generation = GenerationVersion.V3_Corridors;
+            f.isBossFloor = true;
+            f.isRoots = true;
+            f.bossArena = arena.GetComponent<RoomTemplate2>();
+            f.bossPrefab = boss;
+            f.enemyPrefabs = new List<GameObject>();
+            f.outsideEnemyPrefabs = new List<GameObject>();
+            f.includeShop = false;
+            f.useTrunkZones = false;
+            if (f9)
+            {
+                f.background = f9.background;
+                f.backgroundTint = f9.backgroundTint;
+                f.overrideGlobalLight = f9.overrideGlobalLight;
+                f.globalLightColor = f9.globalLightColor;
+                f.globalLightIntensity = f9.globalLightIntensity;
+            }
+            EditorUtility.SetDirty(f);
+
+            // ---- into the run, right after Floor_9_Roots
+            var run = Object.FindAnyObjectByType<RunManager>();
+            if (run == null) { Debug.LogError("No RunManager in the Tower scene."); return; }
+            int index = -1;
+            Set(run, "floors", p =>
+            {
+                for (int i = 0; i < p.arraySize; i++) if (p.GetArrayElementAtIndex(i).objectReferenceValue == f) { index = i; return; }
+                int at = p.arraySize;
+                for (int i = 0; i < p.arraySize; i++) if (p.GetArrayElementAtIndex(i).objectReferenceValue == f9) at = i + 1;
+                p.arraySize++;
+                for (int i = p.arraySize - 1; i > at; i--)
+                    p.GetArrayElementAtIndex(i).objectReferenceValue = p.GetArrayElementAtIndex(i - 1).objectReferenceValue;
+                p.GetArrayElementAtIndex(at).objectReferenceValue = f;
+                index = at;
+            });
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            ApplyEnemyArt();
+            HubBuilder.ApplyNpcArt();
+            Debug.Log($"Boss 3 built: Enemy_OldBrock, Floor_Boss3 (after Floor_9_Roots in the run). To test it straight away, set " +
+                      $"RunManager's Start Floor to the boss floor's index ({index}).");
+        }
+
+        /// <summary>
         /// The Roots (Nov 30): makes Floor_7–9_Roots (corridor floors like the Trunk's, no outcrops, a dark blue-violet
         /// backdrop, shops on Roots 2 and 3), gives them the Roots rooms already built (biome Roots) and their enemy pools,
         /// and puts them in the run after the Termite Queen (or after Trunk 3). Safe to run again.
@@ -2822,7 +2905,7 @@ namespace Raccooninja.EditorTools
                 f.isRoots = true;
                 f.useTrunkZones = false;
                 f.includeShop = i > 0;
-                f.background = null;
+                f.background = BackgroundSetup.Roots(); // null (flat tint) until deep_backgrounds.py has run
                 f.backgroundTint = new Color(0.05f, 0.05f, 0.12f) * (1f - 0.12f * i); // dark blue-violet, darker deeper
                 f.backgroundTint.a = 1f;
                 f.v2Templates = new List<RoomTemplate2>();
@@ -2873,12 +2956,12 @@ namespace Raccooninja.EditorTools
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single); // first: it unloads unreferenced assets
             string[] order = { "Floor_1", "Floor_2", "Floor_3", "Floor_Boss1", "Floor_4_Trunk", "Floor_5_Trunk", "Floor_6_Trunk", "Floor_Boss2",
-                               "Floor_7_Roots", "Floor_8_Roots", "Floor_9_Roots" };
+                               "Floor_7_Roots", "Floor_8_Roots", "Floor_9_Roots", "Floor_Boss3" };
             var floors = new List<FloorConfig>();
             foreach (string n in order)
             {
                 var f = AssetDatabase.LoadAssetAtPath<FloorConfig>($"{FloorDir}/{n}.asset");
-                if (f == null) { Debug.LogWarning($"{n} is missing (boss floors: run Build Boss 1 / Build Boss 2 first). Skipped."); continue; }
+                if (f == null) { Debug.LogWarning($"{n} is missing (boss floors: run Build Boss 1 / 2 / 3 first). Skipped."); continue; }
                 floors.Add(f);
             }
             for (int i = 0; i < 3; i++)
@@ -2888,7 +2971,7 @@ namespace Raccooninja.EditorTools
                 f.generation = GenerationVersion.V3_Corridors;
                 f.isBossFloor = false;
                 f.includeShop = i > 0;
-                f.background = null;
+                f.background = BackgroundSetup.Trunk(); // null (flat tint) until deep_backgrounds.py has run
                 f.backgroundTint = new Color(0.11f, 0.065f, 0.03f) * (1f - 0.12f * i); // dark amber, darker deeper down
                 f.backgroundTint.a = 1f;
                 EditorUtility.SetDirty(f);

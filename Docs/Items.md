@@ -28,6 +28,13 @@ damage. Effect damage never triggers on-hit items (except through Ripple Charm).
 | Shop | The **firefly shopkeep** (Nov 29): press Up next to it, its 3 items open as cards with prices (Common 15, Uncommon 30, Legendary 55); one you've since picked up isn't offered | The floor's odds |
 | Boss (planned) | Choose 1 of 3, Legendary-leaning | — |
 
+**Measured (Dec 2, from the Nov 30 recorded Canopy run):** 9 items + a Legendary by the Nest Mother, about **3 items
+per floor**, so ~30 per 12-floor run (the 25–35 target in GameDesign §6 is met).
+**Movement abilities are items (Dec 2026 direction):** Cloud Step, Wall Runner's Wraps and future movement items live in
+the normal pool; bosses don't award abilities. Picks from that run: Gambler's Dice, Magpie's Eye, Ki Burst, Thick Fur,
+Wall Runner's Wraps, Raccoon's Rummage, Bottle Shard, Long Claws, Lantern Moth, then a Legendary (Moon Mirror or Thousand
+Claws offered). Tail Whip was offered twice and skipped.
+
 **Active items (Nov 29):** an active item sits in your one **item slot** and is used with **E / B / gamepad left
 shoulder**. It recharges by **winning fights** (pips at the bottom left; new ones arrive charged). Picking up a second
 active item **swaps**: the old one is dropped where you stand (walk off and back over it to swap again). In the Dev
@@ -533,6 +540,7 @@ and Moon Mirror).*
 *(add notes here as you test: item, what felt off, idea)*
 
 ## Change log
+- **Dec 2:** notes: measured ~3 items/floor; movement abilities are pool items (new direction).
 - **Dec 2 (later):** base kit rework: the parry covers **every side** again and **blocks projectiles** (Mirror Shell
   now means "sends them back"). Slashing shots apart is the new Common **Arrow Cutter**. **Whirlwind Guard cut**.
   Still 65 items (24 / 29 / 12).

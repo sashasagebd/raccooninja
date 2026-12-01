@@ -43,6 +43,8 @@ namespace Raccooninja
         public float sapPuddle;
         [Tooltip("The parry can't block it (dodge it): Nest Mother's feathers and red orbs.")]
         public bool unblockable;
+        [Tooltip("> 0: a hit darkens your view to a small circle for this many seconds (Old Brock's dirt). Parry blocks it.")]
+        public float blindSeconds;
 
         public static ProjectileSettings AcornBomb => new()
         {
@@ -89,6 +91,14 @@ namespace Raccooninja
         {
             damage = 1, knockback = 8f, speed = 11f, gravity = 0f, lifetime = 6f, radius = 0.2f, length = 2.6f, unblockable = true,
             color = new Color(0.82f, 0.74f, 0.62f),
+        };
+
+        /// <summary>Old Brock's thrown dirt (Roots boss, phase 2): a lobbed clod, no damage; a hit blinds you for a few
+        /// seconds (your view shrinks to a circle). The parry blocks it.</summary>
+        public static ProjectileSettings DirtClod => new()
+        {
+            damage = 0, knockback = 0f, speed = 11f, gravity = 12f, lifetime = 3f, radius = 0.45f, blindSeconds = 3f,
+            color = new Color(0.45f, 0.31f, 0.19f),
         };
 
         /// <summary>Nest Mother yellow orb: slow and homing. Parry it and it flies back at her (3× your slash, staggers her).</summary>
@@ -304,6 +314,7 @@ namespace Raccooninja
             }
             if (s.explodeRadius > 0f) { Explode(); return; }
             if (s.webSeconds > 0f && !h.IsInvulnerable) PlayerWebbed.Apply(h.gameObject, s.webSeconds);
+            if (s.blindSeconds > 0f && !h.IsInvulnerable) PlayerBlinded.Apply(h.gameObject, s.blindSeconds);
             if (s.damage > 0) Hurt(h);
             Finish(new Color(s.color.r, s.color.g, s.color.b, 0.8f), 0.6f);
         }
@@ -352,6 +363,7 @@ namespace Raccooninja
             age = 0f;
             s.gravity = 0f;
             s.webSeconds = 0f;
+            s.blindSeconds = 0f;
             s.webPatch = false;
             s.color = new Color(0.65f, 0.95f, 1f);
             s.delay = 0f;
