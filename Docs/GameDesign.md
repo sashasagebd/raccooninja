@@ -1842,7 +1842,7 @@ Conventions:
 
 **Dec 2026 direction: Canopy fun for a stranger** (see "Direction"; the M3/M4 lists below are the older plan)
 - [x] Design doc updated with the new direction (Dec 2)
-- [ ] Quick fixes from the Nov 30 playtest (`Docs/Playtests.md`)
+- [x] Quick fixes from the Nov 30 playtest (`Docs/Playtests.md`)
 - [ ] Run log (rooms, times, damage sources, deaths, items offered/picked) for tuning numbers
 - [ ] Canopy roster by job: 8–10 enemies, missing skill tests designed, Ronin Rat recoloured
 - [ ] Fixed path + slots; short plain hallways; elites off; Canopy converted
@@ -2255,7 +2255,18 @@ straight into the project. Hand-made files with the same names replace them.
   now), abilities as items, healing/traps/hallways/art flagged for rework. Milestone: the Canopy fun for a stranger;
   Trunk/Roots frozen. See "Direction (Dec 2026)" near the top, the playtest review in `Docs/Playtests.md` and the draft
   Canopy roster in `Docs/Enemies.md`.
-- **Next:** playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
+- **Quick fixes from the Nov 30 playtest (Dec 2026, build-order step 1):** a slash that connects shows an impact
+  spark at the contact point (unscaled, plays through hit-stop); the white hitbox flash is overlay-only. Enemy attack
+  hitboxes no longer show their greybox rectangle on enemies with art. Play HUD is clean: seed, item list and control
+  hints are behind **F2** (editor/dev builds) and in the pause menu; messages have a dark outline; the cursor only shows
+  in menus and card picks; the run summary counts dev revives. SFX: `synth.py` removes DC (20 Hz high-pass + mean) and
+  fades 4 ms in/out; `Tools/Sfx/check_dc.py` checks it (0 of 51 over 0.02). Pogo orbs are forgiving: they glow while in
+  reach, Jump counts for 0.08 s after leaving reach, and a double jump pressed ≤ 0.12 s before reaching an orb becomes
+  the bounce (refunded); with no double jump the normal jump buffer already fires on contact. Hazard corridors use
+  `FloorConfig.hazardOrbChance` (default 0.5, **0 on Floor 1**: stepping stones; the layout coin flip is kept, so seeds
+  don't change). Challenge rooms get orange banners at their doors and a one-time "Challenge: a harder fight for a
+  better reward" message on approach. No Unity menu step needed.
+- **Next:** build-order step 2 ("Direction (Dec 2026)"). Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**
 Goal: **a complete, shareable Canopy run**: 3 floors → Boss 1 → a "Canopy cleared" end screen, good enough for the

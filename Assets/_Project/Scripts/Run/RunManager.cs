@@ -48,6 +48,8 @@ namespace Raccooninja
         public GameObject PickupPrefab => pickupPrefab;
         public bool Won { get; private set; }
         public int Kills { get; private set; }
+        /// <summary>Times "Revive here (dev)" was used this run (shown in the run summary).</summary>
+        public int Revives { get; private set; }
         public int ShiniesEarned { get; private set; }
         /// <summary>Seconds of play this run (game time, so pauses and hit-stops don't count).</summary>
         public float RunTime => (RunOver ? endTime : Time.time) - startTime;
@@ -376,6 +378,7 @@ namespace Raccooninja
         {
             if (!RunOver || Won) return;
             RunOver = false;
+            Revives++;
             playerHealth.Revive();
             playerHealth.GrantInvulnerability(2.5f);
             player.GetComponent<PlayerInputReader>().enabled = true;

@@ -54,10 +54,11 @@ Hub → floors 1–3 → the Nest Mother → Legendary pick. Recorded in a small
 ### What it led to
 The Dec 2026 direction (GameDesign "Direction (Dec 2026)"): hand-made rooms with set encounters on a fixed path,
 enemies as skill tests, approachable start, Canopy first. Backlog from this review (build-order step 1, "quick fixes"):
-1. Impact spark instead of the white hit box; hide greybox enemy attack rectangles on enemies with art.
-2. Clean HUD for play (seed/items/hints to pause or dev; cursor hidden; readable messages); revives shown in the run summary.
-3. SFX DC fix in `synth.py` (remove the mean, short fades), regenerate.
-4. Pogo orbs: input buffer + "in range" glow; floor-1 hazard corridors use stepping stones; teach orbs over safe floor.
-5. Challenge room marked at its door.
+1. ✅ Impact spark instead of the white hit box; hide greybox enemy attack rectangles on enemies with art.
+2. ✅ Clean HUD for play (seed/items/hints to pause or dev; cursor hidden; readable messages); revives shown in the run summary.
+3. ✅ SFX DC fix in `synth.py` (remove the mean, short fades), regenerate.
+4. ✅ Pogo orbs: input buffer + "in range" glow; floor-1 hazard corridors use stepping stones. *(Still open: teach
+   orbs over safe floor; that belongs to the hand-made Canopy rooms.)*
+5. ✅ Challenge room marked at its door (orange banners + a one-time message).
 6. Later steps: Ronin Rat recolour, thicker planks/ropes, boss tints only on tells, stronger slash (readability pass);
    healing rework (flagged).

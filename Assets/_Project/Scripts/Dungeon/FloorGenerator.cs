@@ -92,6 +92,7 @@ namespace Raccooninja
                         room.BudgetScale = 1.6f;
                         room.ForceElite = true;
                         room.GivesRewardOnClear = true; // its totem rises before the doors open
+                        ChallengeMarker.Attach(room); // banners at its doors + a one-time heads-up: it's a choice
                         int challengeSeed = rng.Next();
                         room.Cleared += r =>
                             ItemTotem.Spawn(RewardPoint(r), r.transform, upgradePool, challengeSeed, floorIndex, "Challenge", rise: true,

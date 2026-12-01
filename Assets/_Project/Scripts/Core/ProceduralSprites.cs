@@ -9,7 +9,7 @@ namespace Raccooninja
     /// </summary>
     public static class ProceduralSprites
     {
-        private static Sprite square, softCircle, ring, crescent, exclaim;
+        private static Sprite square, softCircle, ring, crescent, exclaim, banner;
 
         public static Sprite Square => square ? square : square = Make(4, (u, v) => 1f);
 
@@ -38,6 +38,14 @@ namespace Raccooninja
             float inner = Ellipse(u, v, -0.2f, 0.5f, 0.92f, 0.36f);
             float a = Mathf.Clamp01((1f - outer) * 12f) * Mathf.Clamp01((inner - 1f) * 12f);
             return a * Mathf.Lerp(0.6f, 1f, u);
+        });
+
+        /// <summary>A hanging cloth banner with a swallow-tail notch at the bottom and a darker band near the top.</summary>
+        public static Sprite Banner => banner ? banner : banner = Make(32, (u, v) =>
+        {
+            if (u < 0.08f || u > 0.92f) return 0f;
+            float notch = 0.32f * (1f - Mathf.Abs(u - 0.5f) * 2f);
+            return v > notch ? 1f : 0f;
         });
 
         private static float Ellipse(float u, float v, float cx, float cy, float rx, float ry)

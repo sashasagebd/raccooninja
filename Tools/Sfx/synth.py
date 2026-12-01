@@ -57,11 +57,17 @@ def seq(*parts, gap=0.0):
     return out
 
 def write(name, x, gain=1.0):
+    # Remove DC (narrow-duty squares sit off-centre: clicks and lost headroom): a gentle high-pass, then the mean.
+    x = highpass(x, 20)
+    mean = sum(x) / max(1, len(x))
+    x = [s - mean for s in x]
+    # short fades in and out so the first/last sample starts and ends at 0 (no clicks)
+    fade = min(len(x) // 2, int(0.004 * SR))
+    for i in range(fade):
+        x[i] *= i / fade
+        x[-1 - i] *= i / fade
     peak = max(1e-6, max(abs(s) for s in x))
     scale = 0.9 / peak * gain
-    # tiny fade-out to avoid clicks
-    fade = min(len(x), int(0.004 * SR))
-    for i in range(fade): x[-1 - i] *= i / fade
     with wave.open(name + '.wav', 'wb') as w:
         w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
         w.writeframes(b''.join(struct.pack('<h', int(max(-1, min(1, s * scale)) * 32767)) for s in x))

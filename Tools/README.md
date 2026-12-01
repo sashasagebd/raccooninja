@@ -10,6 +10,8 @@ write intermediate PNGs into the current directory.
 `python3 Tools/Sfx/synth.py Assets/_Project/Resources/Sfx` writes every effect as a WAV. Each entry in the `S` table is
 one sound: a mix of voices (square/triangle/saw/sine/noise), with pitch slides and envelopes, plus a loudness factor.
 The game plays them by file name (`Sfx.Play("slash")`), so a better `slash.wav` dropped in replaces the placeholder.
+`write()` removes DC (narrow squares sit off-centre) and fades 4 ms in/out. `python3 Tools/Sfx/check_dc.py [folder]`
+fails if any WAV has |DC| > 0.02 (clicks, lost headroom).
 
 ## Raccoon: `Art/Raccoon/`
 - `base.py`: the original parts (head, body, scarf, legs, tail) and the idle.

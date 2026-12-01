@@ -9,7 +9,8 @@ namespace Raccooninja
     /// Slash:
     ///   • Bright crescent + filled box = hitbox is LIVE (can damage). Fades as the active window runs out.
     ///   • Dim outline only           = recovery: no hitbox, you can't swing yet. Disappears the frame you can.
-    ///   • White flash                = the slash connected.
+    ///   • Impact spark               = the slash connected (at the target's closest point).
+    ///   • White flash over the box   = the slash connected (hitbox overlay only).
     /// Parry:
     ///   • Cyan ring closing inward   = parry window open. It reaches the body exactly when the window closes.
     ///   • Dull red ring fading       = whiff lockout: can't parry or attack until it's gone.
@@ -93,7 +94,38 @@ namespace Raccooninja
             combat.ParrySucceeded -= OnParrySucceeded;
         }
 
-        private void OnHitLanded(Health _) => hitFlashUntil = Time.unscaledTime + 0.07f;
+        private void OnHitLanded(Health target)
+        {
+            hitFlashUntil = Time.unscaledTime + 0.07f;
+            if (target == null) return;
+
+            // Impact spark where the blade meets the target: the collider's closest point to the hitbox center.
+            Vector2 center = combat.CurrentHitboxCenter;
+            Vector2 at = target.transform.position;
+            Collider2D col = target.GetComponent<Collider2D>();
+            if (col == null) col = target.GetComponentInChildren<Collider2D>();
+            if (col != null) at = col.ClosestPoint(center);
+            SpawnImpactSpark(at, combat.CurrentAttack, combat.AttackFacing);
+        }
+
+        /// <summary>A short white burst + streak + ring. Unscaled, so it plays through hit-stop.</summary>
+        private void SpawnImpactSpark(Vector2 at, AttackDirection dir, int facing)
+        {
+            float angle = dir switch
+            {
+                AttackDirection.Up => 90f,
+                AttackDirection.Down => -90f,
+                _ => facing >= 0 ? 0f : 180f,
+            };
+            int order = sortingOrder + 3;
+            FxSprite.Spawn(ProceduralSprites.SoftCircle, at, Vector2.one * 0.9f, Vector2.one * 0.3f,
+                           new Color(1f, 1f, 0.95f, 1f), 0.12f, 0f, order).Unscaled();
+            // Streak across the swing direction (perpendicular), like a cut.
+            FxSprite.Spawn(ProceduralSprites.Square, at, new Vector2(1.3f, 0.14f), new Vector2(0.2f, 0.04f),
+                           Color.white, 0.12f, angle + 90f + Random.Range(-25f, 25f), order + 1).Unscaled();
+            FxSprite.Spawn(ProceduralSprites.Ring, at, Vector2.one * 0.3f, Vector2.one * 1.4f,
+                           new Color(1f, 1f, 1f, 0.8f), 0.16f, 0f, order).Unscaled();
+        }
         private void OnParrySucceeded(DamageInfo _) => burstStart = Time.unscaledTime;
 
         private static SpriteRenderer Make(string name, Transform parent, Sprite sprite, int order)
@@ -137,8 +169,9 @@ namespace Raccooninja
             fill.enabled = live && showHitboxOverlay;
             if (fill.enabled) PlaceBox(fill.transform, center, size, fill, hitboxFillColor);
 
-            // Hit flash over the hitbox when the slash connects (unscaled so it shows during hit-stop).
-            hitFlash.enabled = Time.unscaledTime < hitFlashUntil;
+            // Debug: flash the hitbox when the slash connects (unscaled so it shows during hit-stop).
+            // In normal play the impact spark (OnHitLanded) shows the hit instead.
+            hitFlash.enabled = showHitboxOverlay && Time.unscaledTime < hitFlashUntil;
             if (hitFlash.enabled) PlaceBox(hitFlash.transform, center, size, hitFlash, hitFlashColor);
 
             // Outline: solid while live, fading through recovery, gone the moment you can swing again.

@@ -8,5 +8,8 @@ namespace Raccooninja
     {
         /// <summary>Player takes hits normally (knockback, hit-stop, i-frames) but never loses health. F1.</summary>
         public static bool InfiniteHealth;
+
+        /// <summary>HUD dev info: seed, item list, control hints (off by default for a clean screen). F2.</summary>
+        public static bool ShowDevHud;
     }
 }

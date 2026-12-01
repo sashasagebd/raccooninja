@@ -145,6 +145,8 @@ namespace Raccooninja
         public float LongCorridorChance;
         /// <summary>Chance a side link is a shaft (rolled after LongCorridorChance; the rest are tunnels).</summary>
         public float ShaftChance;
+        /// <summary>Chance a hazard corridor is crossed on pogo orbs instead of stepping stones (0 on floor 1).</summary>
+        public float HazardOrbChance;
         public float ShinyChance, EnemyChance;
         /// <summary>Rooms (<see cref="TemplateV3.Key"/>) used on earlier floors of this run: picked much less often.</summary>
         public HashSet<object> SeenThisRun;
@@ -153,6 +155,7 @@ namespace Raccooninja
         {
             RoomCount = roomCount, ChallengeChance = 0.5f, SecretChance = 0.45f, TraversalChance = 0.6f,
             OutsideChance = 0.5f, MinCorridor = 2, MaxCorridor = 10, LongCorridorChance = 0.15f, ShaftChance = 0.25f,
+            HazardOrbChance = 0.5f,
             ShinyChance = 0.3f, EnemyChance = 0.2f,
         };
     }
@@ -403,6 +406,17 @@ namespace Raccooninja
             return result;
         }
 
+        /// <summary>Deterministic 0..1 from a position (for chances that mustn't draw from the layout rng).</summary>
+        private static double Hash01(int x, int y)
+        {
+            unchecked
+            {
+                uint h = (uint)x * 73856093u ^ (uint)y * 19349663u;
+                h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+                return (h & 0xFFFFFF) / (double)0x1000000;
+            }
+        }
+
         private static bool HasFreeGatedExit(RoomV3 r) => r.T.Exits.Any(e => e.Gated && !r.Used.Contains(e));
 
         /// <summary>A side-to-side link: flat or stepped tunnel, a long hazard tunnel, or a shaft (big height change).</summary>
@@ -461,7 +475,12 @@ namespace Raccooninja
                     // them), crossed on stepping stones or pogo orbs
                     const int safe = HazardSafeTiles;
                     cor.Thorns.Add(new IRect(xl + safe, fl, xr - xl - 2 * safe, 1));
-                    bool orbs = rng.Next(2) == 0;
+                    // Keep the coin flip either way, so seeds make the same layouts whatever the orb chance.
+                    bool coin = rng.Next(2) == 0;
+                    bool orbs = s.HazardOrbChance <= 0f ? false
+                              : s.HazardOrbChance >= 1f ? true
+                              : Math.Abs(s.HazardOrbChance - 0.5f) < 0.001f ? coin
+                              : Hash01(xl, fl) < s.HazardOrbChance;
                     for (int sx = xl + safe + 1; sx + 2 <= xr - safe; sx += 4)
                     {
                         if (orbs) cor.PogoOrbs.Add(new IRect(sx, fl + 2, 1, 1));

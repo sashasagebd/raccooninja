@@ -7,8 +7,9 @@ using UnityEngine.InputSystem;
 namespace Raccooninja
 {
     /// <summary>
-    /// Temporary IMGUI HUD for greybox testing: masks, Ki, floor, shinies, upgrades, messages,
-    /// and a minimap of the current floor. Replace with a real UI later.
+    /// Temporary IMGUI HUD: masks, Ki, floor, shinies, messages and a minimap of the current floor.
+    /// Dev info (seed, item list, control hints) is off by default: F2 in the editor / dev builds, and the pause
+    /// menu shows it too. Also hides the mouse cursor during play. Replace with a real UI later.
     /// </summary>
     public class DebugHUD : MonoBehaviour
     {
@@ -21,7 +22,8 @@ namespace Raccooninja
         private PlayerStats stats;
         private PlayerController player;
         private PlayerEffects effects;
-        private GUIStyle style;
+        private GUIStyle style, shadowStyle;
+        private bool sandbox; // the dev sandbox has clickable panels: keep the cursor
         private Texture2D pixel;
 
         public static void Message(string text, float duration = 3f)
@@ -39,7 +41,10 @@ namespace Raccooninja
             stats = player.GetComponent<PlayerStats>();
             effects = player.GetComponent<PlayerEffects>();
             pixel = Texture2D.whiteTexture;
+            sandbox = FindAnyObjectByType<DevSandbox>() != null;
         }
+
+        private void OnDisable() => Cursor.visible = true;
 
         private void Update()
         {
@@ -51,7 +56,11 @@ namespace Raccooninja
                 DevSettings.InfiniteHealth = !DevSettings.InfiniteHealth;
                 Message(DevSettings.InfiniteHealth ? "Infinite health ON (F1 / `)" : "Infinite health OFF (F1 / `)", 1.5f);
             }
+            if (kb != null && kb.f2Key.wasPressedThisFrame)
+                DevSettings.ShowDevHud = !DevSettings.ShowDevHud;
 #endif
+            // Cursor only where you can click: menus, card picks (and the dev sandbox's panels).
+            Cursor.visible = sandbox || GameMenus.IsOpen || CardPicker.IsOpen;
             if (health) health.InfiniteHealth = DevSettings.InfiniteHealth;
         }
 
@@ -95,31 +104,46 @@ namespace Raccooninja
                 GUILayout.Label($"<color=#8fe0c8>Trash Tokens {SaveFile.Data.trashTokens}</color>", style);
             }
             else if (run)
-                GUILayout.Label($"Floor {run.FloorIndex + 1}/{run.FloorCount}   Shinies {run.Shinies}   Seed {run.Seed}" +
+                GUILayout.Label($"Floor {run.FloorIndex + 1}/{run.FloorCount}   Shinies {run.Shinies}" +
+                                (DevSettings.ShowDevHud ? $"   Seed {run.Seed}" : "") +
                                 (run.TokensThisRun > 0 ? $"   <color=#8fe0c8>Tokens +{run.TokensThisRun}</color>" : ""), style);
-            if (stats && stats.Owned.Count > 0)
+            if (DevSettings.ShowDevHud && stats && stats.Owned.Count > 0)
             {
                 var names = new StringBuilder();
                 foreach (var u in stats.Owned) names.Append(u.displayName).Append(", ");
                 GUILayout.Label($"<size=14>{names.ToString().TrimEnd(',', ' ')}</size>", style);
             }
-            if (showControls)
-                GUILayout.Label("<size=13><color=#aaaaaa>Move WASD/Arrows · Jump Space/Z · Attack J/X/LMB · " +
-                                "Dash Shift/C · Parry K/V/RMB · Focus (hold) F/Q · Item E/B\n" +
-                                "Down+Attack in air = pogo. Parry white-flash attacks; dodge red ones.</color></size>", style);
+            if (showControls && DevSettings.ShowDevHud)
+                GUILayout.Label($"<size=13><color=#aaaaaa>{ControlsHint}</color></size>", style);
             GUILayout.EndArea();
 
             messages.RemoveAll(m => Time.unscaledTime > m.until);
             float y = Screen.height * 0.25f;
             var center = new GUIStyle(style) { alignment = TextAnchor.MiddleCenter, fontSize = 22 };
+            if (shadowStyle == null)
+            {
+                shadowStyle = new GUIStyle(center) { richText = false };
+                shadowStyle.normal.textColor = new Color(0.05f, 0.06f, 0.05f, 0.9f);
+            }
             foreach (var m in messages)
             {
-                GUI.Label(new Rect(0, y, Screen.width, 30), m.text, center);
+                // Dark outline so white text reads on the light-green canopy.
+                string plain = System.Text.RegularExpressions.Regex.Replace(m.text, "<[^>]*>", "");
+                var r = new Rect(0, y, Screen.width, 30);
+                for (int dx = -2; dx <= 2; dx += 2)
+                    for (int dy = -2; dy <= 2; dy += 2)
+                        if (dx != 0 || dy != 0) GUI.Label(new Rect(r.x + dx, r.y + dy, r.width, r.height), plain, shadowStyle);
+                GUI.Label(r, m.text, center);
                 y += 30;
             }
 
             if (showMinimap && run && run.Generator && run.Generator.AllRooms.Count > 0) DrawMinimap(run.Generator);
         }
+
+        /// <summary>Control hints (dev HUD and the pause menu).</summary>
+        public const string ControlsHint = "Move WASD/Arrows · Jump Space/Z · Attack J/X/LMB · " +
+                                           "Dash Shift/C · Parry K/V/RMB · Focus (hold) F/Q · Item E/B\n" +
+                                           "Down+Attack in air = pogo. Parry white-flash attacks; dodge red ones.";
 
         private void DrawMinimap(FloorGenerator gen)
         {

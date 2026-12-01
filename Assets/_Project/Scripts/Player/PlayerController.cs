@@ -38,6 +38,10 @@ namespace Raccooninja
         [SerializeField, Range(0.1f, 1f)] private float apexGravityMultiplier = 0.45f;
         [SerializeField] private float coyoteTime = 0.1f;
         [SerializeField] private float jumpBuffer = 0.12f;
+        [Tooltip("Pogo orbs: a double jump used this long before reaching an orb turns into the orb bounce (refunded).")]
+        [SerializeField] private float orbJumpBuffer = 0.12f;
+        [Tooltip("Pogo orbs: Jump still counts this long after leaving an orb's reach.")]
+        [SerializeField] private float orbGrace = 0.08f;
 
         [Header("Dash")]
         [SerializeField] private float dashSpeed = 22f;
@@ -176,6 +180,7 @@ namespace Raccooninja
         private bool isJumping;
         private bool jumpWasCut;
         private int airJumpsUsed;
+        private float lastAirJumpTime = float.NegativeInfinity;
         private int airDashesUsed;          // dashes since you left the ground (Momentum Sandals adds more)
         private float dashEndTime;
         private float nextDashTime;
@@ -261,6 +266,7 @@ namespace Raccooninja
             if (IsGrounded && !wasGrounded) Landed?.Invoke(lastFallSpeed);
             wasGrounded = IsGrounded;
             lastFallSpeed = Mathf.Max(0f, -v.y);
+            PogoOrb.Track(col.bounds, !IsGrounded); // which orbs are in reach (glow, grace window)
             if (IsGrounded)
             {
                 lastGroundedTime = now;
@@ -373,27 +379,30 @@ namespace Raccooninja
                     WallJumped?.Invoke();
                     Jumped?.Invoke(true);
                 }
-                else if (PogoOrb.TryJumpOff(col.bounds, out float orbVelocity))
+                else if (PogoOrb.TryJumpOff(orbGrace, out float orbVelocity))
                 {
-                    // Cuphead-style: jump off a pogo orb you're touching (before using the double jump). Fixed height
-                    // like a pogo, and it refreshes the air jump (not the dash).
-                    v.y = orbVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f);
-                    isJumping = false;
-                    jumpWasCut = false;
-                    airJumpsUsed = 0;
-                    input.ClearJump();
-                    Jumped?.Invoke(true);
+                    // Cuphead-style: jump off a pogo orb you're touching, or just left (grace), before using the
+                    // double jump. With no double jump, the jump buffer makes an early press fire on contact.
+                    OrbJump(ref v, orbVelocity);
                 }
                 else if (airJumpsUsed < maxAirJumps)
                 {
                     float heightMult = stats ? stats.Multiplier(StatType.AirJumpHeight) : 1f;
                     v.y = airJumpVelocity * Mathf.Sqrt(heightMult); // height scales with velocity²
                     airJumpsUsed++;
+                    lastAirJumpTime = now;
                     isJumping = true;
                     jumpWasCut = false;
                     input.ClearJump();
                     Jumped?.Invoke(true);
                 }
+            }
+
+            // Pogo orbs: a double jump pressed just before reaching an orb becomes the orb bounce (and is refunded).
+            if (!IsGrounded && now - lastAirJumpTime <= orbJumpBuffer && PogoOrb.TryJumpOff(0f, out float lateOrb))
+            {
+                lastAirJumpTime = float.NegativeInfinity;
+                OrbJump(ref v, lateOrb);
             }
 
             // Variable jump height: releasing early cuts upward speed.
@@ -464,6 +473,17 @@ namespace Raccooninja
         /// Ledge forgiveness: in the air, holding toward a ledge whose top is just above your feet (≤ mantleReach) with
         /// room to stand on it → pull up onto it. Doesn't trigger on enemies, while rising fast, or right after a mantle.
         /// </summary>
+        /// <summary>Bounce off a pogo orb: fixed height like a pogo; refreshes the air jump (not the dash).</summary>
+        private void OrbJump(ref Vector2 v, float orbVelocity)
+        {
+            v.y = orbVelocity * Mathf.Sqrt(stats ? stats.Multiplier(StatType.PogoHeight) : 1f);
+            isJumping = false;
+            jumpWasCut = false;
+            airJumpsUsed = 0;
+            input.ClearJump();
+            Jumped?.Invoke(true);
+        }
+
         private bool TryMantle(Vector2 v, float moveX, bool controlLocked, float now)
         {
             if (!mantleEnabled || IsGrounded || controlLocked || Rooted || moveX == 0f || now < nextMantleAllowed) return false;

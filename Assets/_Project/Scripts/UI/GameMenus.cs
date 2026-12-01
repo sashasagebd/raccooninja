@@ -279,6 +279,29 @@ namespace Raccooninja
 
             string hint = screen == Screen.Pause ? "Esc / Start: resume" : "";
             if (hint.Length > 0) GUI.Label(new Rect(x, y + 10f * s, w, 24f * s), hint, small);
+            if (screen == Screen.Pause) DrawPauseInfo(x, y + 44f * s, w, s);
+        }
+
+        /// <summary>Pause: the run info the play HUD leaves out (build, seed, controls).</summary>
+        private void DrawPauseInfo(float x, float y, float w, float s)
+        {
+            float wide = w + 240f * s, left = x - 120f * s;
+            var run = RunManager.Instance;
+            if (run && !run.InHub)
+            {
+                var owned = run.PlayerStats ? run.PlayerStats.Owned : null;
+                if (owned != null && owned.Count > 0)
+                {
+                    string build = string.Join(",  ", owned.Where(u => u).GroupBy(u => u)
+                        .Select(g => g.Count() > 1 ? $"{g.Key.displayName} ×{g.Count()}" : g.Key.displayName));
+                    float h = body.CalcHeight(new GUIContent(build), wide);
+                    GUI.Label(new Rect(left, y, wide, h), build, body); y += h + 6f * s;
+                }
+                GUI.Label(new Rect(left, y, wide, 22f * s), $"Floor {run.FloorIndex + 1} of {run.FloorCount}   ·   Seed {run.Seed}", small);
+                y += 30f * s;
+            }
+            float ch = small.CalcHeight(new GUIContent(DebugHUD.ControlsHint), wide);
+            GUI.Label(new Rect(left, y, wide, ch), DebugHUD.ControlsHint, small);
         }
 
         private float DrawSummary(float x, float y, float w, float s)
@@ -300,7 +323,8 @@ namespace Raccooninja
             GUI.Label(new Rect(x - 60f * s, y, w + 120f * s, 22f * s), "Build", small); y += 22f * s;
             float h = body.CalcHeight(new GUIContent(build), w + 120f * s);
             GUI.Label(new Rect(x - 60f * s, y, w + 120f * s, h), build, body); y += h + 12f * s;
-            GUI.Label(new Rect(x, y, w, 22f * s), $"Seed {run.Seed}", small); y += 40f * s;
+            GUI.Label(new Rect(x, y, w, 22f * s), $"Seed {run.Seed}" +
+                      (run.Revives > 0 ? $"   ·   Revived {run.Revives}× (dev)" : ""), small); y += 40f * s;
             return y;
         }
 

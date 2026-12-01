@@ -32,6 +32,20 @@ namespace Raccooninja
             col.isTrigger = true;
             owner = GetComponentInParent<IParryable>();
             visual = GetComponent<SpriteRenderer>();
+            // The greybox rectangle is only for enemies without pixel art; with art the animation shows the attack.
+            if (visual != null && OwnerHasArt())
+            {
+                visual.enabled = false;
+                visual = null;
+            }
+        }
+
+        /// <summary>True if the enemy this hitbox belongs to has pixel art (an "Art" child or an Animator).</summary>
+        private bool OwnerHasArt()
+        {
+            var enemy = GetComponentInParent<EnemyBase>();
+            Transform root = enemy != null ? enemy.transform : transform.root;
+            return root.Find("Art") != null || root.GetComponentInChildren<Animator>(true) != null;
         }
 
         public void SetActive(bool active)

@@ -4,7 +4,8 @@ namespace Raccooninja
 {
     /// <summary>
     /// Fire-and-forget placeholder effect: a sprite that scales from A to B and fades out, then
-    /// destroys itself. Uses scaled time, so it freezes during hit-stop (which reads as impact).
+    /// destroys itself. Uses scaled time, so it freezes during hit-stop (which reads as impact),
+    /// unless <see cref="Unscaled"/> is called (e.g. hit sparks that should play through hit-stop).
     /// </summary>
     public class FxSprite : MonoBehaviour
     {
@@ -12,6 +13,10 @@ namespace Raccooninja
         private Vector3 fromScale, toScale;
         private Color color;
         private float duration, elapsed;
+        private bool unscaled;
+
+        /// <summary>Animate in unscaled time, so the effect plays through hit-stop.</summary>
+        public FxSprite Unscaled() { unscaled = true; return this; }
 
         public static FxSprite Spawn(Sprite sprite, Vector2 position, Vector2 fromSize, Vector2 toSize,
                                      Color color, float duration, float rotation = 0f, int sortingOrder = 25)
@@ -36,7 +41,7 @@ namespace Raccooninja
 
         private void Update()
         {
-            elapsed += Time.deltaTime;
+            elapsed += unscaled ? Time.unscaledDeltaTime : Time.deltaTime;
             float t = elapsed / duration;
             if (t >= 1f)
             {
