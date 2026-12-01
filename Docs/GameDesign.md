@@ -45,6 +45,14 @@ on floors 2–3 and in optional rooms. **Trunk and Roots are frozen** until this
   but the order and picks vary.
 - **Linear main path with side rooms:** treasure, shop, challenge (marked at its door, so it's a choice), secret
   (cracked wall), rest/bath/event. *(May be reworked later, e.g. Hades-style "choose your door".)*
+- **As built (Dec 2026, decided with the user in an interview):** V3 still places the rooms and hallways (so the map
+  shape varies a little); only the **order** is fixed. Canopy floors: **start → 3 / 4 / 5 fights → exit**
+  (`FloorConfig.pathFights`), plus a **treasure** and a **challenge** room every floor, the shop and the one bath per
+  level as before, and the secret room by chance. No traversal room on the path, no extra branch fights. **Finished
+  rooms** (`Rooms/<area>/Finished`) fill slots before mock-ups; a mock-up only fills a slot no finished room fits, and the
+  console names those slots. A room can be a fight on a floor when **one of its encounter sets is usable there** (no
+  floor field). No slot kinds: later fights just get a bigger budget (0.75× → 1.25×). The floor's **Spoils** totem rises
+  in the **last fight before the exit**.
 - **Connections:** short plain hallways between rooms for now. ⚑ *Rework:* hallways may become hand-made connector
   slots and the home for platforming and traps.
 - **Rooms are built around their enemies** (Hollow Knight-style): set spawns, **2–3 hand-designed encounter sets per
@@ -2282,6 +2290,13 @@ straight into the project. Hand-made files with the same names replace them.
   (`Room.RandomElites`; challenge rooms keep theirs; the roll is kept so seeds don't change). Unity: *Raccooninja ▸ Build
   Burr Hedgehog* (only that prefab, plus pools/art/AI profiles), then *Build Dev Sandbox Scene* for its pen.
   **Next:** step 4 (fixed path + slots), and the run-log playtest whenever there's a run to read.
+- **Fixed path + slots (Dec 2026, build-order step 4; built, needs a play-through).** Decisions in "Direction (Dec
+  2026)" ▸ Floors and rooms ▸ *As built*. Code: `LayoutSettingsV3.PathFights` (fixed flow + finished-first tiers in
+  `FloorLayoutGeneratorV3`), `FloorGenerator.MarkFixedPathRooms` / `WarnFallbacks`, Spoils on the last path fight,
+  `RoomTemplate2.finished` kept in step with the folder on every Play (`Editor/FinishedRoomSync.cs`, also *Room Tools ▸
+  Mark Finished Rooms*). Floor_1–3 have `pathFights` 3/4/5; Trunk/Roots keep the old random flow (0). The generation
+  harness has a "Canopy fixed" profile. **Next:** the user builds fight rooms (the console warning lists the slots still
+  filled by mock-ups); then step 5/6.
   - Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 
 **Plan to the v1 Canopy prototype (proposed Nov 28, late; waiting for the user's review).**

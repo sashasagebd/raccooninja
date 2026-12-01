@@ -59,6 +59,11 @@ namespace Raccooninja
         /// <summary>Shop/bath-sized (a 1×1 nook or a tall 16×24 one).</summary>
         public bool IsSmall => W * H <= 24 * 24;
 
+        /// <summary>Fixed path (Dec 2026): one of the user's finished rooms (Rooms/&lt;area&gt;/Finished). Tried before mock-ups.</summary>
+        public bool Finished;
+        /// <summary>Fixed path: false if none of the room's encounter sets can spawn on this floor (it then can't be a fight).</summary>
+        public bool FightsHere = true;
+
         /// <summary>The room may also be used flipped left↔right (it isn't symmetric). See <see cref="FloorLayoutGeneratorV3.AddMirrors"/>.</summary>
         public bool CanMirror;
         /// <summary>This is the flipped copy of <see cref="Original"/>.</summary>
@@ -70,7 +75,8 @@ namespace Raccooninja
         /// <summary>Flipped left↔right: left and right exits swap, top/bottom exits move to the mirrored x.</summary>
         public TemplateV3 MirroredCopy()
         {
-            var m = new TemplateV3 { W = W, H = H, Allowed = Allowed, Weight = Weight, Idea = Idea, Source = Source };
+            var m = new TemplateV3 { W = W, H = H, Allowed = Allowed, Weight = Weight, Idea = Idea, Source = Source,
+                                     Finished = Finished, FightsHere = FightsHere };
             foreach (var e in Exits)
                 m.Exits.Add(new ExitV3
                 {
@@ -122,6 +128,8 @@ namespace Raccooninja
         public CorridorV3 Incoming;
         public readonly HashSet<ExitV3> Used = new();
         public ExitV3 FloorExit;      // exit room: the hole to the next floor
+        /// <summary>Fixed path: filled by a mock-up because no finished room fit this slot.</summary>
+        public bool Fallback;
         public IRect Rect => new(X, Y, T.W, T.H);
     }
 
@@ -137,6 +145,12 @@ namespace Raccooninja
     public struct LayoutSettingsV3
     {
         public int RoomCount;
+        /// <summary>
+        /// Fixed path (Dec 2026, GameDesign "Direction"): exactly this many fights between the start and the exit; a
+        /// treasure and a challenge room every floor; no traversal room, no extra branch fights; finished rooms before
+        /// mock-ups; fights only in rooms with an encounter set usable on this floor. 0 = the older random flow.
+        /// </summary>
+        public int PathFights;
         public bool IncludeShop, IncludeBath;
         public float ChallengeChance, SecretChance, TraversalChance;
         public bool UseZones;
@@ -221,8 +235,9 @@ namespace Raccooninja
         private static LayoutV3 TryGenerate(LayoutSettingsV3 s, IList<TemplateV3> inside, IList<TemplateV3> outside, Random rng)
         {
             var c = new Ctx { S = s, Inside = inside, Outside = outside, Rng = rng, L = new LayoutV3() };
+            bool fixedPath = s.PathFights > 0;
             int total = Math.Max(5, s.RoomCount);
-            int pathLen = Math.Min(total - 1, Math.Max(4, (int)Math.Round(total * 0.55)));
+            int pathLen = fixedPath ? s.PathFights + 2 : Math.Min(total - 1, Math.Max(4, (int)Math.Round(total * 0.55)));
 
             // ---- main path: start → fights → exit, always sideways or down
             var startT = Pick(c, inside.Where(t => t.Allows(RoomType.Start) && t.Exits.Count > 0).ToList());
@@ -231,7 +246,8 @@ namespace Raccooninja
             start.OnPath = true;
             c.L.Start = start;
             c.L.Path.Add(start);
-            int traversal = s.TraversalChance > 0 && pathLen >= 5 && rng.NextDouble() < s.TraversalChance ? rng.Next(2, pathLen - 2) : -1;
+            int traversal = fixedPath ? -1
+                : s.TraversalChance > 0 && pathLen >= 5 && rng.NextDouble() < s.TraversalChance ? rng.Next(2, pathLen - 2) : -1;
             for (int i = 1; i < pathLen; i++)
             {
                 RoomType role = i == pathLen - 1 ? RoomType.Exit : i == traversal ? RoomType.Traversal : RoomType.Combat;
@@ -249,9 +265,9 @@ namespace Raccooninja
             if (s.IncludeShop) roles.Add(RoomType.Shop);
             if (s.IncludeBath) roles.Add(RoomType.Bath);
             bool secret = rng.NextDouble() < s.SecretChance;
-            if (rng.NextDouble() < s.ChallengeChance) roles.Add(RoomType.Challenge);
-            int required = 1 + (s.IncludeShop ? 1 : 0) + (s.IncludeBath ? 1 : 0);
-            int fillers = Math.Max(0, total - pathLen - roles.Count - (secret ? 1 : 0));
+            if (fixedPath || rng.NextDouble() < s.ChallengeChance) roles.Add(RoomType.Challenge);
+            int required = 1 + (s.IncludeShop ? 1 : 0) + (s.IncludeBath ? 1 : 0) + (fixedPath ? 1 : 0); // fixed: challenge too
+            int fillers = fixedPath ? 0 : Math.Max(0, total - pathLen - roles.Count - (secret ? 1 : 0));
             for (int k = 0; k < fillers; k++) roles.Add(RoomType.Combat);
             if (secret) roles.Add(RoomType.Secret); // last, so it can also hang off a filler fight's gated door
 
@@ -297,10 +313,30 @@ namespace Raccooninja
         /// <summary>Find a template + exit pair + corridor that fits next to <paramref name="parent"/>, and place it.</summary>
         private static RoomV3 PlaceLinked(Ctx c, RoomV3 parent, RoomType role, bool pathMode, IList<TemplateV3> pool)
         {
-            var candidates = pool.Where(t => t.Allows(role) && Suits(t, role)).ToList();
+            bool fixedPath = c.S.PathFights > 0;
+            bool fight = role is RoomType.Combat or RoomType.Challenge;
+            var candidates = pool.Where(t => t.Allows(role) && Suits(t, role) && (!fixedPath || !fight || t.FightsHere)).ToList();
             // rooms made just for this role (e.g. the bath room) win over rooms that merely allow it
             var dedicated = candidates.Where(t => t.DedicatedTo(role)).ToList();
             if (dedicated.Count > 0) candidates = dedicated;
+            // fixed path: finished rooms not yet on this floor first, then fresh mock-ups, then anything (a repeat)
+            var tiers = !fixedPath ? new List<List<TemplateV3>> { candidates } : new List<List<TemplateV3>>
+            {
+                candidates.Where(t => t.Finished && !c.UsedHere.Contains(t.Key)).ToList(),
+                candidates.Where(t => !t.Finished && !c.UsedHere.Contains(t.Key)).ToList(),
+                candidates,
+            };
+            foreach (var tier in tiers)
+            {
+                var placed = PlaceFrom(c, parent, role, pathMode, tier);
+                if (placed != null) return placed;
+            }
+            return null;
+        }
+
+        private static RoomV3 PlaceFrom(Ctx c, RoomV3 parent, RoomType role, bool pathMode, List<TemplateV3> candidates)
+        {
+            candidates = new List<TemplateV3>(candidates);
             for (int tries = 0; tries < 10 && candidates.Count > 0; tries++)
             {
                 TemplateV3 t = Pick(c, candidates);
@@ -309,6 +345,7 @@ namespace Raccooninja
                 if (options.Count == 0) continue;
                 var (x, y, cor) = options[c.Rng.Next(options.Count)];
                 var room = AddRoom(c, t, x, y, role, parent);
+                room.Fallback = c.S.PathFights > 0 && !t.Finished;
                 cor.A = parent;
                 cor.B = room;
                 parent.Used.Add(cor.ExitA);

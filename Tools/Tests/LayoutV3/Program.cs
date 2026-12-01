@@ -127,12 +127,18 @@ class P {
       Console.WriteLine("  exit room: "+string.Join(", ", exitUse.OrderByDescending(k=>k.Value).Select(k=>$"{k.Key} {100.0*k.Value/(N-nulls):F0}%")));
       return;
     }
-    foreach (var (name, rooms, zones) in new[]{("Canopy",9,false),("Trunk",11,true)}) {
+    foreach (var (name, rooms, zones, fights) in new[]{("Canopy",9,false,0),("Trunk",11,true,0),("Canopy fixed",0,false,-1)}) {
       int N=10000, fails=0, nulls=0; double totalRooms=0, area=0; var kinds=new Dictionary<CorridorKind,int>(); int shinies=0, enemies=0, ropes=0, gatedSecrets=0;
       var roleCount=new Dictionary<RoomType,int>(); var sw=System.Diagnostics.Stopwatch.StartNew();
+      int fallbacks=0, finishedUsed=0, slotRooms=0;
       for (int seed=0; seed<N; seed++) {
         var temps = Templates(seed % 50);
         var s = LayoutSettingsV3.Default(rooms); s.IncludeShop=true; s.IncludeBath=true; s.UseZones=zones;
+        // fixed path (Dec 2026): 3/4/5 fights; some rooms finished, some with no set usable on this floor
+        if (fights < 0) {
+          s.PathFights = 3 + seed % 3; s.IncludeShop = seed % 3 != 0; s.IncludeBath = seed % 3 == 1;
+          var trng = new Random(seed); foreach (var t in temps) { t.Finished = trng.Next(3) == 0; t.FightsHere = trng.Next(5) != 0; }
+        }
         var L = FloorLayoutGeneratorV3.Generate(s, temps, temps, new Random(seed));
         if (L==null) { nulls++; continue; }
         string err=null;
@@ -184,14 +190,26 @@ class P {
         }
         if (L.Exit.FloorExit==null || L.Exit.FloorExit.Side!=Side.Down) err="no floor exit";
         if (!L.Rooms.Any(r=>r.Type==RoomType.Treasure)) err="no treasure";
-        if (!L.Rooms.Any(r=>r.Type==RoomType.Shop && r.T.IsSmall)) err="no small shop";
-        if (!L.Rooms.Any(r=>r.Type==RoomType.Bath)) err="no bath";
+        if (s.IncludeShop && !L.Rooms.Any(r=>r.Type==RoomType.Shop && r.T.IsSmall)) err="no small shop";
+        if (s.IncludeBath && !L.Rooms.Any(r=>r.Type==RoomType.Bath)) err="no bath";
+        if (s.PathFights > 0) {
+          var path = L.Path.Select(r=>r.Type).ToList();
+          if (path.Count != s.PathFights + 2 || path[0]!=RoomType.Start || path[^1]!=RoomType.Exit || path.Skip(1).Take(s.PathFights).Any(t=>t!=RoomType.Combat))
+            err = "fixed path isn't start, " + s.PathFights + " fights, exit: " + string.Join(",", path);
+          if (L.Rooms.Any(r=>r.Type==RoomType.Traversal)) err="traversal room on a fixed path";
+          if (L.Rooms.Any(r=>r.Type==RoomType.Combat && !r.OnPath)) err="branch fight on a fixed path";
+          if (!L.Rooms.Any(r=>r.Type==RoomType.Challenge)) err="no challenge room";
+          if (L.Rooms.Any(r=>(r.Type==RoomType.Combat||r.Type==RoomType.Challenge) && !r.T.FightsHere)) err="fight in a room with no usable set";
+          // finished first: a mock-up only when every finished room allowed for that role was already on the floor or didn't fit
+          foreach (var r in L.Rooms) { slotRooms++; if (r.Fallback) fallbacks++; else finishedUsed++; }
+        }
         if (err!=null && fails++<6) Console.WriteLine($"{name} seed {seed}: {err}");
       }
       int ok=N-nulls; int totalCor = kinds.Values.Sum();
       Console.WriteLine($"{name}: failures {fails}, unsolvable {nulls}/{N}, rooms avg {totalRooms/ok:F1}, map area avg {area/ok:F0} tiles, {sw.ElapsedMilliseconds/(double)N:F2} ms/floor");
       Console.WriteLine("  corridors: "+string.Join(", ", kinds.Select(k=>$"{k.Key} {100.0*k.Value/totalCor:F0}%"))+$", shinies {shinies}, enemies {enemies}, ropes {ropes}, gated secrets {gatedSecrets/(double)ok:F2}/floor");
       Console.WriteLine("  roles/floor: "+string.Join(", ", roleCount.OrderBy(k=>k.Key).Select(k=>$"{k.Key} {k.Value/(double)ok:F2}")));
+      if (slotRooms > 0) Console.WriteLine($"  fixed path: finished rooms in {100.0*finishedUsed/slotRooms:F0}% of slots (a third of the rooms are finished), mock-up fallbacks {fallbacks/(double)ok:F2}/floor");
     }
   }
 }

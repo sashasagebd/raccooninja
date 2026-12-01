@@ -43,6 +43,9 @@ namespace Raccooninja
         [Tooltip("V3: the generator may also use this room flipped left↔right (only if it isn't symmetric already). " +
                  "Turn off for rooms that must keep their handedness.")]
         public bool allowMirror = true;
+        [Tooltip("One of your finished rooms (it's in Rooms/<area>/Finished). Set automatically from the folder when you " +
+                 "press Play. Fixed-path floors use finished rooms before mock-ups.")]
+        public bool finished;
 
         [Header("Enemies")]
         [Tooltip("Optional: this room only spawns these enemy types (the amount still comes from the floor's scaling). " +

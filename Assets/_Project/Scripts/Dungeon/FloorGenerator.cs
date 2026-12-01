@@ -117,6 +117,7 @@ namespace Raccooninja
             if (combatRooms.Count > 0)
             {
                 rewardRoom = combatRooms[rng.Next(combatRooms.Count)];
+                if (lastPathFight) rewardRoom = lastPathFight; // fixed path (Dec 2026): the floor ends on a reward
                 rewardRoom.GivesRewardOnClear = true;
                 int totemSeed = rng.Next();
                 rewardRoom.Cleared += r =>
@@ -149,6 +150,7 @@ namespace Raccooninja
             Layout = null;
             LayoutV2 = null;
             LayoutV3 = null;
+            lastPathFight = null;
             if (floorRoot) Destroy(floorRoot.gameObject);
             floorRoot = null;
         }
@@ -413,6 +415,42 @@ namespace Raccooninja
             return list;
         }
 
+        /// <summary>Fixed path: which rooms are finished, and which can host a fight on this floor (a usable encounter set,
+        /// or no markers at all: those use the random fill).</summary>
+        private void MarkFixedPathRooms(IEnumerable<TemplateV3> templates)
+        {
+            var unlocked = new HashSet<GameObject>(config.enemyPrefabs.Concat(config.outsideEnemyPrefabs).Where(e => e));
+            bool Allowed(GameObject e) => e == null || unlocked.Count == 0 || unlocked.Contains(e);
+            var fights = new Dictionary<RoomTemplate2, bool>();
+            foreach (var t in templates)
+            {
+                var room = (RoomTemplate2)t.Source;
+                t.Finished = room.finished;
+                if (!fights.TryGetValue(room, out bool ok))
+                {
+                    var markers = room.GetComponentsInChildren<EnemySpawnMarker>(true);
+                    ok = markers.Length == 0 || markers.GroupBy(m => m.SetName).Any(g => g.All(m => Allowed(m.enemy)));
+                    fights[room] = ok;
+                }
+                t.FightsHere = ok;
+            }
+        }
+
+        /// <summary>Fixed path: say which slots had no finished room that fit (so you know what to build next).</summary>
+        private void WarnFallbacks(LayoutV3 layout)
+        {
+            if (!Application.isEditor && !Debug.isDebugBuild) return;
+            var fallbacks = layout.Rooms.Where(r => r.Fallback).ToList();
+            if (fallbacks.Count == 0) return;
+            string list = string.Join(", ", fallbacks.GroupBy(r => r.Type)
+                .Select(g => $"{g.Key} ×{g.Count()} ({string.Join(", ", g.Select(r => ((RoomTemplate2)r.T.Source).name))})"));
+            Debug.LogWarning($"{config.name}: {fallbacks.Count} of {layout.Rooms.Count} slots used mock-ups (no finished room " +
+                             $"fit there): {list}. More finished rooms of these kinds fix it.");
+        }
+
+        /// <summary>Fixed path: the last fight before the exit (it raises the floor's Spoils totem).</summary>
+        private Room lastPathFight;
+
         private Room BuildV3(Random rng)
         {
             var inside = TemplatesV3(config.v2Templates);
@@ -423,9 +461,11 @@ namespace Raccooninja
             LayoutSettingsV3 settings = config.ToLayoutSettingsV3();
             settings.IncludeBath = includeBath;
             settings.SeenThisRun = seenThisRun;
+            if (settings.PathFights > 0) MarkFixedPathRooms(inside.Concat(outside));
             LayoutV3 = FloorLayoutGeneratorV3.Generate(settings, inside, outside, rng);
             if (LayoutV3 == null)
                 throw new InvalidOperationException($"V3 generation failed for '{config.name}'. Add rooms with more exits.");
+            if (settings.PathFights > 0) WarnFallbacks(LayoutV3);
             if (seenThisRun != null) foreach (RoomV3 r in LayoutV3.Rooms) seenThisRun.Add(r.T.Key);
 
             var roomOf = new Dictionary<RoomV3, Room>();
@@ -528,6 +568,7 @@ namespace Raccooninja
 
             // pacing along the main path
             var path = LayoutV3.Path.Select(g => roomOf[g]).Where(r => r.Type == RoomType.Combat).ToList();
+            lastPathFight = config.pathFights > 0 && path.Count > 0 ? path[^1] : null;
             for (int k = 0; k < path.Count; k++)
             {
                 float t = path.Count > 1 ? k / (float)(path.Count - 1) : 0f;

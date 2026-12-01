@@ -53,6 +53,9 @@ namespace Raccooninja
         public int gridHeight = 4;
         [Tooltip("Target room count including the critical path. Capped by grid size.")]
         public int roomCount = 9;
+        [Tooltip("V3 fixed path (Dec 2026): this many fights between the start and the exit, plus a treasure and a " +
+                 "challenge room; finished rooms first, mock-ups only when none fits. 0 = the older random flow (roomCount).")]
+        [Min(0)] public int pathFights;
         public bool includeShop;
         public bool isBossFloor;
         [Tooltip("Boss floors: the arena room (the whole floor is just this room: you drop in, the boss drops in). " +
@@ -131,6 +134,7 @@ namespace Raccooninja
             s.LongCorridorChance = longCorridorChance;
             s.ShaftChance = shaftChance;
             s.HazardOrbChance = hazardOrbChance;
+            s.PathFights = pathFights;
             return s;
         }
 
