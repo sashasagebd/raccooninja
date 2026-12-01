@@ -108,7 +108,8 @@ Stress test for the V3 (corridor) generator, run outside Unity:
 for overlaps, corridors meeting their exits, a main path that never goes up, two-way branches and required rooms.
 It also writes `map0-2.txt`; `python3 draw.py` turns them into PNG pictures of example floors. The **Canopy fixed**
 profile (Dec 2026) checks the fixed path: start → 3–5 fights → exit, treasure + challenge, no traversal or branch fights,
-no fight in a room without a usable set, and reports how many slots used finished rooms vs mock-ups.
+no fight in a room without a usable set, In/Out doors respected on every link (half its rooms get roles, flipping
+allowed), and reports how many slots used finished rooms vs mock-ups.
 
 **Reproduce one in-game floor:** `REPRO=<run seed>,<floor index from 0>,<rooms file> dotnet run -c Release` rebuilds
 the exact layout a run made (same seed math as `RunManager`; the rooms file must list the FloorConfig's rooms in its

@@ -466,6 +466,9 @@ namespace Raccooninja
             if (LayoutV3 == null)
                 throw new InvalidOperationException($"V3 generation failed for '{config.name}'. Add rooms with more exits.");
             if (settings.PathFights > 0) WarnFallbacks(LayoutV3);
+            if (LayoutV3.DoorRolesIgnored)
+                Debug.LogWarning($"{config.name}: no layout fit the rooms' In/Out doors, so this floor ignored them. More rooms " +
+                                 "(or flippable ones) with In/Out doors on other sides fix it.");
             if (seenThisRun != null) foreach (RoomV3 r in LayoutV3.Rooms) seenThisRun.Add(r.T.Key);
 
             var roomOf = new Dictionary<RoomV3, Room>();

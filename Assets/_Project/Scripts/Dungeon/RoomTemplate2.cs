@@ -31,6 +31,8 @@ namespace Raccooninja
             public Rect opening;
             [Tooltip("Gated door (reachable off): needs one of these. Only secret rooms are led through it.")]
             public MoveNeed needs;
+            [Tooltip("Main path: In = the path enters here, Out = it leaves here (exit rooms: the floor hole). Any = either.")]
+            public DoorRole role;
             public bool Gated => !reachable && needs != MoveNeed.None;
         }
 
@@ -92,6 +94,7 @@ namespace Raccooninja
                     Reachable = d.reachable,
                     Needs = d.reachable ? MoveNeed.None : d.needs,
                     Door = i,
+                    Role = d.role,
                 });
             }
             return t;

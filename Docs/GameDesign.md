@@ -53,6 +53,14 @@ on floors 2–3 and in optional rooms. **Trunk and Roots are frozen** until this
   console names those slots. A room can be a fight on a floor when **one of its encounter sets is usable there** (no
   floor field). No slot kinds: later fights just get a bigger budget (0.75× → 1.25×). The floor's **Spoils** totem rises
   in the **last fight before the exit**.
+- **In / Out doors (Dec 2026):** a hand room's door marker has a **Role**: **In** (the path enters here), **Out** (the
+  path leaves here; in an exit room it's the floor hole, so it goes on the bottom) or Any. A room with an In door is
+  always entered through it (side rooms too); with an Out door the path always leaves through it, and branches never
+  take it. Rooms without roles work as before. The generator uses a room **flipped left↔right when that makes the doors
+  fit** (a room whose only difference flipped is its In/Out doors still counts as asymmetric, so it can flip; *Allow
+  Mirror* off keeps it unflipped). Bake checks: no Out on the top, no In on the bottom, no unreachable Out. **Safety
+  net:** if no layout fits the doors, that floor is built ignoring roles and the console says so (harness: 0.9% of
+  floors when half of all rooms get random In/Out doors; 0 unbuildable).
 - **Connections:** short plain hallways between rooms for now. ⚑ *Rework:* hallways may become hand-made connector
   slots and the home for platforming and traps.
 - **Rooms are built around their enemies** (Hollow Knight-style): set spawns, **2–3 hand-designed encounter sets per
@@ -2295,7 +2303,9 @@ straight into the project. Hand-made files with the same names replace them.
   `FloorLayoutGeneratorV3`), `FloorGenerator.MarkFixedPathRooms` / `WarnFallbacks`, Spoils on the last path fight,
   `RoomTemplate2.finished` kept in step with the folder on every Play (`Editor/FinishedRoomSync.cs`, also *Room Tools ▸
   Mark Finished Rooms*). Floor_1–3 have `pathFights` 3/4/5; Trunk/Roots keep the old random flow (0). The generation
-  harness has a "Canopy fixed" profile. **Next:** the user builds fight rooms (the console warning lists the slots still
+  harness has a "Canopy fixed" profile. **In/Out doors** (same day, see *As built*): `DoorMarker.role` → baked into
+  `RoomTemplate2.Door.role` → `ExitV3.Role`; the harness gives half its rooms roles and checks every link.
+  **Next:** the user builds fight rooms (the console warning lists the slots still
   filled by mock-ups); then step 5/6.
   - Older: playtest these and the boss, then the plan below (balance pass next; "Canopy-only prototype?" still open).
 

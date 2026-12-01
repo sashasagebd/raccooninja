@@ -47,7 +47,7 @@ namespace Raccooninja
             {
                 Rect m = MirrorRect(room.OpeningOf(d), size.x);
                 Side side = MirrorSide(d.side);
-                if (!room.doors.Exists(e => e.side == side && e.reachable == d.reachable && e.needs == d.needs && Close(room.OpeningOf(e), m)))
+                if (!room.doors.Exists(e => e.side == side && e.reachable == d.reachable && e.needs == d.needs && e.role == d.role && Close(room.OpeningOf(e), m)))
                     return false;
             }
             return true;

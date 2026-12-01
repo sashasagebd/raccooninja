@@ -27,6 +27,14 @@ namespace Raccooninja
     }
 
     /// <summary>
+    /// What a door is for on the main path (Dec 2026). <b>In</b>: the path enters the room here. <b>Out</b>: the path
+    /// leaves here (in an exit room: the floor hole, so it must be on the bottom). Rooms with no In (or no Out) use any
+    /// door for that. Side rooms are entered through their In door too. A room is used flipped when that makes its doors
+    /// fit.
+    /// </summary>
+    public enum DoorRole { Any, In, Out }
+
+    /// <summary>
     /// A doorway on a room's edge, in room-local tiles. Side exits: A = bottom y, Len = height.
     /// Top/bottom exits: A = left x, Len = width.
     /// </summary>
@@ -35,6 +43,7 @@ namespace Raccooninja
         public Side Side;
         public int A, Len;
         public bool Reachable = true;
+        public DoorRole Role;
         /// <summary>Gated door (not Reachable): needs one of these. Only secret rooms are led through it.</summary>
         public MoveNeed Needs;
         public bool Gated => !Reachable && Needs != MoveNeed.None;
@@ -50,6 +59,9 @@ namespace Raccooninja
         public string Idea = "";
         public List<ExitV3> Exits = new();
         public object Source;
+        /// <summary>The path must enter through an In door / leave through an Out door when the room has one.</summary>
+        public bool HasIn => Exits.Any(e => e.Role == DoorRole.In);
+        public bool HasOut => Exits.Any(e => e.Role == DoorRole.Out);
 
         /// <summary>True if the room may be used as this type: its own bit, or the type it borrows templates from
         /// (old rooms only store e.g. Shop, which baths borrow).</summary>
@@ -82,7 +94,7 @@ namespace Raccooninja
                 {
                     Side = e.Side == Side.Left ? Side.Right : e.Side == Side.Right ? Side.Left : e.Side,
                     A = e.Side is Side.Left or Side.Right ? e.A : W - e.A - e.Len,
-                    Len = e.Len, Reachable = e.Reachable, Needs = e.Needs, Door = e.Door,
+                    Len = e.Len, Reachable = e.Reachable, Needs = e.Needs, Door = e.Door, Role = e.Role,
                 });
             return m;
         }
@@ -140,6 +152,8 @@ namespace Raccooninja
         public readonly List<RoomV3> Path = new();
         public RoomV3 Start, Exit;
         public IRect Bounds;
+        /// <summary>The rooms' In/Out doors made the floor impossible, so it was built ignoring them.</summary>
+        public bool DoorRolesIgnored;
     }
 
     public struct LayoutSettingsV3
@@ -187,13 +201,33 @@ namespace Raccooninja
         {
             if (inside == null || inside.Count == 0) throw new ArgumentException("No templates.");
             if (outside == null || outside.Count == 0) outside = inside;
+            honorRoles = true;
             for (int attempt = 0; attempt < maxAttempts; attempt++)
             {
                 var L = TryGenerate(s, inside, outside, rng);
                 if (L != null) return L;
             }
-            return null;
+            // safety net: In/Out doors made this floor impossible (too few rooms that fit): build it ignoring them
+            if (!inside.Concat(outside).Any(t => t.HasIn || t.HasOut)) return null;
+            honorRoles = false;
+            try
+            {
+                for (int attempt = 0; attempt < maxAttempts; attempt++)
+                {
+                    var L = TryGenerate(s, inside, outside, rng);
+                    if (L != null) { L.DoorRolesIgnored = true; return L; }
+                }
+                return null;
+            }
+            finally { honorRoles = true; }
         }
+
+        /// <summary>False only while <see cref="Generate"/> retries a floor ignoring In/Out doors.</summary>
+        [ThreadStatic] private static bool honorRolesOff;
+        private static bool honorRoles { get => !honorRolesOff; set => honorRolesOff = !value; }
+        /// <summary>The path must leave this room through its Out door / enter it through its In door.</summary>
+        private static bool OutOnly(TemplateV3 t) => honorRoles && t.HasOut;
+        private static bool InOnly(TemplateV3 t) => honorRoles && t.HasIn;
 
         // ------------------------------------------------------------------ flow + placement
 
@@ -370,13 +404,14 @@ namespace Raccooninja
         private static bool Suits(TemplateV3 t, RoomType role) => role switch
         {
             RoomType.Shop or RoomType.Bath => t.IsSmall,
-            RoomType.Exit => t.Exits.Any(e => e.Side == Side.Down && e.Reachable),
+            RoomType.Exit => t.Exits.Any(e => e.Side == Side.Down && e.Reachable && (!OutOnly(t) || e.Role == DoorRole.Out)),
             _ => true,
         };
 
         private static ExitV3 FloorHoleFor(RoomV3 r) =>
-            r.T.Exits.Where(e => e.Side == Side.Down && e.Reachable && !r.Used.Contains(e)).OrderBy(e => e.A).FirstOrDefault()
-            ?? r.T.Exits.First(e => e.Side == Side.Down && e.Reachable);
+            r.T.Exits.Where(e => e.Side == Side.Down && e.Reachable && !r.Used.Contains(e) && (!OutOnly(r.T) || e.Role == DoorRole.Out))
+                     .OrderBy(e => e.A).FirstOrDefault()
+            ?? r.T.Exits.First(e => e.Side == Side.Down && e.Reachable && (!OutOnly(r.T) || e.Role == DoorRole.Out));
 
         private static TemplateV3 Pick(Ctx c, List<TemplateV3> list)
         {
@@ -407,12 +442,15 @@ namespace Raccooninja
             {
                 if (parent.Used.Contains(pe)) continue;
                 if (!pe.Reachable && !(gatedOk && pe.Gated)) continue;
+                // door roles: the path leaves through the parent's Out door (if it has one); branches never take it
+                if (pathMode ? OutOnly(parent.T) && pe.Role != DoorRole.Out : honorRoles && pe.Role == DoorRole.Out) continue;
                 if (pe.Side == Side.Left || pe.Side == Side.Right)
                 {
                     Side want = pe.Side == Side.Right ? Side.Left : Side.Right;
                     foreach (var ce in t.Exits)
                     {
                         if (ce.Side != want) continue;
+                        if (InOnly(t) && ce.Role != DoorRole.In) continue; // entered through its In door
                         if (!pathMode && !ce.Reachable) continue; // you must be able to walk back out of a branch
                         // a couple of random corridor shapes per exit pair
                         for (int k = 0; k < 2; k++)
@@ -428,6 +466,7 @@ namespace Raccooninja
                     foreach (var ce in t.Exits)
                     {
                         if (ce.Side != Side.Up) continue;
+                        if (InOnly(t) && ce.Role != DoorRole.In) continue;
                         int len = rng.Next(Math.Max(2, c.S.MinCorridor), 9);
                         int w = Math.Min(pe.Len, ce.Len);
                         int ex = parent.X + pe.A;                // world x of the drop

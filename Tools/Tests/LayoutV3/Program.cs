@@ -130,7 +130,7 @@ class P {
     foreach (var (name, rooms, zones, fights) in new[]{("Canopy",9,false,0),("Trunk",11,true,0),("Canopy fixed",0,false,-1)}) {
       int N=10000, fails=0, nulls=0; double totalRooms=0, area=0; var kinds=new Dictionary<CorridorKind,int>(); int shinies=0, enemies=0, ropes=0, gatedSecrets=0;
       var roleCount=new Dictionary<RoomType,int>(); var sw=System.Diagnostics.Stopwatch.StartNew();
-      int fallbacks=0, finishedUsed=0, slotRooms=0;
+      int fallbacks=0, finishedUsed=0, slotRooms=0, roled=0, roledPlaced=0, mirroredPlaced=0, rolesIgnored=0;
       for (int seed=0; seed<N; seed++) {
         var temps = Templates(seed % 50);
         var s = LayoutSettingsV3.Default(rooms); s.IncludeShop=true; s.IncludeBath=true; s.UseZones=zones;
@@ -138,6 +138,17 @@ class P {
         if (fights < 0) {
           s.PathFights = 3 + seed % 3; s.IncludeShop = seed % 3 != 0; s.IncludeBath = seed % 3 == 1;
           var trng = new Random(seed); foreach (var t in temps) { t.Finished = trng.Next(3) == 0; t.FightsHere = trng.Next(5) != 0; }
+          // door roles: half the rooms get an In door (a reachable side door) and an Out door (side or bottom); flips allowed
+          foreach (var t in temps.ToList()) {
+            if (t.Allowed == RoomTypeMask.Secret || trng.Next(2) == 0) continue;
+            var sides = t.Exits.Where(e => (e.Side==Side.Left||e.Side==Side.Right) && e.Reachable).ToList();
+            var outs = t.Exits.Where(e => e.Side!=Side.Up && e.Reachable).ToList();
+            if (sides.Count == 0) continue;
+            var inn = sides[trng.Next(sides.Count)]; inn.Role = DoorRole.In;
+            outs.Remove(inn); if (outs.Count > 0) outs[trng.Next(outs.Count)].Role = DoorRole.Out;
+            t.CanMirror = true; roled++;
+          }
+          FloorLayoutGeneratorV3.AddMirrors(temps);
         }
         var L = FloorLayoutGeneratorV3.Generate(s, temps, temps, new Random(seed));
         if (L==null) { nulls++; continue; }
@@ -201,7 +212,17 @@ class P {
           if (!L.Rooms.Any(r=>r.Type==RoomType.Challenge)) err="no challenge room";
           if (L.Rooms.Any(r=>(r.Type==RoomType.Combat||r.Type==RoomType.Challenge) && !r.T.FightsHere)) err="fight in a room with no usable set";
           // finished first: a mock-up only when every finished room allowed for that role was already on the floor or didn't fit
-          foreach (var r in L.Rooms) { slotRooms++; if (r.Fallback) fallbacks++; else finishedUsed++; }
+          foreach (var r in L.Rooms) { slotRooms++; if (r.Fallback) fallbacks++; else finishedUsed++;
+            if (r.T.HasIn || r.T.HasOut) { roledPlaced++; if (r.T.Mirrored) mirroredPlaced++; } }
+          // door roles: the path leaves through Out and enters through In; branches never use an Out door
+          if (L.DoorRolesIgnored) rolesIgnored++;
+          else foreach (var c in L.Corridors) {
+            bool pathLink = c.A.OnPath && c.B.OnPath;
+            if (pathLink && c.A.T.HasOut && c.ExitA.Role != DoorRole.Out) err = "path left a room through a non-Out door";
+            if (!pathLink && c.ExitA.Role == DoorRole.Out) err = "branch took an Out door";
+            if (c.B.T.HasIn && c.ExitB.Role != DoorRole.In) err = "room entered through a non-In door";
+          }
+          if (!L.DoorRolesIgnored && L.Exit.T.HasOut && L.Exit.FloorExit.Role != DoorRole.Out) err = "floor hole isn't the exit room's Out door";
         }
         if (err!=null && fails++<6) Console.WriteLine($"{name} seed {seed}: {err}");
       }
@@ -210,6 +231,7 @@ class P {
       Console.WriteLine("  corridors: "+string.Join(", ", kinds.Select(k=>$"{k.Key} {100.0*k.Value/totalCor:F0}%"))+$", shinies {shinies}, enemies {enemies}, ropes {ropes}, gated secrets {gatedSecrets/(double)ok:F2}/floor");
       Console.WriteLine("  roles/floor: "+string.Join(", ", roleCount.OrderBy(k=>k.Key).Select(k=>$"{k.Key} {k.Value/(double)ok:F2}")));
       if (slotRooms > 0) Console.WriteLine($"  fixed path: finished rooms in {100.0*finishedUsed/slotRooms:F0}% of slots (a third of the rooms are finished), mock-up fallbacks {fallbacks/(double)ok:F2}/floor");
+      if (roledPlaced > 0) Console.WriteLine($"  door roles: {roledPlaced/(double)ok:F2} rooms with In/Out per floor, {100.0*mirroredPlaced/roledPlaced:F0}% of them flipped, floors that had to ignore roles {rolesIgnored}/{N}");
     }
   }
 }

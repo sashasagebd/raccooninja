@@ -587,7 +587,7 @@ namespace Raccooninja.EditorTools
                     : Box($"Blocker_{m.side}", blockers, o, ground, false);
                 template.doors.Add(new RoomTemplate2.Door { cell = m.cell, side = m.side, slot = m.slot, reachable = m.reachable, blocker = b,
                                                             free = m.free, opening = m.free ? m.opening : default,
-                                                            needs = m.reachable ? MoveNeed.None : m.needs });
+                                                            needs = m.reachable ? MoveNeed.None : m.needs, role = m.role });
             }
 
             // overlapping doors on one side: a closed one's blocker would cover the open one (Nov 29: a 1-tile exit hole)
@@ -634,6 +634,13 @@ namespace Raccooninja.EditorTools
             var issues = RoomValidator.Validate(template);
             issues.InsertRange(0, notes);
             if (template.doors.Count < 2) issues.Add("Fewer than 2 doors: the generator can only use it as a dead end.");
+            // door roles (Dec 2026): the main path only goes sideways or down
+            foreach (var d in template.doors)
+            {
+                if (d.role == DoorRole.Out && d.side == Side.Up) issues.Add("An Out door on the top: the main path never goes up, so it's never used.");
+                if (d.role == DoorRole.In && d.side == Side.Down) issues.Add("An In door on the bottom: the main path never comes up into a room.");
+                if (d.role == DoorRole.Out && !d.reachable) issues.Add("An Out door you can't reach: you couldn't leave the room.");
+            }
             LastIssues[assetPath] = issues;
             LastBakeTime[assetPath] = System.DateTime.Now;
             foreach (var view in SceneView.sceneViews)

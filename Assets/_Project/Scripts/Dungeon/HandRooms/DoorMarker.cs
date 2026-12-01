@@ -22,6 +22,10 @@ namespace Raccooninja
         [Tooltip("A gated door: reached only with one of these (or a clever pogo = Skill). Only secret rooms are led " +
                  "through it. Setting this turns 'reachable' off.")]
         public MoveNeed needs;
+        [Tooltip("Main path (Dec 2026): In = the path enters the room here, Out = it leaves here (in an exit room: the " +
+                 "floor hole, so put it on the bottom). Any = either. The generator flips the room if that makes the " +
+                 "doors fit. Re-bake after changing it.")]
+        public DoorRole role;
 
         private void OnValidate() { if (needs != MoveNeed.None) reachable = false; }
 
@@ -40,6 +44,12 @@ namespace Raccooninja
             Gizmos.DrawCube(c, size);
             Gizmos.color = isDoor ? Color.green : new Color(0.7f, 0.7f, 0.7f, 0.5f);
             Gizmos.DrawWireCube(c, size);
+#if UNITY_EDITOR
+            if (isDoor && role != DoorRole.Any)
+                UnityEditor.Handles.Label(c + new Vector3(-0.4f, 0.3f, 0f), role == DoorRole.In ? "IN" : "OUT",
+                                          new GUIStyle { fontStyle = FontStyle.Bold, fontSize = 14,
+                                                         normal = { textColor = role == DoorRole.In ? Color.cyan : new Color(1f, 0.6f, 0.1f) } });
+#endif
         }
     }
 }
